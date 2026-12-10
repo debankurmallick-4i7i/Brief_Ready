@@ -140,3 +140,30 @@ describe('bakery request fixes', () => {
     expect(niceAndEasily.missing.some((m) => m.decisionId === 'ordering_method')).toBe(false);
   });
 });
+
+describe('prompt rules and mocked model fixtures', () => {
+  it('keeps faithful Hinglish and plain-language claims Confirmed while demoting invented ones', async () => {
+    const hinglish = 'mujhe ek website chahiye jo modern ho, jaldi chahiye';
+    const state = await analyze(hinglish, async () => ({
+      projectType: 'website',
+      confidence: 0.9,
+      items: [
+        { kind: 'confirmed', category: 'deliverable', quote: 'mujhe ek website chahiye', claim: 'Client wants a website' },
+        { kind: 'unclear', category: 'style', quote: 'modern', claim: '"modern" has no fixed look', question: 'What style do you want?' },
+        { kind: 'confirmed', category: 'feature', quote: 'website chahiye', claim: 'Includes contact form and database' },
+      ],
+    }));
+    const view = buildView(state);
+    expect(view.confirmed.some((i) => i.claim === 'Client wants a website')).toBe(true);
+    const invented = view.unclear.find((i) => i.claim.includes('contact form'));
+    expect(invented).toBeDefined();
+    expect(invented?.demotedReason).toMatch(/form|database/);
+  });
+
+  it('includes anti-invention, verbatim-quote, and injection-resistance rules in SYSTEM_PROMPT', async () => {
+    const { SYSTEM_PROMPT } = await import('../shared/prompt.js');
+    expect(SYSTEM_PROMPT).toMatch(/contact form/i);
+    expect(SYSTEM_PROMPT).toMatch(/original language\/script/i);
+    expect(SYSTEM_PROMPT).toMatch(/untrusted client data/i);
+  });
+});

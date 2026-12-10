@@ -45,4 +45,13 @@ describe('verifier', () => {
     expect(item.demotedReason).toMatch(/ideally/i);
     expect(item.question).toBe('Is this a hard deadline? What exact date?');
   });
+  it('keeps faithful formatted numbers and hyphenated tech terms Confirmed', () => {
+    const budgetText = 'Create a website with e-mail alerts. Budget is 15,000 rupees.';
+    const items = verifyItems(budgetText, [
+      { kind: 'confirmed', category: 'budget', quote: 'Budget is 15,000 rupees', claim: 'Budget is 15000 rupees' },
+      { kind: 'confirmed', category: 'feature', quote: 'with e-mail alerts', claim: 'Send email alerts' },
+    ]);
+    expect(items[0].label).toBe('confirmed');
+    expect(items[1].label).toBe('confirmed');
+  });
 });

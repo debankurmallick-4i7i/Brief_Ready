@@ -6,10 +6,11 @@ import { HEDGE_WORDS } from './rules.js';
 const TECH_TERMS = /\b(form|e-?mail|database|log ?in|payment|checkout|chat ?bot|chat|api|cms|admin|dashboard|newsletter|seo|analytics|blog|shop|cart|react|wordpress|shopify|app|sms|whats ?app|login|notification|search)\b/gi;
 
 function termsIn(s: string): Set<string> {
-  return new Set((s.match(TECH_TERMS) ?? []).map((t) => t.toLowerCase().replace(/\s+/g, '')));
+  return new Set((s.match(TECH_TERMS) ?? []).map((t) => t.toLowerCase().replace(/[\s-]+/g, '')));
 }
 function numbersIn(s: string): Set<string> {
-  return new Set(s.match(/\d+/g) ?? []);
+  const normalized = s.replace(/(?<=\d),(?=\d{3}\b)/g, '');
+  return new Set(normalized.match(/\d+/g) ?? []);
 }
 
 /** Does the claim add a number or technical term that the quote does not contain? */
