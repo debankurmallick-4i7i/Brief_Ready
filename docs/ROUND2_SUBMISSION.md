@@ -4,35 +4,35 @@ Only the team leader (Debankur) submits, once. Fill the `<...>` parts and tick t
 
 ## Links (test each in a private window, signed out)
 
-- Working project: `<Vercel URL>`
-- Source repository: `<GitHub URL, public>`
+- Working project: https://briefready-henna-one.vercel.app
+- Source repository: https://github.com/debankurmallick-4i7i/Brief_Ready
 - Updated project PDF: `<Drive link, "Anyone with the link can view">`
 
 ## Completed features
 
-Tick only what works on the deployed link today.
+Tick only what was verified in this session (re-verify on the live link after running `vercel --prod`).
 
-- [ ] Paste a vague request; the original is shown unchanged beside the review
-- [ ] Items split into Confirmed / Unclear / Missing, each with the client's exact quote
-- [ ] Click an item to highlight its phrase in the original
-- [ ] Vague-term detection (modern, ASAP, simple, ...) with a question for each
-- [ ] Per-project-type checklist (website, mobile app, software/API, design, marketing, general) marks missing decisions
-- [ ] Ranked question list (top 7, "ask first" and "can wait")
-- [ ] Answer a question inline; the brief updates with no second AI call
-- [ ] Draft brief: summary, original request, confirmed requirements, unclear wording, missing decisions, deliverables checklist, definition of done, questions
-- [ ] Every section editable; copy a section, the questions, or the whole brief
-- [ ] Verifier in code: unproven quotes and claims that add detail are demoted to Unclear
-- [ ] Rule-based fallback when the AI fails or the server is unreachable
-- [ ] Privacy note, input size cap, rate limit and daily AI-call cap
-- [ ] Automated tests (`npm test`) and CI
+- [x] Paste a vague request; the original is shown unchanged beside the review
+- [x] Items split into Confirmed / Unclear / Missing, each with the client's exact quote
+- [x] Click an item to highlight its phrase in the original (overlapping confirmed + unclear highlights verified locally)
+- [x] Vague-term detection (modern, ASAP, simple, easy, nice-looking, hedge words, ...) with a question for each
+- [x] Per-project-type checklist (website, mobile app, software/API, design, marketing, general) marks missing decisions
+- [x] Ranked question list (top 7, "ask first" and "can wait")
+- [x] Answer a question inline; the brief updates with no second AI call (and keeps manual brief edits)
+- [x] Draft brief: summary, original request, confirmed requirements, unclear wording, missing decisions, deliverables checklist, definition of done, questions
+- [x] Every section editable (with Edited badge and Reset section); copy a section, the questions, or the whole brief
+- [x] Verifier in code: unproven quotes, added numbers/tech terms, and hedge words are demoted to Unclear (verified in unit tests; live AI path needs re-test after redeploy)
+- [x] Rule-based fallback when the AI fails or the server is unreachable (verified locally and on the deployed link)
+- [ ] Privacy note, input size cap, rate limit and daily AI-call cap *(privacy note and 4,000-character cap verified locally; 8/min IP rate limit and daily AI-call cap not tested live in this session)*
+- [ ] Automated tests (`npm test`) and CI *(29/29 automated tests pass locally via `npm test`; GitHub Actions CI run not checked in this session)*
 
 ## Technology and implementation details
 
-React + Vite + Tailwind CSS front end. One Vercel serverless function (`api/analyze.ts`, TypeScript) that rate-limits, makes a single Google Gemini API call (free tier, JSON output, temperature 0) and runs the pipeline. The pipeline is plain TypeScript in `shared/`, so the same code also runs in the browser as a fallback.
+React + Vite + Tailwind CSS front end. One Vercel serverless function (`api/analyze.ts`, TypeScript) that rate-limits, makes a single Google Gemini API call (free tier, structured JSON output via `responseMimeType: 'application/json'`) and runs the pipeline. The pipeline is plain TypeScript in `shared/`, so the same code also runs in the browser as a fallback.
 
-The pipeline has eight stages: guard, segment, rules, AI proposal, verify, resolve, prioritise, render. The AI only returns items with an exact quote and a restated claim, validated with Zod. The verifier checks each quote exists in the original text and that a Confirmed claim adds no number or technical term absent from its quote; otherwise the item is demoted to Unclear. A per-project-type checklist decides which decisions are Missing, and a template (not the AI) writes the brief. State lives in browser memory; the server stores and logs nothing.
+The pipeline has eight stages: guard, segment, rules, AI proposal, verify, resolve, prioritise, render. The AI only returns items with an exact quote and a restated claim, validated with Zod. The verifier checks each quote exists in the original text and that a Confirmed claim adds no number, technical term, or hedge word absent from its quote; otherwise the item is demoted to Unclear. A per-project-type checklist decides which decisions are Missing, and a template (not the AI) writes the brief. State lives in browser memory; the server stores and logs nothing.
 
-Testing: 15 automated tests covering quote matching, the verifier, the fallback, bad or failing model replies, prompt-injection text and the answer loop. `<add: gold-set result, e.g. "N of 20 requests reviewed manually; X% of Confirmed items judged supported">` (fill in ONLY with numbers you measured).
+Testing: 29 automated tests covering quote matching, the verifier (including hedge words and formatted numbers), the Gemini API client wrapper, UI helpers (overlapping highlights and preserved manual brief edits), the fallback, bad or failing model replies, prompt-injection text, bakery fixes, and the answer loop. Gold set (`tests/gold/requests.json`, 20 requests in fallback mode; see `docs/gold-results.md`): 100.0% (18/18) Confirmed quotes found in original, 2 of 18 Confirmed items failed the hedge/claim check, 95.2% (20/21) vague-term recall, 98.1% (104/106) missing-decision recall, 100.0% (20/20) fallback completion.
 
 ## Changes made to the original plan
 

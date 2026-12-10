@@ -9,7 +9,7 @@ Paste a vague client message. BriefReady shows what the client actually said, wh
 
 Built by **Team Dry Run** for the TryHackingMe Hackathon (Round 2: The Build).
 
-- Live app: `<paste your Vercel URL>`
+- Live app: https://briefready-henna-one.vercel.app
 - Round 1 plan (PDF): `<paste link>`
 
 ## The problem
@@ -31,7 +31,7 @@ paste request
    -> 0 Guard      length cap, strip control chars, personal-data warning
    -> 1 Segment    sentences with character offsets
    -> 2 Rules      vague-term list, project-type guess
-   -> 3 AI         ONE call, JSON only (optional; skipped if it fails or has no key)
+   -> 3 AI         ONE call, structured JSON output (optional; skipped if it fails or has no key)
    -> 4 Verify     quote must exist; claim may not add numbers or technical terms
    -> 5 Resolve    per-project-type checklist: covered / unclear / missing
    -> 6 Prioritise rank questions by impact, keep the top 7
@@ -155,7 +155,11 @@ briefready/
 
 ## Status
 
-Round 2 (The Build) in progress. See [`docs/TASKS.md`](docs/TASKS.md) for what is done and what is next.
+Working build (Round 2):
+- **Verified:** full 8-stage pipeline (`shared/`), React UI with overlapping highlights and preserved manual brief edits, 29 passing automated tests (`npm test`), production Vite build (`npm run build`), and 20-request fallback gold-set metrics in [`docs/gold-results.md`](docs/gold-results.md).
+- **Still pending / manual:** re-deploy (`vercel --prod`) with the latest changes, re-test live AI responses in a private window (our single automated check on the live URL fell back after ~24s, though the owner verified live AI earlier), test the rate limit and daily cap live, and finish the Round 2 PDF.
+
+See [`docs/TASKS.md`](docs/TASKS.md) and [`docs/ROUND2_SUBMISSION.md`](docs/ROUND2_SUBMISSION.md) for details.
 
 ## Team
 
