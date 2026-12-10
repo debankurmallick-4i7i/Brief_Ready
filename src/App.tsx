@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { applyAnswer, buildView } from '../shared/pipeline';
-import type { AnalysisState, BriefSection } from '../shared/types';
+import { mergeBriefSections } from '../shared/render';
+import type { AnalysisState } from '../shared/types';
 import { analyzeRequest } from './lib/api';
 import { RequestInput } from './components/RequestInput';
 import { OriginalPanel } from './components/OriginalPanel';
@@ -12,17 +13,37 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [sections, setSections] = useState<BriefSection[]>([]);
+  const [manualEdits, setManualEdits] = useState<Record<string, string[]>>({});
 
   const view = useMemo(() => (state ? buildView(state) : null), [state]);
-  // The brief is regenerated when answers change. TODO(round 3): keep manual edits across regenerations.
-  useEffect(() => { if (view) setSections(view.brief.sections); }, [view]);
+  const sections = useMemo(
+    () => (view ? mergeBriefSections(view.brief.sections, manualEdits) : []),
+    [view, manualEdits],
+  );
+  const editedIds = useMemo(() => new Set(Object.keys(manualEdits)), [manualEdits]);
 
   async function onAnalyse(text: string) {
     setBusy(true); setError(null);
-    try { setState(await analyzeRequest(text)); setActiveId(null); }
+    try {
+      setState(await analyzeRequest(text));
+      setActiveId(null);
+      setManualEdits({});
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong. Try again.'); }
     finally { setBusy(false); }
+  }
+
+  function onEditSection(id: string, text: string) {
+    setManualEdits((prev) => ({ ...prev, [id]: text.split('\n') }));
+  }
+
+  function onResetSection(id: string) {
+    setManualEdits((prev) => {
+      if (!Object.prototype.hasOwnProperty.call(prev, id)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   }
 
   return (
@@ -33,7 +54,7 @@ export default function App() {
           <button
             type="button"
             className="rounded text-sm text-indigo-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-            onClick={() => setState(null)}
+            onClick={() => { setState(null); setManualEdits({}); }}
           >
             New request
           </button>
@@ -55,7 +76,12 @@ export default function App() {
                 onAnswerDecision={(id, t) => setState(applyAnswer(state, { decisionId: id }, t))}
               />
             </div>
-            <BriefEditor sections={sections} onChange={setSections} />
+            <BriefEditor
+              sections={sections}
+              editedIds={editedIds}
+              onEditSection={onEditSection}
+              onResetSection={onResetSection}
+            />
           </div>
           <p className="mt-6 text-xs text-slate-500">AI can miss items or misread context. Review the brief before relying on it.</p>
         </>

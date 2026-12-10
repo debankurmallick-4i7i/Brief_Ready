@@ -46,3 +46,15 @@ export function renderBrief(
 export function briefToMarkdown(brief: Brief): string {
   return brief.sections.map((s) => `## ${s.title}\n\n${s.lines.join('\n')}`).join('\n\n') + '\n';
 }
+
+/** Keep user-edited sections when the brief is regenerated after answering questions. */
+export function mergeBriefSections(
+  generated: BriefSection[],
+  manualEdits: Record<string, string[]>,
+): BriefSection[] {
+  return generated.map((section) =>
+    Object.prototype.hasOwnProperty.call(manualEdits, section.id)
+      ? { ...section, lines: manualEdits[section.id] }
+      : section,
+  );
+}
