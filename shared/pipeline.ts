@@ -12,7 +12,8 @@ import { fallbackItems } from './fallback.js';
 /** Calls the model and returns raw JSON. Only the server provides one. */
 export type ModelCaller = (text: string, hints: string) => Promise<unknown>;
 
-const FALLBACK_NOTICE = 'AI analysis was unavailable, so this review uses rules only. It finds fewer items but invents nothing.';
+const FALLBACK_NOTICE = 'AI analysis failed or timed out, so this review uses rules only. It finds fewer items but invents nothing.';
+const NO_AI_NOTICE = 'AI analysis is off on this server (no API key or daily cap reached), so this review uses rules only.';
 
 function overlaps(a: Item, b: Item): boolean {
   return a.start !== null && a.end !== null && b.start !== null && b.end !== null && a.start < b.end && b.start < a.end;
@@ -63,7 +64,7 @@ export async function analyze(input: string, callModel?: ModelCaller): Promise<A
     }
     if (!items) notice = FALLBACK_NOTICE;
   } else {
-    notice = FALLBACK_NOTICE;
+    notice = NO_AI_NOTICE;
   }
 
   const mode = items ? 'ai' : 'fallback';
@@ -82,6 +83,15 @@ export function buildView(state: AnalysisState): View {
   return { confirmed, unclear, missing, questions, brief: renderBrief(state, confirmed, unclear, missing, questions, checklist) };
 }
 
+const NON_ANSWER_RE =
+  /^(idk|(i\s*)?don'?t\s*know|dunno|not\s*sure|unsure|no\s*idea|later|maybe\s*later|tbd|to\s*be\s*decided|to\s*be\s*confirmed|tbc|will\s*(tell|decide|let\s*you\s*know)\s*later|not\s*decided(\s*yet)?|haven'?t\s*decided|n\/?a|none|skip)$/i;
+
+/** Reject vague non-answers like "idk", "not sure", or "later" so they never become Confirmed. */
+export function isNonAnswer(answer: string): boolean {
+  const cleaned = answer.trim().replace(/[.!?]+$/g, '').trim();
+  return !cleaned || NON_ANSWER_RE.test(cleaned);
+}
+
 /** The user typed the client's answer. No second AI call: the item simply becomes Confirmed. */
 export function applyAnswer(
   state: AnalysisState,
@@ -89,7 +99,7 @@ export function applyAnswer(
   answer: string,
 ): AnalysisState {
   const text = answer.trim();
-  if (!text) return state;
+  if (isNonAnswer(text)) return state;
   if ('itemId' in target) {
     return { ...state, items: state.items.map((i) => i.id === target.itemId
       ? { ...i, label: 'confirmed' as const, claim: text, question: undefined, source: 'client_answer' as const } : i) };

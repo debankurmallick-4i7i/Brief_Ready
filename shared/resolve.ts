@@ -1,5 +1,5 @@
 import type { Decision, Item, MissingDecision } from './types.js';
-import { HEDGE_WORDS } from './rules.js';
+import { FUZZY_DEADLINE, findHedgeWord } from './rules.js';
 
 export type DecisionStatus = 'covered' | 'unclear' | 'missing';
 
@@ -11,7 +11,7 @@ export function resolveDecisions(items: Item[], checklist: Decision[]): Map<stri
   for (const d of checklist) {
     const confirmed = items.some(
       (i) => i.label === 'confirmed'
-        && !(d.id === 'deadline' && HEDGE_WORDS.test(text(i)))
+        && !(d.id === 'deadline' && (findHedgeWord(text(i)) !== null || (FUZZY_DEADLINE.test(text(i)) && !/\d/.test(text(i)))))
         && (i.decisionId === d.id || d.pattern.test(text(i))),
     );
     if (confirmed) { out.set(d.id, 'covered'); continue; }

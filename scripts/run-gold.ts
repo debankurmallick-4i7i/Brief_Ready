@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { analyze, buildView } from '../shared/pipeline.js';
 import { findQuote } from '../shared/quote.js';
-import { HEDGE_WORDS } from '../shared/rules.js';
+import { findHedgeWord } from '../shared/rules.js';
 import { claimAddsDetail } from '../shared/verify.js';
 
 interface GoldRequest {
@@ -65,8 +65,8 @@ async function main() {
         const failsClaim =
           item.quote === null ||
           claimAddsDetail(item.claim, item.quote) !== null ||
-          HEDGE_WORDS.test(item.quote) ||
-          HEDGE_WORDS.test(item.claim);
+          findHedgeWord(item.quote) !== null ||
+          findHedgeWord(item.claim) !== null;
         if (failsClaim) {
           confirmedClaimFailures++;
         }

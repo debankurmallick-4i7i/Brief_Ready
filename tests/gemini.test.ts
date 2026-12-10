@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { callGemini } from '../shared/gemini.js';
+import { callGemini, transcribeImagesWithGemini } from '../shared/gemini.js';
 
 describe('callGemini', () => {
   const origKey = process.env.GEMINI_API_KEY;
@@ -43,7 +43,27 @@ describe('callGemini', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('gemini-3.5-flash-lite:generateContent');
     const body = JSON.parse(String(init.body));
-    expect(body.generationConfig).toEqual({ responseMimeType: 'application/json' });
+    expect(body.generationConfig).toEqual({
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingLevel: 'MINIMAL' },
+    });
     expect(body.generationConfig.temperature).toBeUndefined();
+  });
+
+  it('transcribes client-message images verbatim via Gemini', async () => {
+    process.env.GEMINI_API_KEY = 'test-key';
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: '  Hi, need a bakery website  ' }] } }],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const text = await transcribeImagesWithGemini([{ mimeType: 'image/png', data: 'AQID' }]);
+    expect(text).toBe('Hi, need a bakery website');
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+    expect(body.contents[0].parts[0]).toEqual({ inlineData: { mimeType: 'image/png', data: 'AQID' } });
   });
 });

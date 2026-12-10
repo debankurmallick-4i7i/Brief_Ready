@@ -70,6 +70,7 @@ export interface AnalysisState {
   notice?: string;
   warnings: string[];
   items: Item[];
+  designReferences?: string[];
 }
 /** Everything derived from the state. Always recomputed, never stored. */
 export interface View {

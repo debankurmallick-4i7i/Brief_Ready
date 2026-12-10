@@ -9,7 +9,7 @@ export const rawItemSchema = z.object({
   category,
   quote: z.string().min(1).max(300),
   claim: z.string().min(1).max(300),
-  question: z.string().max(300).optional(),
+  question: z.string().max(300).nullish().transform((v) => v ?? undefined),
 });
 
 export const proposalSchema = z.object({

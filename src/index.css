@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
 :root { color-scheme: light; }
-body { @apply bg-slate-50 text-slate-900 antialiased; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
 mark.hl { @apply rounded-xs bg-transparent text-inherit; }
 mark.hl-confirmed { @apply bg-emerald-100; }
 mark.hl-unclear { @apply bg-amber-200 underline decoration-amber-700 decoration-2 underline-offset-4; }
 mark.hl-confirmed.hl-unclear { @apply bg-amber-200/80 underline decoration-amber-800 decoration-2 underline-offset-4; }
-mark.hl-active { @apply bg-indigo-200; }
+mark.hl-active { @apply bg-indigo-200 ring-1 ring-indigo-500; }

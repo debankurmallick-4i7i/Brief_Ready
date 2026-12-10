@@ -10,7 +10,7 @@ const COMMON: Decision[] = [
     pattern: /\bdone when\b|\bcomplete when\b|\bacceptance\b|\bsign[- ]?off\b|\bapproved? by\b|\bready when\b|\bsuccess (is|means)\b/i,
     question: 'How will we both know the work is finished and accepted?' },
   { id: 'budget', label: 'Budget', weight: 3,
-    pattern: /\bbudget\b|₹|\$|\brs\.?\s*\d|\b\d+\s*(k|lakh|usd|inr|rupees|dollars)\b/i,
+    pattern: /(₹|\$|€|£|\brs\.?\s*\d|\binr\s*\d|\busd\s*\d|\b\d[\d,.]*\s*(k|lakh|lakhs|crore|usd|inr|rupees|dollars)\b|\bbudget\s*(is|of|:|=)?\s*(around\s+)?(₹|\$|€|£)?\s*\d[\d,.]*)/i,
     question: 'What is your budget, as a number or a range?' },
   { id: 'content_owner', label: 'Who provides the content', weight: 3, deliverable: true,
     pattern: /\b(i|we)\s*(will|'ll|can|shall)?\s*(provide|supply|send|write|share)\b|\byou\s+(write|provide)\b|\balready have\s+(the\s+)?(content|text|logo|images?|copy)\b/i,

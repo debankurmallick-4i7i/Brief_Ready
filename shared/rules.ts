@@ -7,50 +7,116 @@ export interface VagueTerm {
   question: string;
 }
 
-/** Hedge words show a date or scope is soft, not a firm commitment. */
-export const HEDGE_WORDS = /\b(ideally|preferably|around|roughly|maybe|hopefully)\b/i;
+/** Hedge words (excluding bare "maybe", which is only a deadline hedge when near timing words). */
+export const HEDGE_WORDS = /\b(ideally|preferably|around|roughly|hopefully)\b/i;
+
+/** Timing-aware hedge pattern used when verifying or resolving deadlines. */
+export const TIMING_MAYBE =
+  /\bmaybe\s+(by|before|after|around|in|on|next|this|tomorrow|soon|later|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d+)\b|\b(by|before|deadline|ready|launch|finish|deliver)[^.!?]{0,25}\bmaybe\b/i;
+
+/** Event/relative deadlines that still need an exact calendar date. */
+export const FUZZY_DEADLINE =
+  /\b(before|by|after|around)\s+(diwali|christmas|eid|holi|new year|puja|dussehra|thanksgiving|easter)\b/i;
+
+export function findHedgeWord(text: string): string | null {
+  const m = text.match(HEDGE_WORDS);
+  if (m) return m[0];
+  if (TIMING_MAYBE.test(text)) return 'maybe';
+  return null;
+}
 
 /** Stage 2. Words with no fixed meaning. Each one becomes an Unclear item plus a question. */
 export const VAGUE_TERMS: VagueTerm[] = [
-  { pattern: /\bas soon as possible\b|\basap\b|\burgent(ly)?\b|\bquick(ly)?\b|\bsoon\b|\bfast\b/i,
-    decisionId: 'deadline', category: 'deadline',
-    question: 'What exact date does this need to be ready by?' },
-  { pattern: HEDGE_WORDS,
-    decisionId: 'deadline', category: 'deadline',
-    question: 'Is this a hard deadline? What exact date?' },
-  { pattern: /\bmodern\b|\bclean\b|\bminimal(ist)?\b|\bsleek\b|\bprofessional\b|\bnice([- ]looking)?\b|\bbeautiful\b|\bstylish\b/i,
-    decisionId: 'style', category: 'style',
-    question: 'Can you share two or three examples (links or screenshots) of the look you mean?' },
-  { pattern: /\buser[- ]friendly\b|\beasy( to use)?\b|\beasily\b|\bintuitive\b|\bsimple\b|\bsimply\b/i,
-    decisionId: null, category: 'constraint',
-    question: 'What should a first-time user be able to do, and in how many steps?' },
-  { pattern: /\bhigh[- ]quality\b|\bbest\b|\bgood\b|\bgreat\b|\bawesome\b/i,
-    decisionId: null, category: 'constraint',
-    question: 'How will we both know the quality is good enough? What would you check?' },
-  { pattern: /\bcheap\b|\baffordable\b|\bcost[- ]effective\b|\blow[- ]cost\b/i,
-    decisionId: 'budget', category: 'budget',
-    question: 'What is your budget, as a number or a range?' },
-  { pattern: /\bscalable\b|\bsecure\b|\brobust\b/i,
-    decisionId: null, category: 'constraint',
-    question: 'What does this need to handle (users, data, security rules) on day one?' },
+  {
+    pattern: /\bas soon as possible\b|\basap\b|\burgent(ly)?\b|\bquick(ly)?\b|\bsoon\b|\bfast\b|\bjaldi\b/i,
+    decisionId: 'deadline',
+    category: 'deadline',
+    question: 'What exact date does this need to be ready by?',
+  },
+  {
+    pattern: FUZZY_DEADLINE,
+    decisionId: 'deadline',
+    category: 'deadline',
+    question: 'What exact date does this need to be ready by?',
+  },
+  {
+    pattern: HEDGE_WORDS,
+    decisionId: 'deadline',
+    category: 'deadline',
+    question: 'Is this a hard deadline? What exact date?',
+  },
+  {
+    pattern: TIMING_MAYBE,
+    decisionId: 'deadline',
+    category: 'deadline',
+    question: 'Is this a hard deadline? What exact date?',
+  },
+  {
+    pattern: /\bmaybe\b/i,
+    decisionId: null,
+    category: 'constraint',
+    question: 'Is this needed now, or optional for a later phase?',
+  },
+  {
+    pattern: /\bmodern\b|\bclean\b|\bminimal(ist)?\b|\bsleek\b|\bprofessional\b|\bnice([- ]looking)?\b|\bbeautiful\b|\bstylish\b/i,
+    decisionId: 'style',
+    category: 'style',
+    question: 'Can you share two or three examples (links or screenshots) of the look you mean?',
+  },
+  {
+    pattern: /\buser[- ]friendly\b|\beasy( to use)?\b|\beasily\b|\bintuitive\b|\bsimple\b|\bsimply\b/i,
+    decisionId: null,
+    category: 'constraint',
+    question: 'What should a first-time user be able to do, and in how many steps?',
+  },
+  {
+    pattern: /\bhigh[- ]quality\b|\bbest\b|\bgood\b|\bgreat\b|\bawesome\b/i,
+    decisionId: null,
+    category: 'constraint',
+    question: 'How will we both know the quality is good enough? What would you check?',
+  },
+  {
+    pattern: /\bcheap\b|\baffordable\b|\bcost[- ]effective\b|\blow[- ]cost\b|\b(budget\s+is\s+)?not\s+(too\s+)?(high|much|big|expensive)\b|\bshouldn'?t\s+cost\s+much\b|\b(tight|small|limited|low)\s+budget\b|\bon\s+a\s+budget\b|\bsast[aei]\b/i,
+    decisionId: 'budget',
+    category: 'budget',
+    question: 'What is your budget, as a number or a range?',
+  },
+  {
+    pattern: /\bscalable\b|\bsecure\b|\brobust\b/i,
+    decisionId: null,
+    category: 'constraint',
+    question: 'What does this need to handle (users, data, security rules) on day one?',
+  },
 ];
 
 /** Rule-based unclear items. Always run, even when the AI is on, so they work when it is off. */
 export function findVagueItems(text: string): Item[] {
   const items: Item[] = [];
+  const covered: { start: number; end: number }[] = [];
   const seen = new Set<string>();
+
   for (const v of VAGUE_TERMS) {
     const re = new RegExp(v.pattern.source, 'gi');
     let m: RegExpExecArray | null;
     while ((m = re.exec(text))) {
+      const start = m.index;
+      const end = m.index + m[0].length;
       const key = m[0].toLowerCase();
-      if (seen.has(key)) continue;
+      // Skip if an earlier, more specific rule (e.g. timing "maybe") already covered this span.
+      if (seen.has(key) || covered.some((c) => start >= c.start && end <= c.end)) continue;
       seen.add(key);
+      covered.push({ start, end });
       items.push({
-        id: '', label: 'unclear', category: v.category,
+        id: '',
+        label: 'unclear',
+        category: v.category,
         claim: `"${m[0]}" has no fixed meaning`,
-        quote: m[0], start: m.index, end: m.index + m[0].length,
-        question: v.question, decisionId: v.decisionId ?? undefined, source: 'rules',
+        quote: m[0],
+        start,
+        end,
+        question: v.question,
+        decisionId: v.decisionId ?? undefined,
+        source: 'rules',
       });
     }
   }
