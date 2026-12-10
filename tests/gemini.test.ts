@@ -1,0 +1,49 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { callGemini } from '../shared/gemini.js';
+
+describe('callGemini', () => {
+  const origKey = process.env.GEMINI_API_KEY;
+  const origModel = process.env.GEMINI_MODEL;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (origKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = origKey;
+    if (origModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = origModel;
+  });
+
+  it('throws when GEMINI_API_KEY is missing', async () => {
+    delete process.env.GEMINI_API_KEY;
+    await expect(callGemini('Build a site', '')).rejects.toThrow(/GEMINI_API_KEY/);
+  });
+
+  it('uses current default model, omits deprecated temperature, and skips thought parts', async () => {
+    process.env.GEMINI_API_KEY = 'test-key';
+    delete process.env.GEMINI_MODEL;
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [{
+          content: {
+            parts: [
+              { thought: true, text: 'internal reasoning' },
+              { text: '{"projectType":"website","confidence":0.9,"items":[]}' },
+            ],
+          },
+        }],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await callGemini('Build a website', '');
+    expect(result).toEqual({ projectType: 'website', confidence: 0.9, items: [] });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('gemini-3.5-flash-lite:generateContent');
+    const body = JSON.parse(String(init.body));
+    expect(body.generationConfig).toEqual({ responseMimeType: 'application/json' });
+    expect(body.generationConfig.temperature).toBeUndefined();
+  });
+});
