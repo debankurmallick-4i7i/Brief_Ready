@@ -86,3 +86,26 @@ describe('guard stage', () => {
     expect(res.warnings.some((w) => /email/i.test(w))).toBe(true);
   });
 });
+
+const BAKERY_REQUEST =
+  "Hey, I run a small bakery in Kolkata and want a website for it. It should look nice and be easy for people to order cakes. I need it before Diwali ideally. My cousin said it shouldn't cost much. Can you also make it work on phones?";
+
+describe('bakery request fixes', () => {
+  it('links unclear AI budget/style/deadline items to decisions so they are not duplicated in Missing or questions', async () => {
+    const state = await analyze(BAKERY_REQUEST, async () => ({
+      projectType: 'website',
+      confidence: 0.9,
+      items: [
+        { kind: 'confirmed', category: 'deliverable', quote: 'want a website for it', claim: 'Build a website for the bakery' },
+        { kind: 'unclear', category: 'style', quote: 'look nice', claim: '"look nice" has no fixed style', question: 'What visual style or examples do you like?' },
+        { kind: 'unclear', category: 'budget', quote: "shouldn't cost much", claim: 'Low budget', question: 'What is your exact budget?' },
+      ],
+    }));
+    const view = buildView(state);
+    const missingIds = view.missing.map((m) => m.decisionId);
+    expect(missingIds).not.toContain('budget');
+    expect(missingIds).not.toContain('style');
+    const budgetQuestions = view.questions.filter((q) => /budget|cost/i.test(q.text));
+    expect(budgetQuestions).toHaveLength(1);
+  });
+});

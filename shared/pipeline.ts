@@ -1,4 +1,4 @@
-import type { AnalysisState, Item, ProjectType, View } from './types.js';
+import type { AnalysisState, Category, Item, ProjectType, View } from './types.js';
 import { guard } from './guard.js';
 import { findVagueItems, guessProjectType } from './rules.js';
 import { proposalSchema } from './schema.js';
@@ -18,6 +18,12 @@ function overlaps(a: Item, b: Item): boolean {
   return a.start !== null && a.end !== null && b.start !== null && b.end !== null && a.start < b.end && b.start < a.end;
 }
 
+const CATEGORY_TO_DECISION: Partial<Record<Category, string>> = {
+  budget: 'budget',
+  deadline: 'deadline',
+  style: 'style',
+};
+
 /** Combine verified AI items with rule items. An AI item that already covers a vague word absorbs it. */
 function merge(ai: Item[], rules: Item[]): Item[] {
   const merged = [...ai];
@@ -28,7 +34,11 @@ function merge(ai: Item[], rules: Item[]): Item[] {
   }
   return merged
     .sort((a, b) => (a.start ?? 1e9) - (b.start ?? 1e9))
-    .map((it, n) => ({ ...it, id: `i${n + 1}` }));
+    .map((it, n) => ({
+      ...it,
+      id: `i${n + 1}`,
+      decisionId: it.decisionId ?? (it.label === 'unclear' ? CATEGORY_TO_DECISION[it.category] : undefined),
+    }));
 }
 
 /** Run the whole pipeline. The model is optional; without it (or on any failure) the fallback runs. */

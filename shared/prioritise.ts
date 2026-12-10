@@ -8,16 +8,20 @@ export function prioritise(unclear: Item[], missing: MissingDecision[], checklis
   const weightOf = (id?: string) => checklist.find((d) => d.id === id)?.weight ?? 2;
   const raw: Omit<Question, 'tier' | 'id'>[] = [];
   const seen = new Set<string>();
+  const seenDecisions = new Set<string>();
 
   for (const i of unclear) {
     const text = i.question ?? `What exactly do you mean by "${i.quote ?? i.claim}"?`;
     if (seen.has(text)) continue;
+    if (i.decisionId && seenDecisions.has(i.decisionId)) continue;
     seen.add(text);
+    if (i.decisionId) seenDecisions.add(i.decisionId);
     raw.push({ text, weight: weightOf(i.decisionId), targetItemId: i.id });
   }
   for (const m of missing) {
-    if (seen.has(m.question)) continue;
+    if (seen.has(m.question) || seenDecisions.has(m.decisionId)) continue;
     seen.add(m.question);
+    seenDecisions.add(m.decisionId);
     raw.push({ text: m.question, weight: m.weight, targetDecisionId: m.decisionId });
   }
 
