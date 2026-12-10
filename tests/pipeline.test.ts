@@ -108,4 +108,21 @@ describe('bakery request fixes', () => {
     const budgetQuestions = view.questions.filter((q) => /budget|cost/i.test(q.text));
     expect(budgetQuestions).toHaveLength(1);
   });
+
+  it('demotes "before Diwali ideally" to Unclear and keeps Deadline out of Confirmed and Missing', async () => {
+    const state = await analyze(BAKERY_REQUEST, async () => ({
+      projectType: 'website',
+      confidence: 0.9,
+      items: [
+        { kind: 'confirmed', category: 'deliverable', quote: 'want a website for it', claim: 'Build a website for the bakery' },
+        { kind: 'confirmed', category: 'deadline', quote: 'before Diwali ideally', claim: 'Launch before Diwali ideally' },
+      ],
+    }));
+    const view = buildView(state);
+    const diwali = view.unclear.find((i) => i.quote?.includes('Diwali'));
+    expect(diwali).toBeDefined();
+    expect(diwali?.demotedReason).toMatch(/ideally/i);
+    expect(view.confirmed.some((i) => i.decisionId === 'deadline' || /diwali/i.test(i.claim))).toBe(false);
+    expect(view.missing.some((m) => m.decisionId === 'deadline')).toBe(false);
+  });
 });

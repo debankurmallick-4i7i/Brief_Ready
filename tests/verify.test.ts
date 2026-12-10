@@ -37,4 +37,12 @@ describe('verifier', () => {
       quote: 'Build a modern website', claim: 'Build a 5 page website' }]);
     expect(item.label).toBe('unclear');
   });
+  it('demotes a Confirmed item that contains a hedge word', () => {
+    const soft = 'I need it before Diwali ideally.';
+    const [item] = verifyItems(soft, [{ kind: 'confirmed', category: 'deadline',
+      quote: 'before Diwali ideally', claim: 'Ready before Diwali' }]);
+    expect(item.label).toBe('unclear');
+    expect(item.demotedReason).toMatch(/ideally/i);
+    expect(item.question).toBe('Is this a hard deadline? What exact date?');
+  });
 });

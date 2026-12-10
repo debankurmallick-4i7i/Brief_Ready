@@ -1,5 +1,6 @@
 import type { Item, RawItem } from './types.js';
 import { findQuote } from './quote.js';
+import { HEDGE_WORDS } from './rules.js';
 
 /** Words that signal a technical decision. A Confirmed claim may not introduce one the client never said. */
 const TECH_TERMS = /\b(form|e-?mail|database|log ?in|payment|checkout|chat ?bot|chat|api|cms|admin|dashboard|newsletter|seo|analytics|blog|shop|cart|react|wordpress|shopify|app|sms|whats ?app|login|notification|search)\b/gi;
@@ -46,6 +47,13 @@ export function verifyItems(original: string, raw: RawItem[]): Item[] {
       if (problem) {
         return { ...base, label: 'unclear' as const, claim: r.claim, quote: exact, start: hit.start, end: hit.end,
           demotedReason: problem };
+      }
+      const hedge = exact.match(HEDGE_WORDS)?.[0] ?? r.claim.match(HEDGE_WORDS)?.[0];
+      if (hedge) {
+        const question = r.question
+          ?? (r.category === 'deadline' ? 'Is this a hard deadline? What exact date?' : `Is "${exact}" firm, or still flexible?`);
+        return { ...base, label: 'unclear' as const, claim: r.claim, quote: exact, start: hit.start, end: hit.end,
+          question, demotedReason: `Contains hedge word "${hedge}", so it is not settled.` };
       }
       return { ...base, label: 'confirmed' as const, claim: r.claim, quote: exact, start: hit.start, end: hit.end,
         question: undefined };

@@ -1,4 +1,5 @@
 import type { Decision, Item, MissingDecision } from './types.js';
+import { HEDGE_WORDS } from './rules.js';
 
 export type DecisionStatus = 'covered' | 'unclear' | 'missing';
 
@@ -9,7 +10,9 @@ export function resolveDecisions(items: Item[], checklist: Decision[]): Map<stri
   const out = new Map<string, DecisionStatus>();
   for (const d of checklist) {
     const confirmed = items.some(
-      (i) => i.label === 'confirmed' && (i.decisionId === d.id || d.pattern.test(text(i))),
+      (i) => i.label === 'confirmed'
+        && !(d.id === 'deadline' && HEDGE_WORDS.test(text(i)))
+        && (i.decisionId === d.id || d.pattern.test(text(i))),
     );
     if (confirmed) { out.set(d.id, 'covered'); continue; }
     const unclear = items.some((i) => i.label === 'unclear' && i.decisionId === d.id);

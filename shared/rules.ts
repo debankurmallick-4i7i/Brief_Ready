@@ -7,11 +7,17 @@ export interface VagueTerm {
   question: string;
 }
 
+/** Hedge words show a date or scope is soft, not a firm commitment. */
+export const HEDGE_WORDS = /\b(ideally|preferably|around|roughly|maybe|hopefully)\b/i;
+
 /** Stage 2. Words with no fixed meaning. Each one becomes an Unclear item plus a question. */
 export const VAGUE_TERMS: VagueTerm[] = [
   { pattern: /\bas soon as possible\b|\basap\b|\burgent(ly)?\b|\bquick(ly)?\b|\bsoon\b|\bfast\b/i,
     decisionId: 'deadline', category: 'deadline',
     question: 'What exact date does this need to be ready by?' },
+  { pattern: HEDGE_WORDS,
+    decisionId: 'deadline', category: 'deadline',
+    question: 'Is this a hard deadline? What exact date?' },
   { pattern: /\bmodern\b|\bclean\b|\bminimal(ist)?\b|\bsleek\b|\bprofessional\b|\bnice(-looking)?\b|\bbeautiful\b|\bstylish\b/i,
     decisionId: 'style', category: 'style',
     question: 'Can you share two or three examples (links or screenshots) of the look you mean?' },
