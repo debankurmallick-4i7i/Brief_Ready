@@ -125,4 +125,18 @@ describe('bakery request fixes', () => {
     expect(view.confirmed.some((i) => i.decisionId === 'deadline' || /diwali/i.test(i.claim))).toBe(false);
     expect(view.missing.some((m) => m.decisionId === 'deadline')).toBe(false);
   });
+
+  it('flags easy, easily, and nice-looking as vague and marks ordering_method missing unless concrete', async () => {
+    const fallbackView = buildView(await analyze(BAKERY_REQUEST));
+    const vagueQuotes = fallbackView.unclear.map((i) => i.quote?.toLowerCase());
+    expect(vagueQuotes).toContain('nice');
+    expect(vagueQuotes).toContain('easy');
+    expect(fallbackView.missing.some((m) => m.decisionId === 'ordering_method')).toBe(true);
+
+    const niceAndEasily = buildView(await analyze('Build a nice-looking website where customers can easily browse and pay via UPI.'));
+    const terms = niceAndEasily.unclear.map((i) => i.quote?.toLowerCase());
+    expect(terms).toContain('nice-looking');
+    expect(terms).toContain('easily');
+    expect(niceAndEasily.missing.some((m) => m.decisionId === 'ordering_method')).toBe(false);
+  });
 });
