@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { guard, hasPersonalData, MAX_CHARS } from '../shared/guard.js';
 import { analyze, applyAnswer, buildView } from '../shared/pipeline.js';
 import gold from './gold/requests.json';
 
@@ -68,5 +69,20 @@ describe('answering a question', () => {
     const state = await analyze(g.text);
     const next = applyAnswer(state, { decisionId: 'pages' }, '5 pages');
     expect(buildView(next).missing.some((m) => m.decisionId === 'pages')).toBe(false);
+  });
+});
+
+describe('guard stage', () => {
+  it('truncates input over 4000 characters and emits a warning', () => {
+    const long = 'a'.repeat(MAX_CHARS + 50);
+    const res = guard(long);
+    expect(res.text.length).toBe(MAX_CHARS);
+    expect(res.warnings.some((w) => w.includes('4000'))).toBe(true);
+  });
+
+  it('warns when an email address is present', () => {
+    expect(hasPersonalData('Contact me at alice@example.com')).toBe(true);
+    const res = guard('Build a site. Email alice@example.com');
+    expect(res.warnings.some((w) => /email/i.test(w))).toBe(true);
   });
 });

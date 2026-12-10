@@ -1,5 +1,12 @@
 export const MAX_CHARS = 4000;
 
+export const PERSONAL_DATA_WARNING =
+  'This request looks like it contains an email address or phone number. Remove personal details if you can.';
+
+export function hasPersonalData(text: string): boolean {
+  return /[\w.+-]+@[\w-]+\.[\w.-]+/.test(text) || /(\+?\d[\d\s-]{8,}\d)/.test(text);
+}
+
 export interface Guarded { text: string; warnings: string[] }
 
 /** Stage 0. Cap length, strip control characters, warn about personal data. */
@@ -10,8 +17,8 @@ export function guard(input: string): Guarded {
     text = text.slice(0, MAX_CHARS);
     warnings.push(`The request was longer than ${MAX_CHARS} characters, so only the first ${MAX_CHARS} were analysed.`);
   }
-  if (/[\w.+-]+@[\w-]+\.[\w.-]+/.test(text) || /(\+?\d[\d\s-]{8,}\d)/.test(text)) {
-    warnings.push('This request looks like it contains an email address or phone number. Remove personal details if you can.');
+  if (hasPersonalData(text)) {
+    warnings.push(PERSONAL_DATA_WARNING);
   }
   return { text, warnings };
 }

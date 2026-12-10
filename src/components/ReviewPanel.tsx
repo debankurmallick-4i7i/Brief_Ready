@@ -12,15 +12,22 @@ function Badge({ kind }: { kind: 'confirmed' | 'unclear' | 'missing' }) {
   return <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${BADGE[kind]}`}>{text}</span>;
 }
 
-function AnswerBox({ onSubmit }: { onSubmit: (t: string) => void }) {
+function AnswerBox({ id, label, onSubmit }: { id: string; label: string; onSubmit: (t: string) => void }) {
   const [v, setV] = useState('');
   return (
     <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onSubmit(v); setV(''); } }}>
+      <label htmlFor={id} className="sr-only">{label}</label>
       <input
-        value={v} onChange={(e) => setV(e.target.value)} aria-label="Client's answer"
-        placeholder="Type the client's answer…" className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+        id={id} name={id} value={v} onChange={(e) => setV(e.target.value)}
+        placeholder="Type the client's answer…"
+        className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-sm focus:outline-2 focus:outline-indigo-500"
       />
-      <button className="rounded bg-slate-800 px-2 py-1 text-xs font-medium text-white">Use answer</button>
+      <button
+        type="submit"
+        className="rounded bg-slate-800 px-2 py-1 text-xs font-medium text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+      >
+        Use answer
+      </button>
     </form>
   );
 }
@@ -36,7 +43,11 @@ export interface ReviewProps {
 export function ReviewPanel({ view, activeId, onSelect, onAnswerItem, onAnswerDecision }: ReviewProps) {
   const row = (i: Item) => (
     <li key={i.id} className={`rounded-md border p-3 ${i.id === activeId ? 'border-indigo-400 bg-indigo-50' : 'border-slate-200 bg-white'}`}>
-      <button type="button" className="w-full text-left" onClick={() => onSelect(i.id === activeId ? null : i.id)}>
+      <button
+        type="button"
+        className="w-full rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        onClick={() => onSelect(i.id === activeId ? null : i.id)}
+      >
         <Badge kind={i.label} /> <span className="ml-1 font-medium">{i.claim}</span>
         <div className="mt-1 text-xs text-slate-500">
           {i.source === 'client_answer' ? 'Client answer (entered by you)' : i.quote ? `“${i.quote}”` : 'no direct quote'}
@@ -46,7 +57,7 @@ export function ReviewPanel({ view, activeId, onSelect, onAnswerItem, onAnswerDe
       {i.label === 'unclear' && i.question && (
         <>
           <p className="mt-2 text-sm text-slate-700">Ask: {i.question}</p>
-          <AnswerBox onSubmit={(t) => onAnswerItem(i.id, t)} />
+          <AnswerBox id={`answer-item-${i.id}`} label={`Answer for ${i.claim}`} onSubmit={(t) => onAnswerItem(i.id, t)} />
         </>
       )}
     </li>
@@ -55,7 +66,7 @@ export function ReviewPanel({ view, activeId, onSelect, onAnswerItem, onAnswerDe
     <li key={m.decisionId} className="rounded-md border border-dashed border-slate-300 bg-white p-3">
       <Badge kind="missing" /> <span className="ml-1 font-medium">{m.label}</span>
       <p className="mt-1 text-sm text-slate-700">Ask: {m.question}</p>
-      <AnswerBox onSubmit={(t) => onAnswerDecision(m.decisionId, t)} />
+      <AnswerBox id={`answer-decision-${m.decisionId}`} label={`Answer for ${m.label}`} onSubmit={(t) => onAnswerDecision(m.decisionId, t)} />
     </li>
   );
   const group = (title: string, count: number, children: React.ReactNode) => (

@@ -25,9 +25,9 @@ export function BriefEditor({ sections, onChange }: { sections: BriefSection[]; 
             <CopyButton label="Copy" getText={() => s.lines.join('\n')} />
           </div>
           <textarea
-            id={`sec-${s.id}`} value={s.lines.join('\n')} onChange={(e) => update(s.id, e.target.value)}
+            id={`sec-${s.id}`} name={`sec-${s.id}`} value={s.lines.join('\n')} onChange={(e) => update(s.id, e.target.value)}
             rows={Math.min(10, Math.max(2, s.lines.length + 1))}
-            className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
+            className="mt-1 w-full rounded border border-slate-300 p-2 text-sm focus:outline-2 focus:outline-indigo-500"
           />
         </div>
       ))}

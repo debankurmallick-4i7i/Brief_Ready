@@ -29,7 +29,15 @@ export default function App() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <header className="mb-8 flex items-center justify-between">
         <span className="text-lg font-bold">BriefReady</span>
-        {state && <button className="text-sm text-indigo-700 underline" onClick={() => setState(null)}>New request</button>}
+        {state && (
+          <button
+            type="button"
+            className="rounded text-sm text-indigo-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            onClick={() => setState(null)}
+          >
+            New request
+          </button>
+        )}
       </header>
 
       {!state || !view ? (
