@@ -1,0 +1,55 @@
+import type { Item, RawItem } from './types.js';
+import { findQuote } from './quote.js';
+
+/** Words that signal a technical decision. A Confirmed claim may not introduce one the client never said. */
+const TECH_TERMS = /\b(form|e-?mail|database|log ?in|payment|checkout|chat ?bot|chat|api|cms|admin|dashboard|newsletter|seo|analytics|blog|shop|cart|react|wordpress|shopify|app|sms|whats ?app|login|notification|search)\b/gi;
+
+function termsIn(s: string): Set<string> {
+  return new Set((s.match(TECH_TERMS) ?? []).map((t) => t.toLowerCase().replace(/\s+/g, '')));
+}
+function numbersIn(s: string): Set<string> {
+  return new Set(s.match(/\d+/g) ?? []);
+}
+
+/** Does the claim add a number or technical term that the quote does not contain? */
+export function claimAddsDetail(claim: string, quote: string): string | null {
+  const q = termsIn(quote);
+  for (const t of termsIn(claim)) {
+    if (!q.has(t)) return `The claim mentions "${t}", which the client's words do not.`;
+  }
+  const qn = numbersIn(quote);
+  for (const n of numbersIn(claim)) {
+    if (!qn.has(n)) return `The claim mentions the number ${n}, which the client's words do not.`;
+  }
+  return null;
+}
+
+/**
+ * Stage 4. The rule that makes the product trustworthy.
+ * Only an item with a real quote and a claim that adds nothing can stay Confirmed.
+ * Everything else is demoted to Unclear and becomes a question. Nothing is silently kept.
+ */
+export function verifyItems(original: string, raw: RawItem[]): Item[] {
+  return raw.map((r) => {
+    const hit = findQuote(original, r.quote);
+    const base = {
+      id: '', category: r.category, source: 'ai' as const,
+      question: r.question ?? `What exactly do you mean by "${r.quote}"?`,
+    };
+    if (!hit) {
+      return { ...base, label: 'unclear' as const, claim: r.claim, quote: null, start: null, end: null,
+        demotedReason: 'The quote was not found in the original request.' };
+    }
+    const exact = original.slice(hit.start, hit.end);
+    if (r.kind === 'confirmed') {
+      const problem = claimAddsDetail(r.claim, exact);
+      if (problem) {
+        return { ...base, label: 'unclear' as const, claim: r.claim, quote: exact, start: hit.start, end: hit.end,
+          demotedReason: problem };
+      }
+      return { ...base, label: 'confirmed' as const, claim: r.claim, quote: exact, start: hit.start, end: hit.end,
+        question: undefined };
+    }
+    return { ...base, label: 'unclear' as const, claim: r.claim, quote: exact, start: hit.start, end: hit.end };
+  });
+}

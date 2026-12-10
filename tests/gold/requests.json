@@ -1,0 +1,10 @@
+[
+  {
+    "id": "g01",
+    "type": "website",
+    "text": "Build a modern website for my business as soon as possible. I need customers to be able to contact me.",
+    "expectConfirmedQuotes": ["Build a modern website for my business as soon as possible", "customers to be able to contact me"],
+    "expectVagueTerms": ["modern", "as soon as possible"],
+    "expectMissing": ["pages", "contact_method", "content_owner", "done", "domain_hosting"]
+  }
+]
