@@ -159,7 +159,7 @@ Round 2 (The Build) in progress. See [`docs/TASKS.md`](docs/TASKS.md) for what i
 
 ## Team
 
-**Dry Run** · Debankur Mallick (team lead) · Abhibrata Mukhopadhyay
+**Dry Run** · Debankur Mallick (team lead) · Abhibrata Mukhopadhyay (task manager)
 
 ## License
 
