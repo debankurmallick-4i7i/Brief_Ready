@@ -37,21 +37,27 @@ async function requestGemini(body: unknown): Promise<string> {
 }
 
 /**
- * Server-side only. Needs GEMINI_API_KEY. Check the current Gemini docs for the model name
- * and request shape; both change over time. Returns parsed JSON (unvalidated).
+ * Server-side only. Needs GEMINI_API_KEY. Sends one system prompt and one user prompt,
+ * and returns parsed JSON (unvalidated). Check the current Gemini docs for the model name
+ * and request shape; both change over time.
  */
-export async function callGemini(text: string, hints: string): Promise<unknown> {
+export async function callGeminiJson(system: string, user: string): Promise<unknown> {
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const thinkingLevel = model.includes('flash-lite') ? 'MINIMAL' : 'LOW';
   const out = await requestGemini({
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-    contents: [{ role: 'user', parts: [{ text: buildUserPrompt(text, hints) }] }],
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
     generationConfig: {
       responseMimeType: 'application/json',
       thinkingConfig: { thinkingLevel },
     },
   });
   return JSON.parse(out);
+}
+
+/** Server-side only. Needs GEMINI_API_KEY. Returns parsed JSON (unvalidated). */
+export async function callGemini(text: string, hints: string): Promise<unknown> {
+  return callGeminiJson(SYSTEM_PROMPT, buildUserPrompt(text, hints));
 }
 
 /** Server-side only. Sends client-message images to Gemini for verbatim text transcription. */

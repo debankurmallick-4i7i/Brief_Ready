@@ -1,15 +1,19 @@
 import { useState } from 'react';
-import { briefToMarkdown } from '../../shared/render';
+import { projectSummaryToMarkdown } from '../../shared/render';
 import type { BriefSection } from '../../shared/types';
 import type { ImageAttachment } from '../lib/images';
+import type { StylePick } from '../lib/styleCatalog';
 import { CopyButton } from './CopyButton';
 import { AlertIcon, PencilIcon } from './Icons';
+import { StyleMock } from './StyleMock';
+import type { StylePlatform } from './StyleCatalog';
 
 export interface BriefEditorProps {
   sections: BriefSection[];
   editedIds: ReadonlySet<string>;
   staleEditedIds: ReadonlySet<string>;
   designReferenceImages: ImageAttachment[];
+  chosen: { style: StylePick; platform: StylePlatform } | null;
   onEditSection: (id: string, text: string) => void;
   onResetSection: (id: string) => void;
   onKeepManualEdit: (id: string) => void;
@@ -21,15 +25,32 @@ export function BriefEditor({
   editedIds,
   staleEditedIds,
   designReferenceImages,
+  chosen,
   onEditSection,
   onResetSection,
   onKeepManualEdit,
 }: BriefEditorProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [shareError, setShareError] = useState('');
 
-  const markdown = () => briefToMarkdown({ sections });
-  const questions = sections.find((s) => s.id === 'questions');
+  const summaryText = projectSummaryToMarkdown(sections);
+  const gmailDraft = new URL('https://mail.google.com/mail/');
+  gmailDraft.search = new URLSearchParams({
+    view: 'cm',
+    fs: '1',
+    su: 'Project summary',
+    body: summaryText,
+  }).toString();
+
+  // A short summary of everything the client gave, for the last page of the flow.
+  const summaryLines = sections.find((s) => s.id === 'summary')?.lines ?? [];
+  const confirmedLines = (sections.find((s) => s.id === 'confirmed')?.lines ?? []).filter(
+    (line) => !line.startsWith('None yet'),
+  );
+  const openQuestions = (sections.find((s) => s.id === 'questions')?.lines ?? []).filter(
+    (line) => line !== 'No open questions.',
+  );
 
   function startEdit(s: BriefSection) {
     setEditingId(s.id);
@@ -51,8 +72,78 @@ export function BriefEditor({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {questions && <CopyButton label="Copy questions" getText={() => questions.lines.join('\n')} />}
-          <CopyButton label="Copy whole brief" variant="primary" getText={markdown} />
+          <CopyButton label="Copy project summary" variant="primary" getText={() => summaryText} />
+          <a
+            href={gmailDraft.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          >
+            Open in Gmail<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          <a className="flow-secondary" href={'https://wa.me/?text=' + encodeURIComponent(summaryText)}
+            target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+            <button type="button" className="flow-secondary" onClick={async () => {
+              setShareError('');
+              try { await navigator.share({ title: 'Project summary', text: summaryText }); }
+              catch (error) {
+                if (!(error instanceof Error && error.name === 'AbortError')) setShareError('Sharing is unavailable here. Use Copy project summary.');
+              }
+            }}>Share…</button>
+          )}
+          {shareError && <p role="status">{shareError}</p>}
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
+        <h3 className="text-sm font-semibold text-indigo-950">Brief at a glance</h3>
+        <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+          <div>
+            <ul className="space-y-1 text-sm text-indigo-950/90">
+              {summaryLines.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs font-medium text-indigo-900/80">
+              {confirmedLines.length} detail{confirmedLines.length === 1 ? '' : 's'} confirmed · {openQuestions.length} open
+              question{openQuestions.length === 1 ? '' : 's'}
+            </p>
+            {confirmedLines.length > 0 && (
+              <ul className="mt-2 space-y-1 text-xs leading-5 text-indigo-950/80">
+                {confirmedLines.slice(0, 6).map((line, i) => (
+                  <li key={i}>• {line}</li>
+                ))}
+                {confirmedLines.length > 6 && <li>• and {confirmedLines.length - 6} more in the sections below</li>}
+              </ul>
+            )}
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Style chosen</p>
+            {chosen ? (
+              <>
+                <div className="mt-1 aspect-video w-full overflow-hidden rounded">
+                  <StyleMock style={chosen.style} />
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-slate-900">{chosen.style.name}</p>
+                <p className="text-xs text-slate-600">
+                  {chosen.platform === 'apk' ? 'Android app (APK)' : 'Website'}
+                </p>
+                <span className="mt-1.5 flex gap-1">
+                  {chosen.style.palette.map((color) => (
+                    <span
+                      key={color}
+                      title={color}
+                      className="h-4 w-4 rounded-full ring-1 ring-slate-300"
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </span>
+              </>
+            ) : (
+              <p className="mt-1 text-xs text-slate-600">{designReferenceImages.length ? 'See the attached design references below.' : 'Style skipped.'}</p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -94,7 +185,6 @@ export function BriefEditor({
                       <span>Edit</span>
                     </button>
                   )}
-                  <CopyButton label="Copy" getText={() => s.lines.join('\n')} />
                 </div>
               </div>
 

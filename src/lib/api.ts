@@ -1,5 +1,7 @@
 import { analyze, buildView } from '../../shared/pipeline';
 import type { AllowedImageMime } from '../../shared/gemini';
+import type { QuestionOptions } from '../../shared/questionIdeas';
+import type { StyleIdea } from '../../shared/styleIdeas';
 import type { AnalysisState } from '../../shared/types';
 
 const EXPLICIT_SERVER_STATUSES = new Set([400, 413, 429, 500]);
@@ -51,6 +53,66 @@ export async function analyzeRequest(text: string): Promise<AnalysisState> {
   const local = await analyze(text);
   buildView(local);
   return { ...local, notice: unavailableReason };
+}
+
+export interface StyleIdeaResponse {
+  styles: StyleIdea[];
+  source: 'ai' | 'rules' | 'local';
+}
+
+/**
+ * Get new UI style ideas from the server. AI when a key is set, a local bank otherwise.
+ * Throws only when the server cannot be reached, so the caller can use its own picks.
+ */
+export async function requestStyleIdeas(text: string, exclude: string[]): Promise<StyleIdeaResponse> {
+  const res = await fetch('/api/styles', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text: text.slice(0, 4000), exclude: exclude.slice(0, 60) }),
+  });
+
+  if (!res.ok) {
+    if (res.status === 404) throw new Error('Style ideas need the API server, which is not running here.');
+    const msg = await readErrorMessage(res, `Could not make new styles (HTTP ${res.status}).`);
+    throw new Error(msg);
+  }
+
+  const data = (await res.json()) as Partial<StyleIdeaResponse>;
+  return {
+    styles: Array.isArray(data.styles) ? data.styles : [],
+    source: data.source === 'ai' || data.source === 'rules' ? data.source : 'local',
+  };
+}
+
+export interface QuestionOptionsResponse {
+  questions: QuestionOptions[];
+  source: 'ai' | 'rules' | 'local';
+}
+
+/**
+ * Get AI answer options for the open questions. The caller falls back to local options on error.
+ */
+export async function requestQuestionOptions(
+  text: string,
+  questions: string[],
+): Promise<QuestionOptionsResponse> {
+  const res = await fetch('/api/questions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text: text.slice(0, 4000), questions: questions.slice(0, 10) }),
+  });
+
+  if (!res.ok) {
+    if (res.status === 404) throw new Error('Question options need the API server, which is not running here.');
+    const msg = await readErrorMessage(res, `Could not make answer options (HTTP ${res.status}).`);
+    throw new Error(msg);
+  }
+
+  const data = (await res.json()) as Partial<QuestionOptionsResponse>;
+  return {
+    questions: Array.isArray(data.questions) ? data.questions : [],
+    source: data.source === 'ai' || data.source === 'rules' ? data.source : 'local',
+  };
 }
 
 export interface TranscribePayloadImage {

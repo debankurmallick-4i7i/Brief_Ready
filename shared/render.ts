@@ -1,4 +1,5 @@
 import type { AnalysisState, Brief, BriefSection, Decision, Item, MissingDecision, Question } from './types.js';
+import { segment } from './segment.js';
 
 const TYPE_NAMES: Record<string, string> = {
   website: 'Website',
@@ -9,6 +10,10 @@ const TYPE_NAMES: Record<string, string> = {
   generic: 'General project',
 };
 const TBC = 'To be confirmed';
+const DETAIL_LABELS: Record<Item['category'], string> = {
+  deliverable: 'Deliverable', feature: 'Feature', constraint: 'Constraint', deadline: 'Deadline',
+  budget: 'Budget', responsibility: 'Responsibility', style: 'Requested look', other: 'Requirement',
+};
 
 /** Stage 7. A template builds the brief from verified items only. The AI writes nothing here. */
 export function renderBrief(
@@ -23,13 +28,30 @@ export function renderBrief(
   const quoted = (i: Item) =>
     i.source === 'client_answer' ? 'client answer, entered by you' : i.quote ? `"${i.quote}"` : 'no direct quote';
 
+  const details = confirmed.filter((item) => item.decisionId !== 'done');
+  const main = details.find((item) => item.category === 'deliverable' && item.source !== 'client_answer')
+    ?? details.find((item) => item.category === 'feature' && item.source !== 'client_answer');
+  const originalLines = segment(state.original);
+  const mainRequest = main?.claim ?? originalLines[0]?.text;
+  const summary = new Set([`Project type: ${TYPE_NAMES[state.projectType] ?? 'General project'}`]);
+  if (mainRequest) summary.add(`Main request: ${mainRequest}`);
+  for (const item of details) {
+    if (item === main || item.claim === mainRequest) continue;
+    const label = checklist.find((decision) => decision.id === item.decisionId)?.label ?? DETAIL_LABELS[item.category];
+    summary.add(item.claim.toLowerCase().startsWith(label.toLowerCase() + ':') ? item.claim : `${label}: ${item.claim}`);
+  }
+  // Rules-only analysis can leave an explicitly labelled date outside the confirmed items.
+  if (!details.some((item) => item.category === 'deadline' || item.decisionId === 'deadline')) {
+    for (const { text } of originalLines) {
+      if (/^(?:deadline|launch date|due date)\s*:\s*\S/i.test(text) && ![...summary].some((line) => line.includes(text))) {
+        summary.add(text);
+      }
+    }
+  }
   sections.push({
     id: 'summary',
     title: 'Project summary',
-    lines: [
-      `Type: ${TYPE_NAMES[state.projectType] ?? 'General project'}`,
-      confirmed[0] ? `Main request: ${confirmed[0].claim}` : `Main request: ${TBC}`,
-    ],
+    lines: [...summary],
   });
   sections.push({ id: 'original', title: "Client's original request", lines: [state.original] });
   sections.push({
@@ -87,6 +109,18 @@ export function renderBrief(
 
 export function briefToMarkdown(brief: Brief): string {
   return brief.sections.map((s) => `## ${s.title}\n\n${s.lines.join('\n')}`).join('\n\n') + '\n';
+}
+
+export function projectSummaryToMarkdown(sections: BriefSection[]): string {
+  const summary = sections.find((section) => section.id === 'summary');
+  const style = sections.find((section) => section.id === 'style');
+  const selected: BriefSection[] = [];
+  if (summary) {
+    selected.push({ ...summary, lines: summary.lines.filter((line) => line.trim()).map((line) =>
+      /^\s*(?:[-*+]|\d+\.)\s/.test(line) ? line : `- ${line}`) });
+  }
+  if (style) selected.push(style);
+  return briefToMarkdown({ sections: selected });
 }
 
 /** Keep user-edited sections when the brief is regenerated after answering questions. */
