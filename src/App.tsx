@@ -3,8 +3,9 @@ import { applyAnswer, buildView } from '../shared/pipeline';
 import { findChangedEditedSections, mergeBriefSections } from '../shared/render';
 import { localQuestionOptions, questionKey } from '../shared/questionIdeas';
 import { createInitialAboutInfo, inferContactFromRequest, type AboutInfo } from '../shared/about';
+import { formatWrittenBriefText, type StyleChoiceSummary, type WrittenBrief } from '../shared/writtenBrief';
 import type { AnalysisState, Question } from '../shared/types';
-import { analyzeRequest, requestQuestionOptions } from './lib/api';
+import { analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './lib/api';
 import type { ImageAttachment } from './lib/images';
 import { useLiveFx, usePageScrollFx } from './lib/effects';
 import { RequestInput } from './components/RequestInput';
@@ -78,6 +79,12 @@ export default function App() {
   }, [intake, revealIntake]);
   const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>({});
   const [questionRound, setQuestionRound] = useState<Question[]>([]);
+  const [writtenBrief, setWrittenBrief] = useState<WrittenBrief | null>(null);
+  const [writtenBriefText, setWrittenBriefText] = useState('');
+  const [writtenBriefBusy, setWrittenBriefBusy] = useState(false);
+  const [writtenBriefEdited, setWrittenBriefEdited] = useState(false);
+  const [writtenBriefKey, setWrittenBriefKey] = useState<string | null>(null);
+  const briefGenId = useRef(0);
 
   const live = useLiveFx();
   usePageScrollFx();
@@ -139,6 +146,61 @@ export default function App() {
     };
   }, [originalText, optionQuestions, answerOptions]);
 
+  const chosenSummary: StyleChoiceSummary | null = useMemo(
+    () =>
+      chosen
+        ? {
+            name: chosen.style.name,
+            platform: chosen.platform,
+            palette: chosen.style.palette,
+            ...(chosen.style.fonts ? { fonts: chosen.style.fonts } : {}),
+          }
+        : null,
+    [chosen],
+  );
+
+  const currentBriefSnapshot = useMemo(
+    () =>
+      state
+        ? JSON.stringify({ items: state.items, about, chosen: chosenSummary, refs: state.designReferences ?? [] })
+        : null,
+    [state, about, chosenSummary],
+  );
+
+  const generateWrittenBrief = useCallback(
+    async (force = false) => {
+      if (!state || !view || !currentBriefSnapshot) return;
+      if (!force && writtenBriefKey === currentBriefSnapshot && writtenBrief) return;
+      const reqId = ++briefGenId.current;
+      setWrittenBriefBusy(true);
+      try {
+        const nextBrief = await requestWrittenBrief({
+          state,
+          view,
+          about,
+          chosen: chosenSummary,
+        });
+        if (briefGenId.current !== reqId) return;
+        setWrittenBrief(nextBrief);
+        setWrittenBriefText(formatWrittenBriefText(nextBrief.subject, nextBrief.body));
+        setWrittenBriefEdited(false);
+        setWrittenBriefKey(currentBriefSnapshot);
+      } finally {
+        if (briefGenId.current === reqId) {
+          setWrittenBriefBusy(false);
+        }
+      }
+    },
+    [state, view, currentBriefSnapshot, writtenBriefKey, writtenBrief, about, chosenSummary],
+  );
+
+  useEffect(() => {
+    if (activeTab !== 'brief' || !state || !view || !currentBriefSnapshot) return;
+    if (writtenBriefBusy) return;
+    if (writtenBrief && (writtenBriefEdited || writtenBriefKey === currentBriefSnapshot)) return;
+    void generateWrittenBrief(false);
+  }, [activeTab, state, view, currentBriefSnapshot, writtenBrief, writtenBriefBusy, writtenBriefEdited, writtenBriefKey, generateWrittenBrief]);
+
   function answerOptionsFor(question: Question): string[] {
     return answerOptions[questionKey(question.text)] ?? localQuestionOptions([question.text])[0]?.options ?? [];
   }
@@ -180,6 +242,12 @@ export default function App() {
       setManualEdits({});
       setStaleEditedIds(new Set());
       setConfirmingNew(false);
+      briefGenId.current += 1;
+      setWrittenBrief(null);
+      setWrittenBriefText('');
+      setWrittenBriefBusy(false);
+      setWrittenBriefEdited(false);
+      setWrittenBriefKey(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     } finally {
@@ -257,6 +325,12 @@ export default function App() {
     setChosen(null);
     setAbout(createInitialAboutInfo(''));
     setAboutTouched(false);
+    briefGenId.current += 1;
+    setWrittenBrief(null);
+    setWrittenBriefText('');
+    setWrittenBriefBusy(false);
+    setWrittenBriefEdited(false);
+    setWrittenBriefKey(null);
     revealIntake();
   }
 
@@ -500,6 +574,17 @@ export default function App() {
                 {activeTab === 'brief' && (
                   <div id="panel-brief" role="tabpanel" aria-labelledby="tab-brief">
                     <BriefEditor
+                      writtenBrief={writtenBrief}
+                      writtenBriefText={writtenBriefText}
+                      writtenBriefBusy={writtenBriefBusy}
+                      writtenBriefEdited={writtenBriefEdited}
+                      unresolvedQuestionCount={view.unclear.length + view.missing.length}
+                      onChangeWrittenBrief={(nextText) => {
+                        setWrittenBriefText(nextText);
+                        setWrittenBriefEdited(true);
+                      }}
+                      onRegenerate={() => void generateWrittenBrief(true)}
+                      onReviewQuestions={() => openTab('questions')}
                       sections={sections}
                       editedIds={editedIds}
                       staleEditedIds={staleEditedIds}
