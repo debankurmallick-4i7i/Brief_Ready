@@ -12,11 +12,15 @@ import { callOpenAI, callOpenAIStructured, openAIModel } from '../shared/openai.
 import { analyze, buildView } from '../shared/pipeline.js';
 import {
   assembleWrittenBrief,
+  buildGmailCompose,
   buildMailtoHref,
+  buildWhatsAppShare,
   formatWrittenBriefText,
+  MAX_SHARE_URL_LENGTH,
   parseWrittenBriefText,
   writeFallbackBrief,
 } from '../shared/writtenBrief.js';
+import { copyToClipboard } from '../src/components/CopyButton.js';
 import writeBriefHandler from '../api/write-brief.js';
 import { requestWrittenBrief } from '../src/lib/api.js';
 
@@ -195,6 +199,95 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     expect(params.get('subject')).toBe('বইয়ের ওয়েবসাইট — ₹25,000');
     expect(params.get('body')).toContain('₹25,000');
     expect(params.get('body')).toContain('আমাদের বইয়ের');
+  });
+
+  it('builds Gmail and WhatsApp share URLs for short text, newlines, ₹, Bengali, empty brief, and long briefs', () => {
+    // 1. Short text: spaces are %20 (not +), newlines are %0A, ₹ and Bengali encode cleanly
+    const shortBrief = formatWrittenBriefText(
+      'বইয়ের সাইট — ₹25,000',
+      'Hi,\nI need a bakery website for ₹25,000.\n\nThanks,\nPriya',
+    );
+    const gmailShort = buildGmailCompose(shortBrief);
+    expect(gmailShort.truncated).toBe(false);
+    expect(gmailShort.url).toContain('https://mail.google.com/mail/?view=cm&fs=1&su=');
+    expect(gmailShort.url).not.toContain('+');
+    expect(gmailShort.url).toContain('%20');
+    expect(gmailShort.url).toContain('%0A');
+    expect(decodeURIComponent(gmailShort.url)).toContain('₹25,000');
+    expect(decodeURIComponent(gmailShort.url)).toContain('বইয়ের সাইট');
+
+    const waShort = buildWhatsAppShare(shortBrief);
+    expect(waShort.truncated).toBe(false);
+    expect(waShort.url.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(waShort.url).toContain('%0A');
+    expect(waShort.url).not.toContain('+');
+
+    const waWithPhone = buildWhatsAppShare('Hello', '+91 98765 43210');
+    expect(waWithPhone.url).toBe('https://wa.me/919876543210?text=Hello');
+
+    // 2. Empty brief
+    const gmailEmpty = buildGmailCompose('');
+    expect(gmailEmpty.truncated).toBe(false);
+    expect(gmailEmpty.url).toBe('https://mail.google.com/mail/?view=cm&fs=1&su=Project%20brief&body=');
+    const waEmpty = buildWhatsAppShare('   ');
+    expect(waEmpty.truncated).toBe(false);
+    expect(waEmpty.url).toBe('https://wa.me/?text=');
+
+    // 3. Long brief over MAX_SHARE_URL_LENGTH
+    const longParagraph = 'We need custom cake ordering with delivery slots and flavour options. '.repeat(35);
+    const longBrief = formatWrittenBriefText(
+      'Bakery website brief',
+      `Hi, I'm Priya.\n\n${longParagraph}\n\nThanks,\nPriya`,
+    );
+    const gmailLong = buildGmailCompose(longBrief);
+    expect(gmailLong.truncated).toBe(true);
+    expect(gmailLong.url.length).toBeLessThanOrEqual(MAX_SHARE_URL_LENGTH);
+    expect(gmailLong.body).toMatch(/copied to your clipboard/i);
+
+    const waLong = buildWhatsAppShare(longBrief);
+    expect(waLong.truncated).toBe(true);
+    expect(waLong.url.length).toBeLessThanOrEqual(MAX_SHARE_URL_LENGTH);
+    expect(waLong.text).toContain('Subject: Bakery website brief');
+    expect(waLong.text).toContain('use Copy for the full brief');
+  });
+
+  it('falls back to document.execCommand copy when navigator.clipboard is unavailable', async () => {
+    const execMock = vi.fn().mockReturnValue(true);
+    const appended: unknown[] = [];
+    const removed: unknown[] = [];
+    const fakeTextarea = {
+      value: '',
+      style: {} as Record<string, string>,
+      setAttribute: vi.fn(),
+      focus: vi.fn(),
+      select: vi.fn(),
+      setSelectionRange: vi.fn(),
+    };
+    vi.stubGlobal('document', {
+      activeElement: null,
+      createElement: () => fakeTextarea,
+      execCommand: execMock,
+      body: {
+        appendChild: (el: unknown) => appended.push(el),
+        removeChild: (el: unknown) => removed.push(el),
+      },
+    });
+
+    const ok = await copyToClipboard('Hello brief', undefined);
+    expect(ok).toBe(true);
+    expect(execMock).toHaveBeenCalledWith('copy');
+    expect(fakeTextarea.value).toBe('Hello brief');
+    expect(appended).toHaveLength(1);
+    expect(removed).toHaveLength(1);
+
+    // Returns false when both fail
+    vi.stubGlobal('document', undefined);
+    const fail = await copyToClipboard('Hello brief', {
+      writeText: async () => {
+        throw new Error('denied');
+      },
+    });
+    expect(fail).toBe(false);
   });
 });
 

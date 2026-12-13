@@ -51,6 +51,102 @@ export function buildMailtoHref(briefText: string, fallbackSubject = 'Project br
   return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+export const MAX_SHARE_URL_LENGTH = 1800;
+
+export interface WhatsAppShareResult {
+  url: string;
+  text: string;
+  truncated: boolean;
+}
+
+/**
+ * Build a WhatsApp share URL (`https://wa.me/...`) using encodeURIComponent.
+ * Shortens to subject + opening paragraphs if the encoded URL exceeds MAX_SHARE_URL_LENGTH.
+ */
+export function buildWhatsAppShare(briefText: string, recipientPhone?: string): WhatsAppShareResult {
+  const digits = (recipientPhone ?? '').replace(/\D/g, '');
+  const base = digits.length >= 7 ? `https://wa.me/${digits}?text=` : 'https://wa.me/?text=';
+  const clean = briefText.replace(/\r\n/g, '\n').trim();
+
+  if (!clean) {
+    return { url: base, text: '', truncated: false };
+  }
+
+  const fullUrl = `${base}${encodeURIComponent(clean)}`;
+  if (fullUrl.length <= MAX_SHARE_URL_LENGTH) {
+    return { url: fullUrl, text: clean, truncated: false };
+  }
+
+  const suffix = '\n\n[Shortened — use Copy for the full brief.]';
+  const blocks = clean.split(/\n\n+/);
+  let candidate = '';
+  for (const block of blocks) {
+    const next = candidate ? `${candidate}\n\n${block}` : block;
+    if (`${base}${encodeURIComponent(next + suffix)}`.length <= MAX_SHARE_URL_LENGTH) {
+      candidate = next;
+    } else {
+      break;
+    }
+  }
+
+  if (!candidate) {
+    // Even the first block was too long; trim by code points until the encoded URL fits.
+    const chars = Array.from(clean);
+    let end = Math.min(chars.length, 600);
+    while (end > 0 && `${base}${encodeURIComponent(chars.slice(0, end).join('') + '…' + suffix)}`.length > MAX_SHARE_URL_LENGTH) {
+      end -= Math.max(1, Math.floor(end / 10));
+    }
+    candidate = end > 0 ? `${chars.slice(0, end).join('').trimEnd()}…` : '';
+  }
+
+  const shortened = `${candidate}${suffix}`.trim();
+  return {
+    url: `${base}${encodeURIComponent(shortened)}`,
+    text: shortened,
+    truncated: true,
+  };
+}
+
+export interface GmailComposeResult {
+  url: string;
+  subject: string;
+  body: string;
+  truncated: boolean;
+}
+
+const GMAIL_SHORT_BODY =
+  'The full project brief has been copied to your clipboard — please paste it here.';
+
+/**
+ * Build a Gmail web compose URL using encodeURIComponent (`%20` for spaces, `%0A` for newlines).
+ * If the encoded URL exceeds MAX_SHARE_URL_LENGTH, returns a short body instructing to paste.
+ */
+export function buildGmailCompose(
+  briefText: string,
+  fallbackSubject = 'Project brief',
+): GmailComposeResult {
+  const { subject, body } = parseWrittenBriefText(briefText, fallbackSubject);
+  const makeUrl = (su: string, b: string) =>
+    `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(su)}&body=${encodeURIComponent(b)}`;
+
+  const fullUrl = makeUrl(subject, body);
+  if (fullUrl.length <= MAX_SHARE_URL_LENGTH) {
+    return { url: fullUrl, subject, body, truncated: false };
+  }
+
+  let safeSubject = subject;
+  while (safeSubject.length > 20 && makeUrl(safeSubject, GMAIL_SHORT_BODY).length > MAX_SHARE_URL_LENGTH) {
+    safeSubject = safeSubject.slice(0, -10).trimEnd();
+  }
+
+  return {
+    url: makeUrl(safeSubject, GMAIL_SHORT_BODY),
+    subject: safeSubject,
+    body: GMAIL_SHORT_BODY,
+    truncated: true,
+  };
+}
+
 function hasInventedContactDetail(line: string, about?: Partial<AboutInfo> | null): boolean {
   const emails = line.match(/\b[\w.+-]+@[\w-]+\.[\w.-]{2,}\b/gi) ?? [];
   const expectedEmail = about?.email?.trim().toLowerCase() ?? '';

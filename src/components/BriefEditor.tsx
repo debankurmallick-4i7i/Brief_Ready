@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { projectSummaryToMarkdown } from '../../shared/render';
 import type { BriefSection } from '../../shared/types';
-import { buildMailtoHref, type WrittenBrief } from '../../shared/writtenBrief';
+import {
+  buildGmailCompose,
+  buildMailtoHref,
+  buildWhatsAppShare,
+  type WrittenBrief,
+} from '../../shared/writtenBrief';
 import type { ImageAttachment } from '../lib/images';
 import type { StylePick } from '../lib/styleCatalog';
-import { CopyButton } from './CopyButton';
+import { CopyButton, copyToClipboard } from './CopyButton';
 import { AlertIcon, CheckCircleIcon, PencilIcon, QuestionCircleIcon } from './Icons';
 import { StyleMock } from './StyleMock';
 import type { StylePlatform } from './StyleCatalog';
@@ -50,15 +55,9 @@ export function BriefEditor({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [shareError, setShareError] = useState('');
+  const [shareNotice, setShareNotice] = useState<string | null>(null);
 
   const summaryText = projectSummaryToMarkdown(sections);
-  const gmailDraft = new URL('https://mail.google.com/mail/');
-  gmailDraft.search = new URLSearchParams({
-    view: 'cm',
-    fs: '1',
-    su: 'Project summary',
-    body: summaryText,
-  }).toString();
 
   const summaryLines = sections.find((s) => s.id === 'summary')?.lines ?? [];
   const confirmedLines = (sections.find((s) => s.id === 'confirmed')?.lines ?? []).filter(
@@ -69,6 +68,35 @@ export function BriefEditor({
   );
 
   const mailtoHref = buildMailtoHref(writtenBriefText, writtenBrief?.subject ?? 'Project brief');
+
+  function handleWhatsApp() {
+    setShareNotice(null);
+    const { url, truncated } = buildWhatsAppShare(writtenBriefText);
+    if (truncated) {
+      setShareNotice('This brief is long for a WhatsApp link, so a shortened version was opened. Use Copy for the full text.');
+    }
+    const opened = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!opened) {
+      setShareNotice('Pop-up was blocked by your browser. Allow pop-ups or use Copy.');
+    }
+  }
+
+  async function handleOpenGmail() {
+    setShareNotice(null);
+    const { url, truncated } = buildGmailCompose(writtenBriefText, writtenBrief?.subject ?? 'Project brief');
+    if (truncated) {
+      const copied = await copyToClipboard(writtenBriefText);
+      setShareNotice(
+        copied
+          ? 'Brief is long for a Gmail link — full text was copied to your clipboard so you can paste it in Gmail.'
+          : 'Brief is long for a Gmail link — use Copy to paste the full text into Gmail.',
+      );
+    }
+    const opened = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!opened) {
+      setShareNotice('Pop-up was blocked by your browser. Allow pop-ups or use Copy.');
+    }
+  }
 
   function startEdit(s: BriefSection) {
     setEditingId(s.id);
@@ -106,6 +134,20 @@ export function BriefEditor({
 
           <div className="flex flex-wrap items-center gap-2">
             <CopyButton label="Copy" variant="primary" getText={() => writtenBriefText} />
+            <button
+              type="button"
+              onClick={handleWhatsApp}
+              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              WhatsApp
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenGmail()}
+              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              Open in Gmail
+            </button>
             <a
               href={mailtoHref}
               className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
@@ -122,6 +164,13 @@ export function BriefEditor({
             </button>
           </div>
         </div>
+
+        {shareNotice && (
+          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-950">
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700" />
+            <span>{shareNotice}</span>
+          </p>
+        )}
 
         {writtenBrief?.source === 'fallback' && writtenBrief.notice && (
           <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
@@ -194,23 +243,7 @@ export function BriefEditor({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <CopyButton label="Copy project summary" variant="secondary" getText={() => summaryText} />
-              <a
-                href={gmailDraft.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                Open in Gmail<span className="sr-only"> (opens in a new tab)</span>
-              </a>
-              <a
-                className="flow-secondary"
-                href={'https://wa.me/?text=' + encodeURIComponent(summaryText)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                WhatsApp
-              </a>
+              <CopyButton label="Copy summary" variant="secondary" getText={() => summaryText} />
               {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
                 <button
                   type="button"
@@ -221,7 +254,7 @@ export function BriefEditor({
                       await navigator.share({ title: 'Project summary', text: summaryText });
                     } catch (error) {
                       if (!(error instanceof Error && error.name === 'AbortError')) {
-                        setShareError('Sharing is unavailable here. Use Copy project summary.');
+                        setShareError('Sharing is unavailable here. Use Copy summary.');
                       }
                     }
                   }}
