@@ -35,6 +35,32 @@ describe('pipeline with no AI (fallback)', () => {
 });
 
 describe('pipeline with a model', () => {
+  it('shows the generated follow-up anchored to the request and removes it after an answer', async () => {
+    const text = 'We need timed entry for our museum exhibitions.';
+    const question = 'How should visitors choose a time slot for a museum exhibition?';
+    const state = await analyze(text, async () => ({
+      projectType: 'website', confidence: 1, items: [
+        { kind: 'unclear', category: 'feature', quote: 'timed entry', claim: 'Time slot selection is unclear', question },
+        { kind: 'unclear', category: 'other', quote: 'bakery orders', claim: 'Cake options', question: 'Which cake sizes?' },
+      ],
+    }));
+    const view = buildView(state);
+    expect(view.questions.map((q) => q.text)).toEqual([question]);
+    expect(view.missing.length).toBeGreaterThan(0);
+    const answered = applyAnswer(state, { itemId: view.questions[0].targetItemId! }, 'Visitors choose a half-hour slot.');
+    expect(buildView(answered).questions).toHaveLength(0);
+  });
+
+  it('allows a complete request to have zero follow-ups even with a nonempty checklist', async () => {
+    const quote = 'Build a single-page website.';
+    const state = await analyze(quote, async () => ({
+      projectType: 'website', confidence: 1,
+      items: [{ kind: 'confirmed', category: 'deliverable', quote, claim: quote }],
+    }));
+    expect(buildView(state).questions).toEqual([]);
+    expect(buildView(await analyze(quote)).questions).toEqual([]);
+  });
+
   it('survives a model that returns garbage', async () => {
     const state = await analyze(g.text, async () => ({ nonsense: true }));
     expect(state.mode).toBe('fallback');

@@ -56,24 +56,17 @@ See [`docs/ROUND2_SUBMISSION.md`](docs/ROUND2_SUBMISSION.md) for the tracked lis
 
 ## Tech stack
 
-React, Vite, Tailwind CSS (front end) · one Vercel serverless function in TypeScript (`api/analyze.ts`) · Google Gemini API, free tier (one call per analysis) · Zod (validates every model reply) · Vitest (tests) · GitHub Actions (CI).
+React, Vite, Tailwind CSS (front end) · Vercel serverless functions in TypeScript (`api/analyze.ts`, `transcribe.ts`, `questions.ts`, `styles.ts`) · OpenAI and Google Gemini APIs (text analysis tries OpenAI first, image transcription tries Gemini first) · Zod (validates every model reply) · Vitest (tests) · GitHub Actions (CI).
 
 ## Run it locally
 
 ```bash
 npm install
-cp .env.example .env.local     # optional: add GEMINI_API_KEY to turn the AI on
-npm run dev                    # front end only; the browser fallback runs without a server
+cp .env.example .env           # add OPENAI_API_KEY and/or GEMINI_API_KEY to turn the AI on
+npm run dev                    # front end plus the api/ functions (AI mode)
 ```
 
-To run the serverless function too (AI mode):
-
-```bash
-npm i -g vercel
-vercel dev
-```
-
-Without `GEMINI_API_KEY` the app still works in rule-based mode.
+`npm run dev` also serves `/api/analyze` and `/api/transcribe` (see `scripts/dev-api-plugin.ts`), so AI mode works without Vercel. Text analysis tries OpenAI first and Gemini second. Image transcription tries Gemini first and OpenAI second. With no key the app still works in rule-based mode.
 
 ### Scripts
 
@@ -107,7 +100,15 @@ briefready/
 ├── LICENSE
 ├── .github/workflows/ci.yml  typecheck + tests + build on every push
 ├── api/
-│   └── analyze.ts            serverless endpoint: rate limit, AI call, runs the pipeline
+│   ├── analyze.ts            serverless endpoint: rate limit, AI call, runs the pipeline
+│   ├── transcribe.ts         screenshot to text (verbatim transcription)
+│   ├── questions.ts          answer options for the client questions (AI, or local bank)
+│   ├── styles.ts             new UI style ideas for the request (AI, or local bank)
+│   └── _limit.ts             per-IP rate limit and daily AI-call cap
+├── scripts/
+│   ├── run-gold.ts           runs the gold set and writes docs/gold-results.md
+│   └── dev-api-plugin.ts     serves api/*.ts inside `npm run dev`
+├── public/                   favicon, style preview images (styles/), backgrounds (bg/)
 ├── shared/                   pure TypeScript, used by BOTH the server and the browser
 │   ├── types.ts              Item, Decision, Brief, AnalysisState, View
 │   ├── schema.ts             Zod schema the AI reply must match
@@ -115,7 +116,11 @@ briefready/
 │   ├── segment.ts            stage 1: sentences with offsets
 │   ├── rules.ts              stage 2: vague-term list, project-type guess
 │   ├── prompt.ts             the system prompt
-│   ├── gemini.ts             the one AI call (server only)
+│   ├── ai.ts                 picks the provider: OpenAI first, Gemini second (server only)
+│   ├── openai.ts             OpenAI calls (server only)
+│   ├── gemini.ts             Gemini calls (server only)
+│   ├── questionIdeas.ts      answer options for questions, with a local fallback bank
+│   ├── styleIdeas.ts         UI style ideas, with a local fallback bank
 │   ├── quote.ts              find a quote in the original text, return offsets
 │   ├── verify.ts             stage 4: the trust rule (quote exists, claim adds nothing)
 │   ├── checklists.ts         decisions per project type, with weights
@@ -129,8 +134,16 @@ briefready/
 │   ├── App.tsx
 │   ├── index.css
 │   ├── lib/api.ts            calls the server; falls back to the browser pipeline
+│   ├── lib/styleCatalog.ts   style catalog data
+│   ├── lib/effects.ts        pointer and scroll effects
 │   └── components/
+│       ├── StartPage.tsx     first screen
 │       ├── RequestInput.tsx  paste box, privacy note, example
+│       ├── QuestionsPanel.tsx questions for the client, with answer options
+│       ├── StyleCatalog.tsx  pick or refresh UI styles
+│       ├── StyleMock.tsx     small preview of a style
+│       ├── StyleAttachments.tsx design reference images
+│       ├── fx/               hero, scroll and transition effects
 │       ├── OriginalPanel.tsx the unchanged message with highlighted evidence
 │       ├── ReviewPanel.tsx   Confirmed / Unclear / Missing + answer boxes
 │       ├── BriefEditor.tsx   editable brief sections + copy buttons
@@ -156,7 +169,7 @@ briefready/
 ## Status
 
 Working build (Round 2):
-- **Verified:** full 8-stage pipeline (`shared/`), React UI with overlapping highlights and preserved manual brief edits, 29 passing automated tests (`npm test`), production Vite build (`npm run build`), and 20-request fallback gold-set metrics in [`docs/gold-results.md`](docs/gold-results.md).
+- **Verified:** full 8-stage pipeline (`shared/`), React UI with overlapping highlights and preserved manual brief edits, 46 passing automated tests (`npm test`), production Vite build (`npm run build`), and 20-request fallback gold-set metrics in [`docs/gold-results.md`](docs/gold-results.md).
 - **Still pending / manual:** re-deploy (`vercel --prod`) with the latest changes, re-test live AI responses in a private window (our single automated check on the live URL fell back after ~24s, though the owner verified live AI earlier), test the rate limit and daily cap live, and finish the Round 2 PDF.
 
 See [`docs/TASKS.md`](docs/TASKS.md) and [`docs/ROUND2_SUBMISSION.md`](docs/ROUND2_SUBMISSION.md) for details.

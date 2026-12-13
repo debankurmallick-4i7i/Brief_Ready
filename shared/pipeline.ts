@@ -79,7 +79,9 @@ export function buildView(state: AnalysisState): View {
   const confirmed = state.items.filter((i) => i.label === 'confirmed');
   const unclear = state.items.filter((i) => i.label === 'unclear');
   const missing = missingFrom(checklist, status);
-  const questions = prioritise(unclear, missing, checklist);
+  const followUps = unclear.filter((item) =>
+    item.quote && (state.mode !== 'ai' || (item.source === 'ai' && !item.demotedReason)));
+  const questions = prioritise(followUps, checklist);
   return { confirmed, unclear, missing, questions, brief: renderBrief(state, confirmed, unclear, missing, questions, checklist) };
 }
 

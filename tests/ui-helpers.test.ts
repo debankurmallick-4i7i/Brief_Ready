@@ -1,9 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import { buildHighlightSegments } from '../shared/highlight.js';
 import { analyze, applyAnswer, buildView } from '../shared/pipeline.js';
-import { mergeBriefSections } from '../shared/render.js';
+import { mergeBriefSections, projectSummaryToMarkdown } from '../shared/render.js';
+import { localQuestionOptions, normaliseQuestionOptions } from '../shared/questionIdeas.js';
+
+it('associates suggestions with their own question, even in a reordered multilingual response', () => {
+  const questions = ['बजट कितना है?', 'समय कितना है?'];
+  const response = { questions: [
+    { question: questions[1], options: ['दो हफ्ते', 'तीन महीने'] },
+    { question: 'Different question', options: ['Unrelated A', 'Unrelated B'] },
+  ] };
+  expect(normaliseQuestionOptions(response, questions)).toEqual([response.questions[0]]);
+  expect(localQuestionOptions(['How will we both know the work is finished and accepted?'])[0].options)
+    .toContain('When I approve the design');
+});
+
+it('omits user details from the shareable brief', () => {
+  const summary = projectSummaryToMarkdown([
+    { id: 'summary', title: 'Project summary', lines: ['Main request: Website'] },
+    { id: 'contact', title: 'User details', lines: ['Email: studio@example.com', 'Project: Exhibition'] },
+    { id: 'questions', title: 'Questions', lines: ['Who will supply the text?'] },
+  ]);
+  expect(summary).not.toContain('## User details');
+  expect(summary).not.toContain('Who will supply');
+});
 
 const EXAMPLE = 'Build a modern website for my business as soon as possible. I need customers to be able to contact me.';
+
+it('copies project facts and the edited style without the review sections', async () => {
+  const state = await analyze('Build a website for my bakery. Deadline: June 12.');
+  const answered = applyAnswer(state, { decisionId: 'pages' }, 'Menu and ordering');
+  const { sections } = buildView(answered).brief;
+  const style = { id: 'style', title: 'Visual style chosen', lines: ['Style: Editorial'] };
+  const exported = projectSummaryToMarkdown(mergeBriefSections([...sections, style], {
+    style: ['Style: Editorial', 'Build as: Website', 'Colours: cream and brown'],
+  }));
+  expect(exported.match(/^## .+$/gm)).toEqual(['## Project summary', '## Visual style chosen']);
+  expect(exported).toContain('- Main request: Build a website for my bakery');
+  expect(exported).toContain('- Deadline: June 12');
+  expect(exported).toContain('- Page count and names: Menu and ordering');
+  expect(exported).toContain('Style: Editorial\nBuild as: Website\nColours: cream and brown');
+  expect(projectSummaryToMarkdown(mergeBriefSections(sections, { summary: ['- Custom summary'] })))
+    .toBe('## Project summary\n\n- Custom summary\n');
+});
 
 describe('overlapping highlights (OriginalPanel helper)', () => {
   it('keeps unclear phrases visible inside a confirmed sentence without altering text', async () => {

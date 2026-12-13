@@ -1,17 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyAnswer, buildView } from '../shared/pipeline';
 import { findChangedEditedSections, mergeBriefSections } from '../shared/render';
-import type { AnalysisState } from '../shared/types';
-import { analyzeRequest } from './lib/api';
+import { localQuestionOptions, questionKey } from '../shared/questionIdeas';
+import type { AnalysisState, Question } from '../shared/types';
+import { analyzeRequest, requestQuestionOptions } from './lib/api';
 import type { ImageAttachment } from './lib/images';
+import { useLiveFx, usePageScrollFx } from './lib/effects';
 import { RequestInput } from './components/RequestInput';
 import { OriginalPanel } from './components/OriginalPanel';
 import { QuestionsPanel } from './components/QuestionsPanel';
 import { ReviewPanel } from './components/ReviewPanel';
 import { BriefEditor } from './components/BriefEditor';
 import { AlertIcon, CheckCircleIcon } from './components/Icons';
+import { LiquidPour, PondRipples } from './components/fx/ScrollFx';
+import { ShatterOverlay } from './components/fx/ShatterOverlay';
+import { StyleCatalog, type StylePlatform } from './components/StyleCatalog';
+import { StyleAttachments } from './components/StyleAttachments';
+import type { StylePick } from './lib/styleCatalog';
 
 type ResultTab = 'questions' | 'review' | 'brief';
+const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
 const DRAFT_KEY = 'briefready:draft';
 
 function loadDraft(): string {
@@ -31,9 +39,36 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ResultTab>('questions');
+  const [tabDirection, setTabDirection] = useState<'forward' | 'back'>('forward');
   const [manualEdits, setManualEdits] = useState<Record<string, string[]>>({});
   const [staleEditedIds, setStaleEditedIds] = useState<Set<string>>(() => new Set());
   const [confirmingNew, setConfirmingNew] = useState(false);
+  const [shatter, setShatter] = useState(0);
+  const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(null);
+  const [browsingStyles, setBrowsingStyles] = useState(true);
+  const styleNext = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (chosen && !browsingStyles) {
+      styleNext.current?.focus({ preventScroll: true });
+      styleNext.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [chosen, browsingStyles]);
+  const [intake, setIntake] = useState<'intro' | 'request' | 'styles'>('intro');
+  const [imageWorking, setImageWorking] = useState(false);
+  const revealIntake = useCallback(() => {
+    setShatter((n) => n + 1);
+    setIntake('request');
+  }, []);
+  useEffect(() => {
+    if (intake !== 'intro') return;
+    const timer = window.setTimeout(() => revealIntake(), 2550);
+    return () => window.clearTimeout(timer);
+  }, [intake, revealIntake]);
+  const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>({});
+  const [questionRound, setQuestionRound] = useState<Question[]>([]);
+
+  const live = useLiveFx();
+  usePageScrollFx();
 
   useEffect(() => {
     try {
@@ -50,21 +85,72 @@ export default function App() {
 
   const view = useMemo(() => (state ? buildView(state) : null), [state]);
   const editedIds = useMemo(() => new Set(Object.keys(manualEdits)), [manualEdits]);
-  const sections = useMemo(
-    () => (view ? mergeBriefSections(view.brief.sections, manualEdits) : []),
-    [view, manualEdits],
-  );
+  const sections = useMemo(() => {
+    const generated = [...(view?.brief.sections ?? [])];
+    if (chosen) {
+      const platformName = chosen.platform === 'apk' ? 'Android app (APK)' : 'Website';
+      generated.push({
+        id: 'style',
+        title: 'Visual style chosen',
+        lines: [
+          `Style: ${chosen.style.name}`,
+          `Build as: ${platformName}`,
+          `Colours: ${chosen.style.palette.join(', ')}`,
+          ...(chosen.style.fonts ? [`Fonts: ${chosen.style.fonts}`] : []),
+        ],
+      });
+    }
+    return mergeBriefSections(generated, manualEdits);
+  }, [view, manualEdits, chosen]);
+
+  const originalText = state?.original ?? '';
+  const roundQuestions = questionRound.filter((q) => view?.questions.some((open) =>
+    open.text === q.text && open.targetDecisionId === q.targetDecisionId && open.targetItemId === q.targetItemId));
+  const optionQuestions = JSON.stringify(questionRound.map((q) => q.text));
+  useEffect(() => {
+    const visible: string[] = JSON.parse(optionQuestions);
+    const questions = visible.filter((q) => !Object.hasOwn(answerOptions, questionKey(q)));
+    if (questions.length === 0) return;
+    let cancelled = false;
+    requestQuestionOptions(originalText, questions)
+      .then((res) => {
+        if (cancelled) return;
+        const map = Object.fromEntries(localQuestionOptions(questions).map((entry) => [questionKey(entry.question), entry.options]));
+        for (const entry of res.questions) map[questionKey(entry.question)] = entry.options;
+        setAnswerOptions((prev) => ({ ...prev, ...map }));
+      })
+      .catch(() => {
+        /* the local option bank is used below */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [originalText, optionQuestions, answerOptions]);
+
+  function answerOptionsFor(question: Question): string[] {
+    return answerOptions[questionKey(question.text)] ?? localQuestionOptions([question.text])[0]?.options ?? [];
+  }
+
+  const clearShatter = useCallback(() => setShatter(0), []);
+
+  function openTab(next: ResultTab) {
+    if (next === activeTab) return;
+    setTabDirection(tabOrder.indexOf(next) < tabOrder.indexOf(activeTab) ? 'back' : 'forward');
+    setActiveTab(next);
+  }
 
   async function onAnalyse() {
     setBusy(true);
     setError(null);
     try {
       const next = await analyzeRequest(draftText);
+      setQuestionRound(buildView(next).questions);
       const refs = designRefImages.map((img) => img.name);
       setState(refs.length > 0 ? { ...next, designReferences: refs } : next);
       setHistory([]);
       setActiveId(null);
       setActiveTab('questions');
+      setTabDirection('forward');
       setManualEdits({});
       setStaleEditedIds(new Set());
       setConfirmingNew(false);
@@ -132,194 +218,261 @@ export default function App() {
   }
 
   function confirmResetToNewRequest() {
+    setAnswerOptions({});
+    setQuestionRound([]);
+    setDraftText('');
+    setImages([]);
     setState(null);
     setHistory([]);
     setActiveId(null);
     setManualEdits({});
     setStaleEditedIds(new Set());
     setConfirmingNew(false);
+    setChosen(null);
+    revealIntake();
+  }
+
+  function useStyle(style: StylePick, platform: StylePlatform) {
+    setChosen({ style, platform });
+    setBrowsingStyles(false);
   }
 
   const reviewCount = view ? view.confirmed.length + view.unclear.length + view.missing.length : 0;
 
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-2.5">
-          <img src="/favicon.svg" alt="" className="h-6 w-6 rounded" aria-hidden="true" />
-          <span className="text-lg font-bold tracking-tight text-slate-900">BriefReady</span>
-        </div>
+  const scene = state && view ? 'results' : intake;
+  useEffect(() => { window.scrollTo(0, 0); }, [scene, activeTab]);
 
-        {state && (
-          <div className="flex flex-wrap items-center gap-2">
-            {confirmingNew ? (
-              <div role="alertdialog" aria-label="Confirm new request" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">
-                <span className="font-medium text-amber-900">Clear current brief and start over?</span>
-                <button
-                  type="button"
-                  onClick={confirmResetToNewRequest}
-                  className="rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                >
-                  Yes, start over
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingNew(false)}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmingNew(true)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                New request
-              </button>
+  const tabs: { id: ResultTab; label: string; count: number }[] = view
+    ? [
+        { id: 'questions', label: 'Questions', count: roundQuestions.length },
+        { id: 'review', label: 'Review', count: reviewCount },
+        { id: 'brief', label: 'Brief', count: sections.length },
+      ]
+    : [];
+
+  return (
+    <div className="relative min-h-screen overflow-x-hidden">
+      <div className="app-canvas" aria-hidden="true">
+        <div className="bg-photo bg-photo-a" />
+        <div className="bg-photo bg-photo-b" />
+        <div className="bg-photo bg-photo-c" />
+      </div>
+      <LiquidPour />
+      <PondRipples live={live} />
+      {shatter > 0 && <ShatterOverlay key={shatter} live={live} onDone={clearShatter} />}
+
+      {scene !== 'intro' && <header className="liquid-glass sticky top-0 z-30">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <img src="/favicon.svg" alt="" className="h-7 w-7 rounded-md" aria-hidden="true" />
+            <span className="text-lg font-bold tracking-tight text-slate-900">BriefReady</span>
+            <span className="hidden truncate border-l border-slate-200 pl-3 text-xs font-medium text-slate-500 lg:block">
+              Clear requirements, before the first line of code.
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {state && (
+              <>
+                {confirmingNew ? (
+                  <div role="alertdialog" aria-label="Confirm new request" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">
+                    <span className="font-medium text-amber-900">Clear current brief and start over?</span>
+                    <button
+                      type="button"
+                      onClick={confirmResetToNewRequest}
+                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    >
+                      Yes, start over
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingNew(false)}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingNew(true)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  >
+                    New request
+                  </button>
+                )}
+              </>
             )}
           </div>
-        )}
-      </header>
-
-      {!state || !view ? (
-        <RequestInput
-          text={draftText}
-          onTextChange={setDraftText}
-          images={images}
-          onImagesChange={setImages}
-          busy={busy}
-          error={error}
-          onAnalyse={onAnalyse}
-        />
-      ) : (
-        <div className="space-y-4">
-          {/* Status & warnings */}
-          {state.mode === 'ai' ? (
-            <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
-              <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-700" />
-              <span>AI-assisted review (every quote verified against the client&apos;s words).</span>
-            </p>
-          ) : (
-            state.notice && (
-              <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                <span>{state.notice}</span>
-              </p>
-            )
-          )}
-
-          {state.warnings.map((w) => (
-            <p key={w} role="status" className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-100 p-3 text-sm text-slate-800">
-              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
-              <span>{w}</span>
-            </p>
-          ))}
-
-          {/* Three result tabs: Questions (default), Review, Brief */}
-          <div
-            role="tablist"
-            aria-label="Brief sections"
-            className="flex flex-wrap gap-2 border-b border-slate-200 pb-2"
-            onKeyDown={(e) => {
-              const order: ResultTab[] = ['questions', 'review', 'brief'];
-              const idx = order.indexOf(activeTab);
-              if (e.key === 'ArrowRight') {
-                e.preventDefault();
-                setActiveTab(order[(idx + 1) % order.length]);
-              } else if (e.key === 'ArrowLeft') {
-                e.preventDefault();
-                setActiveTab(order[(idx + order.length - 1) % order.length]);
-              }
-            }}
-          >
-            {(
-              [
-                { id: 'questions', label: 'Questions', count: view.questions.length },
-                { id: 'review', label: 'Review', count: reviewCount },
-                { id: 'brief', label: 'Brief', count: sections.length },
-              ] as const
-            ).map((tab) => {
-              const selected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  id={`tab-${tab.id}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={selected}
-                  aria-controls={`panel-${tab.id}`}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
-                    selected
-                      ? 'bg-indigo-600 text-white'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-xs ${
-                      selected ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {activeTab === 'questions' && (
-            <div id="panel-questions" role="tabpanel" aria-labelledby="tab-questions">
-              <QuestionsPanel
-                questions={view.questions}
-                canUndo={history.length > 0}
-                onUndo={handleUndo}
-                onAnswerItem={(id, t) => applyClientAnswer({ itemId: id }, t)}
-                onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
-              />
-            </div>
-          )}
-
-          {activeTab === 'review' && (
-            <div id="panel-review" role="tabpanel" aria-labelledby="tab-review" className="grid gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <OriginalPanel original={state.original} items={state.items} activeId={activeId} />
-              </div>
-              <div className="lg:col-span-7">
-                <ReviewPanel
-                  view={view}
-                  activeId={activeId}
-                  canUndo={history.length > 0}
-                  onUndo={handleUndo}
-                  onSelect={setActiveId}
-                  onAnswerItem={(id, t) => applyClientAnswer({ itemId: id }, t)}
-                  onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
-                />
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'brief' && (
-            <div id="panel-brief" role="tabpanel" aria-labelledby="tab-brief">
-              <BriefEditor
-                sections={sections}
-                editedIds={editedIds}
-                staleEditedIds={staleEditedIds}
-                designReferenceImages={designRefImages}
-                onEditSection={onEditSection}
-                onResetSection={onResetSection}
-                onKeepManualEdit={onKeepManualEdit}
-              />
-            </div>
-          )}
-
-          <p className="pt-2 text-xs text-slate-500">
-            AI can miss items or misread context. Review the brief before relying on it.
-          </p>
         </div>
-      )}
+      </header>}
+
+      <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <div key={`scene-${scene}`} className="fx-scene">
+        {scene === 'intro' ? (
+          <section className="brand-intro relative" aria-label="BriefReady">
+            <img src="/favicon.svg" alt="" /><h1 aria-label="BriefReady"><span>Brief</span><span>Ready</span></h1>
+            <button type="button" aria-label="Next" className="absolute inset-0 cursor-pointer" onClick={() => revealIntake()} />
+          </section>
+        ) : scene === 'request' ? (
+          <RequestInput text={draftText} onTextChange={setDraftText} live={live} onContinue={() => setIntake('styles')} />
+        ) : !state || !view ? (
+          <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+            <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
+              <StyleCatalog text={draftText} onUseStyle={useStyle} />
+            </fieldset>
+            {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
+              <p role="status" className="font-medium text-indigo-800">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
+              {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
+                onClick={() => setBrowsingStyles(true)}>Change style</button>}
+            </div>}
+            {error && <p role="alert" className="text-red-700">{error}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button type="button" disabled={busy || imageWorking} onClick={() => revealIntake()}>← Back to request</button>
+              <button ref={styleNext} type="button" className="flow-primary" disabled={busy || imageWorking} onClick={onAnalyse}>
+                {busy ? 'Preparing questions…' : chosen || images.length ? 'Next' : 'Skip'}
+              </button>
+            </div>
+            <StyleAttachments images={images} onImagesChange={setImages} text={draftText} onTextChange={setDraftText}
+              busy={busy || imageWorking} onWorking={setImageWorking} />
+          </section>
+        ) : (
+          <div className="space-y-4">
+            {/* Status & warnings */}
+            {state.mode === 'ai' ? (
+              <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
+                <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-700" />
+                <span>AI-assisted review (every quote verified against the client&apos;s words).</span>
+              </p>
+            ) : (
+              state.notice && (
+                <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <span>{state.notice}</span>
+                </p>
+              )
+            )}
+
+            {state.warnings.map((w) => (
+              <p key={w} role="status" className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-100 p-3 text-sm text-slate-800">
+                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+                <span>{w}</span>
+              </p>
+            ))}
+
+
+
+            {/* Desktop layout: tabs become a side rail; panels flip like a book page. */}
+            <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
+              <div
+                role="tablist"
+                aria-label="Brief sections"
+                aria-orientation="vertical"
+                className="flex gap-2 overflow-x-auto pb-1 lg:sticky lg:top-20 lg:h-fit lg:flex-col lg:overflow-visible lg:pb-0"
+                onKeyDown={(e) => {
+                  const idx = tabOrder.indexOf(activeTab);
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    openTab(tabOrder[(idx + 1) % tabOrder.length]);
+                  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    openTab(tabOrder[(idx + tabOrder.length - 1) % tabOrder.length]);
+                  }
+                }}
+              >
+                {tabs.map((tab) => {
+                  const selected = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      id={`tab-${tab.id}`}
+                      role="tab"
+                      type="button"
+                      aria-selected={selected}
+                      aria-controls={`panel-${tab.id}`}
+                      onClick={() => openTab(tab.id)}
+                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 lg:w-full lg:justify-between ${
+                        selected
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'border border-slate-200 bg-white/85 text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-xs ${
+                          selected ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+                <p className="hidden pt-2 text-xs leading-5 text-slate-500 canvas-text-dim lg:block">
+                  AI can miss items or misread context. Review the brief before relying on it.
+                </p>
+              </div>
+
+              <div key={activeTab} data-direction={tabDirection} className="fx-panel min-w-0">
+                {activeTab === 'questions' && (
+                  <div id="panel-questions" role="tabpanel" aria-labelledby="tab-questions">
+                    <QuestionsPanel
+                      questionRound={questionRound}
+                      questions={roundQuestions}
+                      canUndo={history.length > 0}
+                      onUndo={handleUndo}
+                      onAnswerItem={(id, t) => applyClientAnswer({ itemId: id }, t)}
+                      onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
+                      optionsFor={answerOptionsFor}
+                      onFinish={() => openTab('review')}
+                    />
+                  </div>
+                )}
+
+                {activeTab === 'review' && (
+                  <div id="panel-review" role="tabpanel" aria-labelledby="tab-review" className="space-y-4">
+                      <ReviewPanel
+                        view={view}
+                        activeId={activeId}
+                        canUndo={history.length > 0}
+                        onUndo={handleUndo}
+                        onSelect={setActiveId}
+                        onAnswerItem={(id, t) => applyClientAnswer({ itemId: id }, t)}
+                        onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
+                        onFinish={() => openTab('brief')}
+                      />
+                    <OriginalPanel original={draftText.trim() || state.original} items={state.items} activeId={activeId} />
+                  </div>
+                )}
+
+
+                {activeTab === 'brief' && (
+                  <div id="panel-brief" role="tabpanel" aria-labelledby="tab-brief">
+                    <BriefEditor
+                      sections={sections}
+                      editedIds={editedIds}
+                      staleEditedIds={staleEditedIds}
+                      designReferenceImages={designRefImages}
+                      chosen={chosen}
+                      onEditSection={onEditSection}
+                      onResetSection={onResetSection}
+                      onKeepManualEdit={onKeepManualEdit}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+        </div>
+      </main>
+
+      {scene !== 'intro' && <footer className="relative z-10 border-t border-slate-200/70">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs sm:px-6 lg:px-8">
+          <span className="font-medium text-slate-500 canvas-text-dim">BriefReady · Team Dry Run</span>
+          <span className="text-slate-500 canvas-text-dim">Nothing is stored on the server.</span>
+        </div>
+      </footer>}
     </div>
   );
 }

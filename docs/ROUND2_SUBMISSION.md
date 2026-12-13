@@ -24,7 +24,7 @@ Tick only what was verified in this session (re-verify on the live link after ru
 - [x] Verifier in code: unproven quotes, added numbers/tech terms, and hedge words are demoted to Unclear (verified in unit tests; live AI path needs re-test after redeploy)
 - [x] Rule-based fallback when the AI fails or the server is unreachable (verified locally and on the deployed link)
 - [ ] Privacy note, input size cap, rate limit and daily AI-call cap *(privacy note and 4,000-character cap verified locally; 8/min IP rate limit and daily AI-call cap not tested live in this session)*
-- [ ] Automated tests (`npm test`) and CI *(29/29 automated tests pass locally via `npm test`; GitHub Actions CI run not checked in this session)*
+- [ ] Automated tests (`npm test`) and CI *(46/46 automated tests pass locally via `npm test`; GitHub Actions CI run not checked in this session)*
 
 ## Technology and implementation details
 
@@ -32,7 +32,7 @@ React + Vite + Tailwind CSS front end. One Vercel serverless function (`api/anal
 
 The pipeline has eight stages: guard, segment, rules, AI proposal, verify, resolve, prioritise, render. The AI only returns items with an exact quote and a restated claim, validated with Zod. The verifier checks each quote exists in the original text and that a Confirmed claim adds no number, technical term, or hedge word absent from its quote; otherwise the item is demoted to Unclear. A per-project-type checklist decides which decisions are Missing, and a template (not the AI) writes the brief. State lives in browser memory; the server stores and logs nothing.
 
-Testing: 29 automated tests covering quote matching, the verifier (including hedge words and formatted numbers), the Gemini API client wrapper, UI helpers (overlapping highlights and preserved manual brief edits), the fallback, bad or failing model replies, prompt-injection text, bakery fixes, and the answer loop. Gold set (`tests/gold/requests.json`, 20 requests in fallback mode; see `docs/gold-results.md`): 100.0% (18/18) Confirmed quotes found in original, 2 of 18 Confirmed items failed the hedge/claim check, 95.2% (20/21) vague-term recall, 98.1% (104/106) missing-decision recall, 100.0% (20/20) fallback completion.
+Testing: 46 automated tests covering quote matching, the verifier (including hedge words and formatted numbers), the Gemini API client wrapper, UI helpers (overlapping highlights and preserved manual brief edits), the fallback, bad or failing model replies, prompt-injection text, bakery fixes, and the answer loop. Gold set (`tests/gold/requests.json`, 20 requests in fallback mode; see `docs/gold-results.md`): 100.0% (21/21) Confirmed quotes found in original, 1 of 21 Confirmed items failed the hedge/claim check, 95.2% (20/21) vague-term recall, 97.2% (103/106) missing-decision recall, 100.0% (20/20) fallback completion.
 
 ## Changes made to the original plan
 

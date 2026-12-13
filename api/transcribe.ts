@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { transcribeImagesWithGemini } from '../shared/gemini.js';
+import { hasAiKey, transcribeImages } from '../shared/ai.js';
 import { consumeDailyAiQuota, ensureLocalEnv, getClientIp, isRateLimited } from './_limit.js';
 
 export const MAX_IMAGES = 3;
@@ -56,8 +56,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(413).json({ error: 'Total image size exceeds the 4.5 MB request limit.' });
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    return res.status(500).json({ error: 'Image transcription is unavailable because GEMINI_API_KEY is not configured.' });
+  if (!hasAiKey()) {
+    return res
+      .status(500)
+      .json({ error: 'Image transcription is unavailable because no AI key (OPENAI_API_KEY or GEMINI_API_KEY) is set.' });
   }
 
   if (!consumeDailyAiQuota()) {
@@ -66,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     // Never log or store image data.
-    const text = await transcribeImagesWithGemini(normalizedImages);
+    const text = await transcribeImages(normalizedImages);
     if (!text) {
       return res.status(500).json({ error: 'No readable text was found in the attached image(s).' });
     }

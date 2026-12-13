@@ -10,17 +10,19 @@ let aiCallsToday = 0;
 
 /**
  * In local `vercel dev` when only Production env vars exist on Vercel, functions may not
- * receive `.env.local`. Load it safely if GEMINI_API_KEY is unset (no-op on Vercel cloud).
+ * receive `.env.local`. Load it safely, then `.env` (no-op on Vercel cloud).
  */
 export function ensureLocalEnv(): void {
-  if (process.env.GEMINI_API_KEY) return;
-  try {
-    const envPath = resolve(process.cwd(), '.env.local');
-    if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
-      process.loadEnvFile(envPath);
+  if (process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY) return;
+  for (const file of ['.env.local', '.env']) {
+    try {
+      const envPath = resolve(process.cwd(), file);
+      if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
+        process.loadEnvFile(envPath);
+      }
+    } catch {
+      /* ignore missing or unreadable env file */
     }
-  } catch {
-    /* ignore missing or unreadable .env.local */
   }
 }
 

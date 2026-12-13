@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { isNonAnswer } from '../../shared/pipeline';
 import type { Item, MissingDecision, View } from '../../shared/types';
 import { AlertIcon, CheckCircleIcon, MinusCircleIcon, QuestionCircleIcon, UndoIcon } from './Icons';
@@ -28,7 +28,7 @@ function StatusBadge({ kind }: { kind: 'confirmed' | 'unclear' | 'missing' }) {
   );
 }
 
-function CollapsibleAnswerBox({
+function AnswerBox({
   id,
   label,
   onSubmit,
@@ -37,27 +37,12 @@ function CollapsibleAnswerBox({
   label: string;
   onSubmit: (t: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [hint, setHint] = useState<string | null>(null);
 
-  if (!open) {
-    return (
-      <div className="mt-2">
-        <button
-          type="button"
-          onClick={() => { setOpen(true); setHint(null); }}
-          className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-        >
-          Answer
-        </button>
-      </div>
-    );
-  }
-
   return (
     <form
-      className="mt-2 border-t border-slate-100 pt-2"
+      className="mt-3 border-t border-slate-200 pt-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (isNonAnswer(value)) {
@@ -67,32 +52,25 @@ function CollapsibleAnswerBox({
         onSubmit(value);
         setValue('');
         setHint(null);
-        setOpen(false);
       }}
     >
-      <label htmlFor={id} className="sr-only">{label}</label>
-      <div className="flex flex-wrap gap-2">
-        <input
+      <label htmlFor={id} className="block text-xs font-medium text-slate-700">{label}</label>
+      <div className="mt-1.5 space-y-2">
+        <textarea
           id={id}
           name={id}
-          autoFocus
+          rows={3}
           value={value}
           onChange={(e) => { setValue(e.target.value); setHint(null); }}
           placeholder="Type the client's answer…"
-          className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
+          className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
         />
         <button
           type="submit"
-          className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          disabled={!value.trim()}
+          className="self-start rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Use answer
-        </button>
-        <button
-          type="button"
-          onClick={() => { setOpen(false); setValue(''); setHint(null); }}
-          className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-        >
-          Cancel
         </button>
       </div>
       {hint && (
@@ -105,6 +83,10 @@ function CollapsibleAnswerBox({
   );
 }
 
+type Entry =
+  | { kind: 'item'; key: string; item: Item }
+  | { kind: 'missing'; key: string; missing: MissingDecision };
+
 export interface ReviewProps {
   view: View;
   activeId: string | null;
@@ -113,8 +95,10 @@ export interface ReviewProps {
   onSelect: (id: string | null) => void;
   onAnswerItem: (id: string, text: string) => void;
   onAnswerDecision: (id: string, text: string) => void;
+  onFinish: () => void;
 }
 
+/** The review, one item at a time. Each quote is highlighted in the client's exact words. */
 export function ReviewPanel({
   view,
   activeId,
@@ -123,66 +107,41 @@ export function ReviewPanel({
   onSelect,
   onAnswerItem,
   onAnswerDecision,
+  onFinish,
 }: ReviewProps) {
-  const row = (i: Item) => (
-    <li
-      key={i.id}
-      className={`rounded-xl border p-3 shadow-xs ${
-        i.id === activeId ? 'border-indigo-400 bg-indigo-50' : 'border-slate-200 bg-white'
-      }`}
-    >
-      <button
-        type="button"
-        className="w-full rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-        onClick={() => onSelect(i.id === activeId ? null : i.id)}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge kind={i.label} />
-          <span className="text-sm font-medium text-slate-900">{i.claim}</span>
-        </div>
-        <div className="mt-1.5 text-xs text-slate-600">
-          {i.source === 'client_answer'
-            ? 'Client answer (entered by you)'
-            : i.quote
-              ? `Quote: “${i.quote}”`
-              : 'No direct quote'}
-        </div>
-        {i.demotedReason && (
-          <div className="mt-1 text-xs font-medium text-amber-800">Moved to Unclear: {i.demotedReason}</div>
-        )}
-      </button>
-      {i.label === 'unclear' && i.question && (
-        <>
-          <p className="mt-2 text-sm text-slate-700">Ask: {i.question}</p>
-          <CollapsibleAnswerBox
-            id={`answer-item-${i.id}`}
-            label={`Answer for ${i.claim}`}
-            onSubmit={(t) => onAnswerItem(i.id, t)}
-          />
-        </>
-      )}
-    </li>
-  );
+  const entries: Entry[] = [
+    ...view.confirmed.map((item) => ({ kind: 'item' as const, key: `c-${item.id}`, item })),
+    ...view.unclear.map((item) => ({ kind: 'item' as const, key: `u-${item.id}`, item })),
+    ...view.missing.map((missing) => ({ kind: 'missing' as const, key: `m-${missing.decisionId}`, missing })),
+  ];
 
-  const missingRow = (m: MissingDecision) => (
-    <li key={m.decisionId} className="rounded-xl border border-dashed border-slate-300 bg-white p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge kind="missing" />
-        <span className="text-sm font-medium text-slate-900">{m.label}</span>
-      </div>
-      <p className="mt-1.5 text-sm text-slate-700">Ask: {m.question}</p>
-      <CollapsibleAnswerBox
-        id={`answer-decision-${m.decisionId}`}
-        label={`Answer for ${m.label}`}
-        onSubmit={(t) => onAnswerDecision(m.decisionId, t)}
-      />
-    </li>
-  );
+  const [index, setIndex] = useState(0);
+  const total = entries.length;
+  const safeIndex = Math.min(index, Math.max(0, total - 1));
+  const entry = entries[safeIndex];
+
+  useEffect(() => {
+    setIndex((i) => Math.min(i, Math.max(0, entries.length - 1)));
+  }, [entries.length]);
+
+  useEffect(() => {
+    onSelect(entry && entry.kind === 'item' ? entry.item.id : null);
+    // Only the step matters here; the callback identity must not restart the loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safeIndex]);
+
+  const progress = total > 0 ? Math.round(((safeIndex + 1) / total) * 100) : 0;
 
   return (
-    <div className="space-y-6">
-      {canUndo && (
-        <div className="flex justify-end">
+    <section aria-labelledby="review-heading" className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <h2 id="review-heading" className="text-lg font-semibold text-slate-900">Review requirements</h2>
+          <p className="mt-0.5 text-xs text-slate-600">
+            Confirmed {view.confirmed.length} · Unclear {view.unclear.length} · Missing {view.missing.length}
+          </p>
+        </div>
+        {canUndo && (
           <button
             type="button"
             onClick={onUndo}
@@ -191,50 +150,117 @@ export function ReviewPanel({
             <UndoIcon className="h-3.5 w-3.5" />
             <span>Undo last answer</span>
           </button>
+        )}
+      </div>
+
+      {total === 0 ? (
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-sm text-slate-600">Nothing to review for this request.</p>
+          <button
+            type="button"
+            onClick={onFinish}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          >
+            Next
+          </button>
         </div>
+      ) : (
+        <>
+          <div>
+            <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+              <span>
+                Item {safeIndex + 1} of {total}
+              </span>
+              <span>{progress}%</span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+            </div>
+          </div>
+
+          <section
+            key={entry.key}
+            aria-label="Review item"
+            className={`fx-page rounded-lg border bg-slate-50 p-3 [overflow-wrap:anywhere] sm:p-4 ${
+              entry.kind === 'missing'
+                ? 'border-dashed border-slate-300'
+                : entry.item.id === activeId
+                  ? 'border-indigo-300'
+                  : 'border-slate-200'
+            }`}
+          >
+            {entry.kind === 'item' ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge kind={entry.item.label} />
+                </div>
+                <p className="mt-1.5 text-base font-medium text-slate-900">{entry.item.claim}</p>
+                <div className="mt-1.5 text-xs text-slate-600">
+                  {entry.item.source === 'client_answer'
+                    ? 'Client answer (entered by you)'
+                    : entry.item.quote
+                      ? `Quote: “${entry.item.quote}”`
+                      : 'No direct quote'}
+                </div>
+                {entry.item.demotedReason && (
+                  <div className="mt-1 text-xs font-medium text-amber-800">Moved to Unclear: {entry.item.demotedReason}</div>
+                )}
+                {entry.item.label === 'unclear' && entry.item.question && (
+                  <>
+                    <p className="mt-2 text-sm text-slate-700">Ask: {entry.item.question}</p>
+                    <AnswerBox
+                      id={`answer-item-${entry.item.id}`}
+                      label="The client's answer"
+                      onSubmit={(t) => onAnswerItem(entry.item.id, t)}
+                    />
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge kind="missing" />
+                </div>
+                <p className="mt-1.5 text-base font-medium text-slate-900">{entry.missing.label}</p>
+                <p className="mt-1.5 text-sm text-slate-700">Ask: {entry.missing.question}</p>
+                <AnswerBox
+                  id={`answer-decision-${entry.missing.decisionId}`}
+                  label="The client's answer"
+                  onSubmit={(t) => onAnswerDecision(entry.missing.decisionId, t)}
+                />
+              </>
+            )}
+          </section>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={safeIndex === 0}
+              onClick={() => setIndex(safeIndex - 1)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              ← Previous
+            </button>
+            {safeIndex < total - 1 ? (
+              <button
+                type="button"
+                onClick={() => setIndex(safeIndex + 1)}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onFinish}
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              >
+                Next
+              </button>
+            )}
+          </div>
+        </>
       )}
-
-      <section aria-label="Confirmed items">
-        <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-800">
-          <CheckCircleIcon className="h-4 w-4 text-emerald-700" />
-          <span>Confirmed · {view.confirmed.length}</span>
-        </h2>
-        {view.confirmed.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-500">
-            No clear requirements confirmed yet.
-          </p>
-        ) : (
-          <ul className="space-y-2">{view.confirmed.map(row)}</ul>
-        )}
-      </section>
-
-      <section aria-label="Unclear items">
-        <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-900">
-          <QuestionCircleIcon className="h-4 w-4 text-amber-700" />
-          <span>Unclear · {view.unclear.length}</span>
-        </h2>
-        {view.unclear.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-500">
-            Nothing vague was found.
-          </p>
-        ) : (
-          <ul className="space-y-2">{view.unclear.map(row)}</ul>
-        )}
-      </section>
-
-      <section aria-label="Missing decisions">
-        <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-700">
-          <MinusCircleIcon className="h-4 w-4 text-slate-600" />
-          <span>Missing · {view.missing.length}</span>
-        </h2>
-        {view.missing.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-500">
-            Every checklist decision is covered.
-          </p>
-        ) : (
-          <ul className="space-y-2">{view.missing.map(missingRow)}</ul>
-        )}
-      </section>
-    </div>
+    </section>
   );
 }

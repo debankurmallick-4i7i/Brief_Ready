@@ -46,7 +46,7 @@ export function OriginalPanel({ original, items, activeId }: { original: string;
           );
         })}
       </p>
-      <p className="mt-2 text-xs text-slate-500">Click any item on the right to jump to its quote here.</p>
+      <p className="mt-2 text-xs text-slate-500">Each step of the review highlights its quote here.</p>
     </section>
   );
 }
