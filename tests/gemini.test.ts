@@ -43,10 +43,13 @@ describe('callGemini', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('gemini-3.5-flash-lite:generateContent');
     const body = JSON.parse(String(init.body));
-    expect(body.generationConfig).toEqual({
+    expect(body.generationConfig).toMatchObject({
       responseMimeType: 'application/json',
+      maxOutputTokens: 2500,
       thinkingConfig: { thinkingLevel: 'MINIMAL' },
     });
+    expect(body.generationConfig.responseJsonSchema).toBeDefined();
+    expect(body.generationConfig.responseJsonSchema.additionalProperties).toBeUndefined();
     expect(body.generationConfig.temperature).toBeUndefined();
   });
 
