@@ -1,7 +1,6 @@
 import type { AnalysisState, Category, Item, ProjectType, View } from './types.js';
 import { guard } from './guard.js';
 import { findVagueItems, guessProjectType } from './rules.js';
-import { proposalSchema } from './schema.js';
 import { verifyItems } from './verify.js';
 import { checklistFor } from './checklists.js';
 import { missingFrom, resolveDecisions } from './resolve.js';
@@ -53,6 +52,7 @@ export async function analyze(input: string, callModel?: ModelCaller): Promise<A
   let notice: string | undefined;
 
   if (callModel) {
+    const { proposalSchema } = await import('./schema.js');
     for (let attempt = 0; attempt < 2 && !items; attempt++) {
       try {
         const parsed = proposalSchema.safeParse(await callModel(text, hints));
