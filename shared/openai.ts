@@ -32,9 +32,9 @@ export interface OpenAIStructuredOptions extends OpenAIRequestOptions {
 }
 
 const DEFAULT_MODEL = 'gpt-5-mini';
-const DEFAULT_TIMEOUT_MS = 25_000;
-const DEFAULT_MAX_RETRIES = 2;
-const DEFAULT_RETRY_DELAY_MS = 350;
+const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_MAX_RETRIES = 1;
+const DEFAULT_RETRY_DELAY_MS = 300;
 const DEFAULT_MAX_OUTPUT_TOKENS = 2500;
 const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses';
 
@@ -134,7 +134,7 @@ function parseRetryAfterMs(headerValue: string | null, fallbackMs: number): numb
   if (!headerValue) return fallbackMs;
   const seconds = Number(headerValue);
   if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(5000, Math.round(seconds * 1000));
+    return Math.min(1500, Math.round(seconds * 1000));
   }
   return fallbackMs;
 }
