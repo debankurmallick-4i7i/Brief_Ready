@@ -4,7 +4,7 @@
  * The app reads the client's details and ranks the styles for them.
  */
 
-import type { StyleIdea, StyleLayout } from '../../shared/styleIdeas';
+import type { StyleIdea, StyleLayout } from '../../shared/styleBank';
 
 export type { StyleLayout };
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { localStyleIdeas } from '../../shared/styleIdeas';
+import { localStyleIdeas } from '../../shared/styleBank';
 import { requestStyleIdeas } from '../lib/api';
 import {
   ideaToStyle,
