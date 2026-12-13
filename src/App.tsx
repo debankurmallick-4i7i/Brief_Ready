@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyAnswer, buildView } from '../shared/pipeline';
 import { findChangedEditedSections, mergeBriefSections } from '../shared/render';
 import { localQuestionOptions, questionKey } from '../shared/questionIdeas';
+import { createInitialAboutInfo, inferContactFromRequest, type AboutInfo } from '../shared/about';
 import type { AnalysisState, Question } from '../shared/types';
 import { analyzeRequest, requestQuestionOptions } from './lib/api';
 import type { ImageAttachment } from './lib/images';
@@ -17,6 +18,9 @@ import { ShatterOverlay } from './components/fx/ShatterOverlay';
 import { StyleCatalog, type StylePlatform } from './components/StyleCatalog';
 import { StyleAttachments } from './components/StyleAttachments';
 import type { StylePick } from './lib/styleCatalog';
+
+const loadAboutYou = () => import('./components/AboutYou').then((m) => ({ default: m.AboutYou }));
+const AboutYou = lazy(loadAboutYou);
 
 type ResultTab = 'questions' | 'review' | 'brief';
 const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
@@ -53,7 +57,9 @@ export default function App() {
       styleNext.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [chosen, browsingStyles]);
-  const [intake, setIntake] = useState<'intro' | 'request' | 'styles'>('intro');
+  const [intake, setIntake] = useState<'intro' | 'request' | 'styles' | 'about'>('intro');
+  const [about, setAbout] = useState<AboutInfo>(() => createInitialAboutInfo(''));
+  const [aboutTouched, setAboutTouched] = useState(false);
   const [imageWorking, setImageWorking] = useState(false);
   const revealIntake = useCallback(() => {
     setShatter((n) => n + 1);
@@ -62,7 +68,13 @@ export default function App() {
   useEffect(() => {
     if (intake !== 'intro') return;
     const timer = window.setTimeout(() => revealIntake(), 2550);
-    return () => window.clearTimeout(timer);
+    const preloadTimer = window.setTimeout(() => {
+      void loadAboutYou();
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(preloadTimer);
+    };
   }, [intake, revealIntake]);
   const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>({});
   const [questionRound, setQuestionRound] = useState<Question[]>([]);
@@ -137,6 +149,20 @@ export default function App() {
     if (next === activeTab) return;
     setTabDirection(tabOrder.indexOf(next) < tabOrder.indexOf(activeTab) ? 'back' : 'forward');
     setActiveTab(next);
+  }
+
+  function openAbout() {
+    setError(null);
+    if (!aboutTouched) {
+      const inferred = inferContactFromRequest(draftText);
+      setAbout((prev) => ({
+        ...prev,
+        email: inferred.email ?? prev.email,
+        contactMethod: inferred.contactMethod ?? prev.contactMethod,
+        phone: inferred.phone ?? prev.phone,
+      }));
+    }
+    setIntake('about');
   }
 
   async function onAnalyse() {
@@ -229,6 +255,8 @@ export default function App() {
     setStaleEditedIds(new Set());
     setConfirmingNew(false);
     setChosen(null);
+    setAbout(createInitialAboutInfo(''));
+    setAboutTouched(false);
     revealIntake();
   }
 
@@ -317,25 +345,48 @@ export default function App() {
         ) : scene === 'request' ? (
           <RequestInput text={draftText} onTextChange={setDraftText} live={live} onContinue={() => setIntake('styles')} />
         ) : !state || !view ? (
-          <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-            <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
-              <StyleCatalog text={draftText} onUseStyle={useStyle} />
-            </fieldset>
-            {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
-              <p role="status" className="font-medium text-indigo-800">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
-              {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
-                onClick={() => setBrowsingStyles(true)}>Change style</button>}
-            </div>}
-            {error && <p role="alert" className="text-red-700">{error}</p>}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" disabled={busy || imageWorking} onClick={() => revealIntake()}>← Back to request</button>
-              <button ref={styleNext} type="button" className="flow-primary" disabled={busy || imageWorking} onClick={onAnalyse}>
-                {busy ? 'Preparing questions…' : chosen || images.length ? 'Next' : 'Skip'}
-              </button>
-            </div>
-            <StyleAttachments images={images} onImagesChange={setImages} text={draftText} onTextChange={setDraftText}
-              busy={busy || imageWorking} onWorking={setImageWorking} />
-          </section>
+          intake === 'styles' ? (
+            <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+              <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
+                <StyleCatalog text={draftText} onUseStyle={useStyle} />
+              </fieldset>
+              {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
+                <p role="status" className="font-medium text-indigo-800">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
+                {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
+                  onClick={() => setBrowsingStyles(true)}>Change style</button>}
+              </div>}
+              {error && <p role="alert" className="text-red-700">{error}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button type="button" disabled={busy || imageWorking} onClick={() => revealIntake()}>← Back to request</button>
+                <button ref={styleNext} type="button" className="flow-primary" disabled={busy || imageWorking} onClick={openAbout}>
+                  {chosen || images.length ? 'Next' : 'Skip'}
+                </button>
+              </div>
+              <StyleAttachments images={images} onImagesChange={setImages} text={draftText} onTextChange={setDraftText}
+                busy={busy || imageWorking} onWorking={setImageWorking} />
+            </section>
+          ) : (
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Loading form" className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                  <div className="h-5 w-32 animate-pulse rounded bg-slate-200" />
+                </div>
+              }
+            >
+              <AboutYou
+                value={about}
+                busy={busy}
+                error={error}
+                onChange={(next) => {
+                  setAboutTouched(true);
+                  setAbout(next);
+                }}
+                onBack={() => { setError(null); setIntake('styles'); }}
+                onContinue={onAnalyse}
+                onSkip={onAnalyse}
+              />
+            </Suspense>
+          )
         ) : (
           <div className="space-y-4">
             {/* Status & warnings */}
