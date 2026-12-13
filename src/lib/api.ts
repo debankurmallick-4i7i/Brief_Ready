@@ -1,8 +1,10 @@
 import { analyze, buildView } from '../../shared/pipeline';
+import type { AboutInfo } from '../../shared/about';
 import type { AllowedImageMime } from '../../shared/gemini';
 import type { QuestionOptions } from '../../shared/questionIdeas';
 import type { StyleIdea } from '../../shared/styleIdeas';
-import type { AnalysisState } from '../../shared/types';
+import type { AnalysisState, View } from '../../shared/types';
+import { writeFallbackBrief, type StyleChoiceSummary, type WrittenBrief } from '../../shared/writtenBrief';
 
 const EXPLICIT_SERVER_STATUSES = new Set([400, 413, 429, 500]);
 
@@ -153,4 +155,48 @@ export async function transcribeImages(images: TranscribePayloadImage[]): Promis
     throw new Error('No readable text was returned from transcription.');
   }
   return data.text.trim();
+}
+
+/**
+ * Generate the first-person written brief via /api/write-brief, falling back to
+ * a clean template-based brief if offline, rate-limited, or the server fails.
+ */
+export async function requestWrittenBrief(input: {
+  state: AnalysisState;
+  view: View;
+  about: AboutInfo;
+  chosen: StyleChoiceSummary | null;
+}): Promise<WrittenBrief> {
+  const { state, view, about, chosen } = input;
+  let unavailableReason: string | null = null;
+
+  try {
+    const res = await fetch('/api/write-brief', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ state, about, chosen }),
+    });
+
+    if (res.ok) {
+      const data = (await res.json()) as { brief?: WrittenBrief };
+      if (data?.brief && typeof data.brief.body === 'string' && typeof data.brief.subject === 'string') {
+        return data.brief;
+      }
+      unavailableReason = 'The brief server returned an unexpected response, so a simpler template-based brief was used.';
+    } else if (res.status === 429) {
+      unavailableReason = 'Too many requests right now, so a simpler template-based brief was used.';
+    } else {
+      unavailableReason = `The AI writing service was unavailable (HTTP ${res.status}), so a simpler template-based brief was used.`;
+    }
+  } catch {
+    unavailableReason = 'Could not reach the server (network error), so a simpler template-based brief was used.';
+  }
+
+  return writeFallbackBrief({
+    state,
+    view,
+    about,
+    chosen,
+    notice: unavailableReason,
+  });
 }

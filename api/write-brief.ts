@@ -2,8 +2,15 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { availableProviders, generateWrittenBrief, hasAiKey } from '../shared/ai.js';
 import { writeBriefRequestSchema, writtenBriefDraftSchema } from '../shared/briefSchema.js';
 import { buildView } from '../shared/pipeline.js';
-import { assembleWrittenBrief } from '../shared/writtenBrief.js';
+import { assembleWrittenBrief, writeFallbackBrief } from '../shared/writtenBrief.js';
 import { consumeDailyAiQuota, ensureLocalEnv, getClientIp, isRateLimited } from './_limit.js';
+
+const NO_AI_BRIEF_NOTICE =
+  'AI writing is off on this server (no active API key is set), so a simpler template-based brief was used.';
+const QUOTA_BRIEF_NOTICE =
+  'Daily AI call cap reached on this server, so a simpler template-based brief was used.';
+const FALLBACK_BRIEF_NOTICE =
+  'AI writing failed or timed out, so a simpler template-based brief was used from your verified details.';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   ensureLocalEnv();
@@ -18,16 +25,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'Invalid brief request payload.' });
   }
 
+  const { state, about, chosen } = parsedReq.data;
+  const view = buildView(state);
+
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-AI-Providers', availableProviders().join(',') || 'none');
+
   if (!hasAiKey()) {
-    return res.status(503).json({ error: 'No AI key is configured on this server.' });
+    return res.status(200).json({
+      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: NO_AI_BRIEF_NOTICE }),
+    });
   }
 
   if (!consumeDailyAiQuota()) {
-    return res.status(429).json({ error: 'Daily AI call cap reached.' });
+    return res.status(200).json({
+      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: QUOTA_BRIEF_NOTICE }),
+    });
   }
-
-  const { state, about, chosen } = parsedReq.data;
-  const view = buildView(state);
 
   try {
     // Never log the request body or API keys.
@@ -41,13 +55,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
     const parsedDraft = writtenBriefDraftSchema.safeParse(raw);
     if (!parsedDraft.success) {
-      return res.status(502).json({ error: 'AI returned an unexpected brief format.' });
+      return res.status(200).json({
+        brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: FALLBACK_BRIEF_NOTICE }),
+      });
     }
-    const brief = assembleWrittenBrief(parsedDraft.data, about, 'ai');
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-AI-Providers', availableProviders().join(',') || 'none');
-    return res.status(200).json({ brief });
+    return res.status(200).json({ brief: assembleWrittenBrief(parsedDraft.data, about, 'ai') });
   } catch {
-    return res.status(502).json({ error: 'Could not generate written brief right now.' });
+    return res.status(200).json({
+      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: FALLBACK_BRIEF_NOTICE }),
+    });
   }
 }
