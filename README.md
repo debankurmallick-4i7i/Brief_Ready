@@ -219,7 +219,8 @@ briefready/
 | Member | Role |
 |---|---|
 | **Debankur Mallick** (team lead) | evidence and interviews, gold set, prompt and schema, verifier, resolver, prioritiser |
-| **Abhibrata Mukhopadhyay** | front end and QA |
+| **Abhibrata Mukhopadhyay** ([@abhibrata2008](https://github.com/abhibrata2008)) | front end, interface design, QA, AI provider integration |
+
 
 ## License
 
