@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyAnswer, buildView } from '../shared/pipeline';
 import { findChangedEditedSections, mergeBriefSections } from '../shared/render';
 import { localQuestionOptions, questionKey } from '../shared/questionIdeas';
@@ -7,16 +7,39 @@ import { analyzeRequest, requestQuestionOptions } from './lib/api';
 import type { ImageAttachment } from './lib/images';
 import { useLiveFx, usePageScrollFx } from './lib/effects';
 import { RequestInput } from './components/RequestInput';
-import { OriginalPanel } from './components/OriginalPanel';
-import { QuestionsPanel } from './components/QuestionsPanel';
-import { ReviewPanel } from './components/ReviewPanel';
-import { BriefEditor } from './components/BriefEditor';
 import { AlertIcon, CheckCircleIcon } from './components/Icons';
 import { LiquidPour, PondRipples } from './components/fx/ScrollFx';
 import { ShatterOverlay } from './components/fx/ShatterOverlay';
-import { StyleCatalog, type StylePlatform } from './components/StyleCatalog';
-import { StyleAttachments } from './components/StyleAttachments';
+import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
+
+const loadStyleCatalog = () => import('./components/StyleCatalog').then((m) => ({ default: m.StyleCatalog }));
+const loadStyleAttachments = () => import('./components/StyleAttachments').then((m) => ({ default: m.StyleAttachments }));
+const loadQuestionsPanel = () => import('./components/QuestionsPanel').then((m) => ({ default: m.QuestionsPanel }));
+const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ default: m.ReviewPanel }));
+const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
+const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
+
+const StyleCatalog = lazy(loadStyleCatalog);
+const StyleAttachments = lazy(loadStyleAttachments);
+const QuestionsPanel = lazy(loadQuestionsPanel);
+const ReviewPanel = lazy(loadReviewPanel);
+const OriginalPanel = lazy(loadOriginalPanel);
+const BriefEditor = lazy(loadBriefEditor);
+
+function StageFallback() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading section"
+      className="space-y-3 rounded-2xl border border-slate-200 bg-white/90 p-6 shadow-sm"
+    >
+      <div className="h-5 w-40 animate-pulse rounded bg-slate-200/80" />
+      <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
+      <div className="h-4 w-3/4 animate-pulse rounded bg-slate-100" />
+    </div>
+  );
+}
 
 type ResultTab = 'questions' | 'review' | 'brief';
 const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
@@ -62,7 +85,18 @@ export default function App() {
   useEffect(() => {
     if (intake !== 'intro') return;
     const timer = window.setTimeout(() => revealIntake(), 2550);
-    return () => window.clearTimeout(timer);
+    const preloadTimer = window.setTimeout(() => {
+      void loadStyleCatalog();
+      void loadStyleAttachments();
+      void loadQuestionsPanel();
+      void loadReviewPanel();
+      void loadOriginalPanel();
+      void loadBriefEditor();
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(preloadTimer);
+    };
   }, [intake, revealIntake]);
   const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>({});
   const [questionRound, setQuestionRound] = useState<Question[]>([]);
@@ -308,6 +342,7 @@ export default function App() {
       </header>}
 
       <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <Suspense fallback={<StageFallback />}>
         <div key={`scene-${scene}`} className="fx-scene">
         {scene === 'intro' ? (
           <section className="brand-intro relative" aria-label="BriefReady">
@@ -465,6 +500,7 @@ export default function App() {
           </div>
         )}
         </div>
+        </Suspense>
       </main>
 
       {scene !== 'intro' && <footer className="relative z-10 border-t border-slate-200/70">
