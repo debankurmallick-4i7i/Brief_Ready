@@ -60,7 +60,10 @@ export async function analyze(input: string, callModel?: ModelCaller): Promise<A
           items = verifyItems(text, parsed.data.items);
           if (parsed.data.confidence >= 0.5) projectType = parsed.data.projectType;
         }
-      } catch { /* try once more, then fall back */ }
+      } catch {
+        /* stop retrying when the provider call itself fails or rate-limits */
+        break;
+      }
     }
     if (!items) notice = FALLBACK_NOTICE;
   } else {

@@ -1,6 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createInitialAboutInfo, inferContactFromRequest, type AboutInfo } from '../shared/about';
+import type { StyleChoiceSummary, WrittenBrief } from '../shared/writtenBrief';
 import type { AnalysisState, Question } from '../shared/types';
-import { analyzeRequest, requestQuestionOptions } from './lib/api';
+import { analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './lib/api';
 import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
 import { useLiveFx, usePageScrollFx } from './lib/effects';
@@ -13,6 +15,7 @@ import type { StylePick } from './lib/styleCatalog';
 
 const loadStyleCatalog = () => import('./components/StyleCatalog').then((m) => ({ default: m.StyleCatalog }));
 const loadStyleAttachments = () => import('./components/StyleAttachments').then((m) => ({ default: m.StyleAttachments }));
+const loadAboutYou = () => import('./components/AboutYou').then((m) => ({ default: m.AboutYou }));
 const loadQuestionsPanel = () => import('./components/QuestionsPanel').then((m) => ({ default: m.QuestionsPanel }));
 const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ default: m.ReviewPanel }));
 const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
@@ -21,6 +24,7 @@ const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.re
 
 const StyleCatalog = lazy(loadStyleCatalog);
 const StyleAttachments = lazy(loadStyleAttachments);
+const AboutYou = lazy(loadAboutYou);
 const QuestionsPanel = lazy(loadQuestionsPanel);
 const ReviewPanel = lazy(loadReviewPanel);
 const OriginalPanel = lazy(loadOriginalPanel);
@@ -75,7 +79,9 @@ export default function App() {
       styleNext.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [chosen, browsingStyles]);
-  const [intake, setIntake] = useState<'intro' | 'request' | 'styles'>('intro');
+  const [intake, setIntake] = useState<'intro' | 'request' | 'styles' | 'about'>('intro');
+  const [about, setAbout] = useState<AboutInfo>(() => createInitialAboutInfo(''));
+  const [aboutTouched, setAboutTouched] = useState(false);
   const [imageWorking, setImageWorking] = useState(false);
   const revealIntake = useCallback(() => {
     setShatter((n) => n + 1);
@@ -87,6 +93,7 @@ export default function App() {
     const preloadTimer = window.setTimeout(() => {
       void loadStyleCatalog();
       void loadStyleAttachments();
+      void loadAboutYou();
       void loadQuestionsPanel();
       void loadReviewPanel();
       void loadOriginalPanel();
@@ -99,6 +106,12 @@ export default function App() {
   }, [intake, revealIntake]);
   const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>({});
   const [questionRound, setQuestionRound] = useState<Question[]>([]);
+  const [writtenBrief, setWrittenBrief] = useState<WrittenBrief | null>(null);
+  const [writtenBriefText, setWrittenBriefText] = useState('');
+  const [writtenBriefBusy, setWrittenBriefBusy] = useState(false);
+  const [writtenBriefEdited, setWrittenBriefEdited] = useState(false);
+  const [writtenBriefKey, setWrittenBriefKey] = useState<string | null>(null);
+  const briefGenId = useRef(0);
   const [resultsHelpers, setResultsHelpers] = useState<ResultsHelpers | null>(null);
 
   const live = useLiveFx();
@@ -164,6 +177,64 @@ export default function App() {
     };
   }, [originalText, optionQuestions, answerOptions, resultsHelpers]);
 
+  const chosenSummary: StyleChoiceSummary | null = useMemo(
+    () =>
+      chosen
+        ? {
+            name: chosen.style.name,
+            platform: chosen.platform,
+            palette: chosen.style.palette,
+            ...(chosen.style.fonts ? { fonts: chosen.style.fonts } : {}),
+          }
+        : null,
+    [chosen],
+  );
+
+  const currentBriefSnapshot = useMemo(
+    () =>
+      state
+        ? JSON.stringify({ items: state.items, about, chosen: chosenSummary, refs: state.designReferences ?? [] })
+        : null,
+    [state, about, chosenSummary],
+  );
+
+  const generateWrittenBrief = useCallback(
+    async (force = false) => {
+      if (!state || !view || !currentBriefSnapshot) return;
+      if (!force && writtenBriefKey === currentBriefSnapshot && writtenBrief) return;
+      const reqId = ++briefGenId.current;
+      setWrittenBriefBusy(true);
+      try {
+        const [nextBrief, { formatWrittenBriefText }] = await Promise.all([
+          requestWrittenBrief({
+            state,
+            view,
+            about,
+            chosen: chosenSummary,
+          }),
+          import('../shared/writtenBrief'),
+        ]);
+        if (briefGenId.current !== reqId) return;
+        setWrittenBrief(nextBrief);
+        setWrittenBriefText(formatWrittenBriefText(nextBrief.subject, nextBrief.body));
+        setWrittenBriefEdited(false);
+        setWrittenBriefKey(currentBriefSnapshot);
+      } finally {
+        if (briefGenId.current === reqId) {
+          setWrittenBriefBusy(false);
+        }
+      }
+    },
+    [state, view, currentBriefSnapshot, writtenBriefKey, writtenBrief, about, chosenSummary],
+  );
+
+  useEffect(() => {
+    if (activeTab !== 'brief' || !state || !view || !currentBriefSnapshot) return;
+    if (writtenBriefBusy) return;
+    if (writtenBrief && (writtenBriefEdited || writtenBriefKey === currentBriefSnapshot)) return;
+    void generateWrittenBrief(false);
+  }, [activeTab, state, view, currentBriefSnapshot, writtenBrief, writtenBriefBusy, writtenBriefEdited, writtenBriefKey, generateWrittenBrief]);
+
   function answerOptionsFor(question: Question): string[] {
     if (!resultsHelpers) return [];
     const key = resultsHelpers.questionKey(question.text);
@@ -176,6 +247,20 @@ export default function App() {
     if (next === activeTab) return;
     setTabDirection(tabOrder.indexOf(next) < tabOrder.indexOf(activeTab) ? 'back' : 'forward');
     setActiveTab(next);
+  }
+
+  function openAbout() {
+    setError(null);
+    if (!aboutTouched) {
+      const inferred = inferContactFromRequest(draftText);
+      setAbout((prev) => ({
+        ...prev,
+        email: inferred.email ?? prev.email,
+        contactMethod: inferred.contactMethod ?? prev.contactMethod,
+        phone: inferred.phone ?? prev.phone,
+      }));
+    }
+    setIntake('about');
   }
 
   async function onAnalyse() {
@@ -197,6 +282,12 @@ export default function App() {
       setManualEdits({});
       setStaleEditedIds(new Set());
       setConfirmingNew(false);
+      briefGenId.current += 1;
+      setWrittenBrief(null);
+      setWrittenBriefText('');
+      setWrittenBriefBusy(false);
+      setWrittenBriefEdited(false);
+      setWrittenBriefKey(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     } finally {
@@ -272,6 +363,14 @@ export default function App() {
     setStaleEditedIds(new Set());
     setConfirmingNew(false);
     setChosen(null);
+    setAbout(createInitialAboutInfo(''));
+    setAboutTouched(false);
+    briefGenId.current += 1;
+    setWrittenBrief(null);
+    setWrittenBriefText('');
+    setWrittenBriefBusy(false);
+    setWrittenBriefEdited(false);
+    setWrittenBriefKey(null);
     revealIntake();
   }
 
@@ -361,25 +460,40 @@ export default function App() {
         ) : scene === 'request' ? (
           <RequestInput text={draftText} onTextChange={setDraftText} live={live} onContinue={() => setIntake('styles')} />
         ) : !state || !view ? (
-          <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-            <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
-              <StyleCatalog text={draftText} onUseStyle={useStyle} />
-            </fieldset>
-            {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
-              <p role="status" className="font-medium text-indigo-800">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
-              {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
-                onClick={() => setBrowsingStyles(true)}>Change style</button>}
-            </div>}
-            {error && <p role="alert" className="text-red-700">{error}</p>}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" disabled={busy || imageWorking} onClick={() => revealIntake()}>← Back to request</button>
-              <button ref={styleNext} type="button" className="flow-primary" disabled={busy || imageWorking} onClick={onAnalyse}>
-                {busy ? 'Preparing questions…' : chosen || images.length ? 'Next' : 'Skip'}
-              </button>
-            </div>
-            <StyleAttachments images={images} onImagesChange={setImages} text={draftText} onTextChange={setDraftText}
-              busy={busy || imageWorking} onWorking={setImageWorking} />
-          </section>
+          intake === 'styles' ? (
+            <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+              <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
+                <StyleCatalog text={draftText} onUseStyle={useStyle} />
+              </fieldset>
+              {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
+                <p role="status" className="font-medium text-indigo-800">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
+                {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
+                  onClick={() => setBrowsingStyles(true)}>Change style</button>}
+              </div>}
+              {error && <p role="alert" className="text-red-700">{error}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button type="button" disabled={busy || imageWorking} onClick={() => revealIntake()}>← Back to request</button>
+                <button ref={styleNext} type="button" className="flow-primary" disabled={busy || imageWorking} onClick={openAbout}>
+                  {chosen || images.length ? 'Next' : 'Skip'}
+                </button>
+              </div>
+              <StyleAttachments images={images} onImagesChange={setImages} text={draftText} onTextChange={setDraftText}
+                busy={busy || imageWorking} onWorking={setImageWorking} />
+            </section>
+          ) : (
+            <AboutYou
+              value={about}
+              busy={busy}
+              error={error}
+              onChange={(next) => {
+                setAboutTouched(true);
+                setAbout(next);
+              }}
+              onBack={() => { setError(null); setIntake('styles'); }}
+              onContinue={onAnalyse}
+              onSkip={onAnalyse}
+            />
+          )
         ) : (
           <div className="space-y-4">
             {/* Status & warnings */}
@@ -493,6 +607,17 @@ export default function App() {
                 {activeTab === 'brief' && (
                   <div id="panel-brief" role="tabpanel" aria-labelledby="tab-brief">
                     <BriefEditor
+                      writtenBrief={writtenBrief}
+                      writtenBriefText={writtenBriefText}
+                      writtenBriefBusy={writtenBriefBusy}
+                      writtenBriefEdited={writtenBriefEdited}
+                      unresolvedQuestionCount={view.unclear.length + view.missing.length}
+                      onChangeWrittenBrief={(nextText) => {
+                        setWrittenBriefText(nextText);
+                        setWrittenBriefEdited(true);
+                      }}
+                      onRegenerate={() => void generateWrittenBrief(true)}
+                      onReviewQuestions={() => openTab('questions')}
                       sections={sections}
                       editedIds={editedIds}
                       staleEditedIds={staleEditedIds}

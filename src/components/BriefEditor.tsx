@@ -1,14 +1,23 @@
 import { useState } from 'react';
 import { projectSummaryToMarkdown } from '../../shared/render';
 import type { BriefSection } from '../../shared/types';
+import { buildMailtoHref, type WrittenBrief } from '../../shared/writtenBrief';
 import type { ImageAttachment } from '../lib/images';
 import type { StylePick } from '../lib/styleCatalog';
 import { CopyButton } from './CopyButton';
-import { AlertIcon, PencilIcon } from './Icons';
+import { AlertIcon, CheckCircleIcon, PencilIcon, QuestionCircleIcon } from './Icons';
 import { StyleMock } from './StyleMock';
 import type { StylePlatform } from './StyleCatalog';
 
 export interface BriefEditorProps {
+  writtenBrief: WrittenBrief | null;
+  writtenBriefText: string;
+  writtenBriefBusy: boolean;
+  writtenBriefEdited: boolean;
+  unresolvedQuestionCount: number;
+  onChangeWrittenBrief: (nextText: string) => void;
+  onRegenerate: () => void;
+  onReviewQuestions?: () => void;
   sections: BriefSection[];
   editedIds: ReadonlySet<string>;
   staleEditedIds: ReadonlySet<string>;
@@ -19,8 +28,16 @@ export interface BriefEditorProps {
   onKeepManualEdit: (id: string) => void;
 }
 
-/** Readable brief document view with per-section Edit, Copy, Reset, and stale-edit prompts. */
+/** Result view: editable first-person written brief on top, structured evidence summary underneath. */
 export function BriefEditor({
+  writtenBrief,
+  writtenBriefText,
+  writtenBriefBusy,
+  writtenBriefEdited,
+  unresolvedQuestionCount,
+  onChangeWrittenBrief,
+  onRegenerate,
+  onReviewQuestions,
   sections,
   editedIds,
   staleEditedIds,
@@ -43,7 +60,6 @@ export function BriefEditor({
     body: summaryText,
   }).toString();
 
-  // A short summary of everything the client gave, for the last page of the flow.
   const summaryLines = sections.find((s) => s.id === 'summary')?.lines ?? [];
   const confirmedLines = (sections.find((s) => s.id === 'confirmed')?.lines ?? []).filter(
     (line) => !line.startsWith('None yet'),
@@ -51,6 +67,8 @@ export function BriefEditor({
   const openQuestions = (sections.find((s) => s.id === 'questions')?.lines ?? []).filter(
     (line) => line !== 'No open questions.',
   );
+
+  const mailtoHref = buildMailtoHref(writtenBriefText, writtenBrief?.subject ?? 'Project brief');
 
   function startEdit(s: BriefSection) {
     setEditingId(s.id);
@@ -63,210 +81,333 @@ export function BriefEditor({
   }
 
   return (
-    <section aria-label="Draft brief" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Project brief</h2>
-          <p className="mt-0.5 text-xs text-slate-600">
-            Built only from verified client statements; unconfirmed items read &ldquo;To be confirmed&rdquo;.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <CopyButton label="Copy project summary" variant="primary" getText={() => summaryText} />
-          <a
-            href={gmailDraft.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-          >
-            Open in Gmail<span className="sr-only"> (opens in a new tab)</span>
-          </a>
-          <a className="flow-secondary" href={'https://wa.me/?text=' + encodeURIComponent(summaryText)}
-            target="_blank" rel="noopener noreferrer">WhatsApp</a>
-          {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
-            <button type="button" className="flow-secondary" onClick={async () => {
-              setShareError('');
-              try { await navigator.share({ title: 'Project summary', text: summaryText }); }
-              catch (error) {
-                if (!(error instanceof Error && error.name === 'AbortError')) setShareError('Sharing is unavailable here. Use Copy project summary.');
-              }
-            }}>Share…</button>
-          )}
-          {shareError && <p role="status">{shareError}</p>}
-        </div>
-      </div>
-
-      <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
-        <h3 className="text-sm font-semibold text-indigo-950">Brief at a glance</h3>
-        <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+    <div className="space-y-4">
+      <section aria-label="Written brief" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <ul className="space-y-1 text-sm text-indigo-950/90">
-              {summaryLines.map((line, i) => (
-                <li key={i}>{line}</li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs font-medium text-indigo-900/80">
-              {confirmedLines.length} detail{confirmedLines.length === 1 ? '' : 's'} confirmed · {openQuestions.length} open
-              question{openQuestions.length === 1 ? '' : 's'}
-            </p>
-            {confirmedLines.length > 0 && (
-              <ul className="mt-2 space-y-1 text-xs leading-5 text-indigo-950/80">
-                {confirmedLines.slice(0, 6).map((line, i) => (
-                  <li key={i}>• {line}</li>
-                ))}
-                {confirmedLines.length > 6 && <li>• and {confirmedLines.length - 6} more in the sections below</li>}
-              </ul>
-            )}
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Style chosen</p>
-            {chosen ? (
-              <>
-                <div className="mt-1 aspect-video w-full overflow-hidden rounded">
-                  <StyleMock style={chosen.style} />
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-slate-900">{chosen.style.name}</p>
-                <p className="text-xs text-slate-600">
-                  {chosen.platform === 'apk' ? 'Android app (APK)' : 'Website'}
-                </p>
-                <span className="mt-1.5 flex gap-1">
-                  {chosen.style.palette.map((color) => (
-                    <span
-                      key={color}
-                      title={color}
-                      className="h-4 w-4 rounded-full ring-1 ring-slate-300"
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold text-slate-900">Written brief</h2>
+              {writtenBrief?.source === 'ai' && !writtenBriefBusy && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
+                  <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-700" />
+                  <span>AI-written from verified facts</span>
                 </span>
-              </>
-            ) : (
-              <p className="mt-1 text-xs text-slate-600">{designReferenceImages.length ? 'See the attached design references below.' : 'Style skipped.'}</p>
-            )}
+              )}
+              {writtenBriefEdited && (
+                <span className="rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">
+                  Edited
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-slate-600">
+              First-person brief ready to send to a developer. Edit anything below before copying or emailing.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <CopyButton label="Copy" variant="primary" getText={() => writtenBriefText} />
+            <a
+              href={mailtoHref}
+              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              Open in my email app
+            </a>
+            <button
+              type="button"
+              disabled={writtenBriefBusy}
+              onClick={onRegenerate}
+              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {writtenBriefBusy ? 'Regenerating…' : 'Regenerate'}
+            </button>
           </div>
         </div>
-      </div>
 
-      <div className="mt-4 divide-y divide-slate-200">
-        {sections.map((s) => {
-          const isEdited = editedIds.has(s.id);
-          const isStale = staleEditedIds.has(s.id);
-          const isEditing = editingId === s.id;
-          const textareaId = `sec-${s.id}`;
+        {writtenBrief?.source === 'fallback' && writtenBrief.notice && (
+          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <span>{writtenBrief.notice}</span>
+          </p>
+        )}
 
-          return (
-            <article key={s.id} className="py-4 first:pt-0 last:pb-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">{s.title}</h3>
-                  {isEdited && (
-                    <span className="rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">
-                      Edited
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {isEdited && (
-                    <button
-                      type="button"
-                      onClick={() => { onResetSection(s.id); if (isEditing) setEditingId(null); }}
-                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                    >
-                      Reset section
-                    </button>
-                  )}
-                  {!isEditing && (
-                    <button
-                      type="button"
-                      onClick={() => startEdit(s)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                    >
-                      <PencilIcon className="h-3.5 w-3.5" />
-                      <span>Edit</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+        {unresolvedQuestionCount > 0 && (
+          <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-950">
+            <span className="flex items-center gap-1.5">
+              <QuestionCircleIcon className="h-4 w-4 shrink-0 text-indigo-700" />
+              <span>
+                {unresolvedQuestionCount} unresolved question{unresolvedQuestionCount === 1 ? '' : 's'} remain — polite follow-ups are included in the brief.
+              </span>
+            </span>
+            {onReviewQuestions && (
+              <button
+                type="button"
+                onClick={onReviewQuestions}
+                className="font-semibold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+              >
+                Answer questions
+              </button>
+            )}
+          </div>
+        )}
 
-              {isStale && (
-                <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <AlertIcon className="h-4 w-4 shrink-0 text-amber-700" />
-                    <span>New answers arrived — your manual edits were kept.</span>
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => { onResetSection(s.id); if (isEditing) setEditingId(null); }}
-                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                    >
-                      Update with new answers
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onKeepManualEdit(s.id)}
-                      className="rounded-md border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                    >
-                      Keep my edits
-                    </button>
-                  </div>
-                </div>
+        <div className="mt-3">
+          <label htmlFor="written-brief-textarea" className="sr-only">
+            Editable written brief
+          </label>
+          {writtenBriefBusy && !writtenBriefText ? (
+            <div role="status" className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+              <p className="font-medium text-slate-700">Writing your brief…</p>
+              <div className="h-4 w-3/4 animate-pulse rounded bg-slate-200" />
+              <div className="h-4 w-full animate-pulse rounded bg-slate-200" />
+              <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200" />
+            </div>
+          ) : (
+            <textarea
+              id="written-brief-textarea"
+              name="writtenBrief"
+              value={writtenBriefText}
+              disabled={writtenBriefBusy}
+              onChange={(e) => onChangeWrittenBrief(e.target.value)}
+              rows={Math.min(22, Math.max(11, writtenBriefText.split('\n').length + 1))}
+              className="w-full rounded-lg border border-slate-300 bg-white p-3.5 text-sm leading-6 text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500 disabled:bg-slate-50 disabled:text-slate-500"
+            />
+          )}
+        </div>
+      </section>
+
+      <details className="group rounded-xl border border-slate-200 bg-white shadow-xs">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 sm:px-6">
+          <span>Structured summary (verified requirements &amp; evidence)</span>
+          <span className="text-xs font-medium text-slate-600">
+            {confirmedLines.length} confirmed · {openQuestions.length} open question{openQuestions.length === 1 ? '' : 's'}
+            <span className="ml-2 text-indigo-700 group-open:hidden">Show</span>
+            <span className="ml-2 hidden text-indigo-700 group-open:inline">Hide</span>
+          </span>
+        </summary>
+
+        <section aria-label="Draft brief" className="border-t border-slate-200 p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Structured breakdown</h3>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Built only from verified client statements; unconfirmed items read &ldquo;To be confirmed&rdquo;.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton label="Copy project summary" variant="secondary" getText={() => summaryText} />
+              <a
+                href={gmailDraft.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              >
+                Open in Gmail<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              <a
+                className="flow-secondary"
+                href={'https://wa.me/?text=' + encodeURIComponent(summaryText)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                WhatsApp
+              </a>
+              {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                <button
+                  type="button"
+                  className="flow-secondary"
+                  onClick={async () => {
+                    setShareError('');
+                    try {
+                      await navigator.share({ title: 'Project summary', text: summaryText });
+                    } catch (error) {
+                      if (!(error instanceof Error && error.name === 'AbortError')) {
+                        setShareError('Sharing is unavailable here. Use Copy project summary.');
+                      }
+                    }
+                  }}
+                >
+                  Share…
+                </button>
               )}
+              {shareError && <p role="status">{shareError}</p>}
+            </div>
+          </div>
 
-              {isEditing ? (
-                <div className="mt-2 space-y-2">
-                  <label htmlFor={textareaId} className="sr-only">
-                    Edit {s.title}
-                  </label>
-                  <textarea
-                    id={textareaId}
-                    name={textareaId}
-                    autoFocus
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))}
-                    className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => saveEdit(s.id)}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                    >
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingId(null)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-2 space-y-1 text-sm leading-6 text-slate-700">
-                  {s.lines.map((line, i) => (
-                    <p key={i} className={s.id === 'original' ? 'whitespace-pre-wrap font-mono text-xs bg-slate-50 p-3 rounded-lg border border-slate-200' : ''}>
-                      {line}
-                    </p>
+          <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
+            <h4 className="text-sm font-semibold text-indigo-950">Brief at a glance</h4>
+            <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+              <div>
+                <ul className="space-y-1 text-sm text-indigo-950/90">
+                  {summaryLines.map((line, i) => (
+                    <li key={i}>{line}</li>
                   ))}
-                  {s.id === 'references' && designReferenceImages.length > 0 && (
-                    <ul className="mt-3 grid gap-2 sm:grid-cols-3">
-                      {designReferenceImages.map((img) => (
-                        <li key={img.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                          <img src={img.dataUrl} alt={img.name} className="h-24 w-full rounded object-contain bg-white" />
-                          <p className="mt-1 truncate text-xs font-medium text-slate-700">{img.name}</p>
-                        </li>
+                </ul>
+                <p className="mt-2 text-xs font-medium text-indigo-900/80">
+                  {confirmedLines.length} detail{confirmedLines.length === 1 ? '' : 's'} confirmed · {openQuestions.length} open
+                  question{openQuestions.length === 1 ? '' : 's'}
+                </p>
+                {confirmedLines.length > 0 && (
+                  <ul className="mt-2 space-y-1 text-xs leading-5 text-indigo-950/80">
+                    {confirmedLines.slice(0, 6).map((line, i) => (
+                      <li key={i}>• {line}</li>
+                    ))}
+                    {confirmedLines.length > 6 && <li>• and {confirmedLines.length - 6} more in the sections below</li>}
+                  </ul>
+                )}
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Style chosen</p>
+                {chosen ? (
+                  <>
+                    <div className="mt-1 aspect-video w-full overflow-hidden rounded">
+                      <StyleMock style={chosen.style} />
+                    </div>
+                    <p className="mt-1.5 text-sm font-semibold text-slate-900">{chosen.style.name}</p>
+                    <p className="text-xs text-slate-600">
+                      {chosen.platform === 'apk' ? 'Android app (APK)' : 'Website'}
+                    </p>
+                    <span className="mt-1.5 flex gap-1">
+                      {chosen.style.palette.map((color) => (
+                        <span
+                          key={color}
+                          title={color}
+                          className="h-4 w-4 rounded-full ring-1 ring-slate-300"
+                          style={{ backgroundColor: color }}
+                        />
                       ))}
-                    </ul>
+                    </span>
+                  </>
+                ) : (
+                  <p className="mt-1 text-xs text-slate-600">
+                    {designReferenceImages.length ? 'See the attached design references below.' : 'Style skipped.'}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 divide-y divide-slate-200">
+            {sections.map((s) => {
+              const isEdited = editedIds.has(s.id);
+              const isStale = staleEditedIds.has(s.id);
+              const isEditing = editingId === s.id;
+              const textareaId = `sec-${s.id}`;
+
+              return (
+                <article key={s.id} className="py-4 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-sm font-semibold text-slate-900">{s.title}</h4>
+                      {isEdited && (
+                        <span className="rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">
+                          Edited
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isEdited && (
+                        <button
+                          type="button"
+                          onClick={() => { onResetSection(s.id); if (isEditing) setEditingId(null); }}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                        >
+                          Reset section
+                        </button>
+                      )}
+                      {!isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(s)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                        >
+                          <PencilIcon className="h-3.5 w-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isStale && (
+                    <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <AlertIcon className="h-4 w-4 shrink-0 text-amber-700" />
+                        <span>New answers arrived — your manual edits were kept.</span>
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { onResetSection(s.id); if (isEditing) setEditingId(null); }}
+                          className="rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                        >
+                          Update with new answers
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onKeepManualEdit(s.id)}
+                          className="rounded-md border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                        >
+                          Keep my edits
+                        </button>
+                      </div>
+                    </div>
                   )}
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-    </section>
+
+                  {isEditing ? (
+                    <div className="mt-2 space-y-2">
+                      <label htmlFor={textareaId} className="sr-only">
+                        Edit {s.title}
+                      </label>
+                      <textarea
+                        id={textareaId}
+                        name={textareaId}
+                        autoFocus
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))}
+                        className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => saveEdit(s.id)}
+                          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-2 space-y-1 text-sm leading-6 text-slate-700">
+                      {s.lines.map((line, i) => (
+                        <p key={i} className={s.id === 'original' ? 'whitespace-pre-wrap font-mono text-xs bg-slate-50 p-3 rounded-lg border border-slate-200' : ''}>
+                          {line}
+                        </p>
+                      ))}
+                      {s.id === 'references' && designReferenceImages.length > 0 && (
+                        <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+                          {designReferenceImages.map((img) => (
+                            <li key={img.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                              <img src={img.dataUrl} alt={img.name} className="h-24 w-full rounded object-contain bg-white" />
+                              <p className="mt-1 truncate text-xs font-medium text-slate-700">{img.name}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      </details>
+    </div>
   );
 }

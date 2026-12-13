@@ -1,84 +1,114 @@
 import { callGemini, callGeminiJson, transcribeImagesWithGemini } from './gemini.js';
 import type { TranscribeImageInput } from './gemini.js';
-import { callOpenAI, callOpenAIJson, transcribeImagesWithOpenAI } from './openai.js';
+import {
+  QUESTION_OPTIONS_JSON_SCHEMA,
+  STYLE_IDEAS_JSON_SCHEMA,
+  callOpenAI,
+  callOpenAIStructured,
+  transcribeImagesWithOpenAI,
+} from './openai.js';
+import {
+  WRITTEN_BRIEF_JSON_SCHEMA,
+  WRITTEN_BRIEF_SYSTEM_PROMPT,
+  buildWrittenBriefUserPrompt,
+} from './briefPrompt.js';
+import type { AboutInfo } from './about.js';
+import type { View } from './types.js';
+import type { StyleChoiceSummary } from './writtenBrief.js';
 import { STYLE_IDEA_SYSTEM, buildStyleIdeaPrompt } from './styleIdeas.js';
 import { QUESTION_SYSTEM, buildQuestionPrompt } from './questionIdeas.js';
 
-/** Names of the providers that have a key set on this server, best first. */
-export function availableProviders(): string[] {
-  const out: string[] = [];
-  if (process.env.OPENAI_API_KEY) out.push('OpenAI');
-  if (process.env.GEMINI_API_KEY) out.push('Gemini');
-  return out;
+export type AiProvider = 'openai' | 'gemini';
+
+/** Active AI provider controlled by AI_PROVIDER=openai|gemini (defaults to openai). */
+export function aiProvider(): AiProvider {
+  return process.env.AI_PROVIDER?.trim().toLowerCase() === 'gemini' ? 'gemini' : 'openai';
 }
 
-/** True when at least one AI key is set. */
+/** Names of the configured active provider on this server. */
+export function availableProviders(): string[] {
+  const provider = aiProvider();
+  if (provider === 'gemini') {
+    return process.env.GEMINI_API_KEY?.trim() ? ['Gemini'] : [];
+  }
+  return process.env.OPENAI_API_KEY?.trim() ? ['OpenAI'] : [];
+}
+
+/** True when the active AI provider has its API key set. */
 export function hasAiKey(): boolean {
   return availableProviders().length > 0;
 }
 
 /**
- * Text analysis: OpenAI first because it follows the strict JSON and quote rules well.
- * Gemini is the second choice. If both keys are missing, this throws.
+ * Text analysis: uses OpenAI by default (Responses API + strict JSON schema),
+ * or Gemini when AI_PROVIDER=gemini. Throws if the active provider key is missing.
  */
 export async function callModel(text: string, hints: string): Promise<unknown> {
-  if (process.env.OPENAI_API_KEY) {
-    try {
-      return await callOpenAI(text, hints);
-    } catch {
-      /* try the other provider */
-    }
+  if (aiProvider() === 'gemini') {
+    return callGemini(text, hints);
   }
-  if (process.env.GEMINI_API_KEY) return callGemini(text, hints);
-  throw new Error('No AI key is set (OPENAI_API_KEY or GEMINI_API_KEY).');
+  return callOpenAI(text, hints);
 }
 
 /**
- * New UI style ideas for one request: OpenAI first, then Gemini. Returns raw JSON (unvalidated).
- * Throws when no key is set.
+ * New UI style ideas for one request. Returns raw JSON (validated by normaliseStyleIdeas).
  */
 export async function generateStyleIdeas(text: string, exclude: string[]): Promise<unknown> {
   const user = buildStyleIdeaPrompt(text, exclude);
-  if (process.env.OPENAI_API_KEY) {
-    try {
-      return await callOpenAIJson(STYLE_IDEA_SYSTEM, user);
-    } catch {
-      /* try the other provider */
-    }
+  if (aiProvider() === 'gemini') {
+    return callGeminiJson(STYLE_IDEA_SYSTEM, user);
   }
-  if (process.env.GEMINI_API_KEY) return callGeminiJson(STYLE_IDEA_SYSTEM, user);
-  throw new Error('No AI key is set (OPENAI_API_KEY or GEMINI_API_KEY).');
+  return callOpenAIStructured(STYLE_IDEA_SYSTEM, user, {
+    schemaName: 'style_ideas',
+    schema: STYLE_IDEAS_JSON_SCHEMA,
+    maxOutputTokens: 1500,
+  });
 }
 
 /**
- * Answer options for the client questions: OpenAI first, then Gemini. Returns raw JSON.
- * Throws when no key is set.
+ * Answer options for the client questions. Returns raw JSON (validated by normaliseQuestionOptions).
  */
 export async function generateQuestionOptions(text: string, questions: string[]): Promise<unknown> {
   const user = buildQuestionPrompt(text, questions);
-  if (process.env.OPENAI_API_KEY) {
-    try {
-      return await callOpenAIJson(QUESTION_SYSTEM, user);
-    } catch {
-      /* try the other provider */
-    }
+  if (aiProvider() === 'gemini') {
+    return callGeminiJson(QUESTION_SYSTEM, user);
   }
-  if (process.env.GEMINI_API_KEY) return callGeminiJson(QUESTION_SYSTEM, user);
-  throw new Error('No AI key is set (OPENAI_API_KEY or GEMINI_API_KEY).');
+  return callOpenAIStructured(QUESTION_SYSTEM, user, {
+    schemaName: 'question_options',
+    schema: QUESTION_OPTIONS_JSON_SCHEMA,
+    maxOutputTokens: 1500,
+  });
 }
 
 /**
- * Image transcription: Gemini first because it reads images on the free tier.
- * OpenAI is the second choice.
+ * Image transcription: uses active AI_PROVIDER (default OpenAI; Gemini when AI_PROVIDER=gemini).
  */
 export async function transcribeImages(images: TranscribeImageInput[]): Promise<string> {
-  if (process.env.GEMINI_API_KEY) {
-    try {
-      return await transcribeImagesWithGemini(images);
-    } catch {
-      /* try the other provider */
-    }
+  if (aiProvider() === 'gemini') {
+    return transcribeImagesWithGemini(images);
   }
-  if (process.env.OPENAI_API_KEY) return transcribeImagesWithOpenAI(images);
-  throw new Error('No AI key is set (OPENAI_API_KEY or GEMINI_API_KEY).');
+  return transcribeImagesWithOpenAI(images);
+}
+
+/**
+ * Written client brief: uses OpenAI Responses API with Structured Outputs (or Gemini when AI_PROVIDER=gemini).
+ * Returns parsed JSON (validated server-side with writtenBriefDraftSchema).
+ */
+export async function generateWrittenBrief(input: {
+  original: string;
+  projectType: string;
+  view: View;
+  about: AboutInfo;
+  chosen: StyleChoiceSummary | null;
+  designReferences?: string[];
+}): Promise<unknown> {
+  const user = buildWrittenBriefUserPrompt(input);
+  if (aiProvider() === 'gemini') {
+    return callGeminiJson(WRITTEN_BRIEF_SYSTEM_PROMPT, user);
+  }
+  return callOpenAIStructured(WRITTEN_BRIEF_SYSTEM_PROMPT, user, {
+    schemaName: 'written_brief',
+    schema: WRITTEN_BRIEF_JSON_SCHEMA,
+    maxOutputTokens: 2500,
+  });
 }
