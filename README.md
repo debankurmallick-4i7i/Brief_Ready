@@ -1,16 +1,46 @@
-# BriefReady
+<div align="center">
 
-**Clear requirements, before the first line of code.**
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=180&section=header&text=BriefReady&fontSize=62&fontColor=ffffff&animation=fadeIn&fontAlignY=38" alt="BriefReady" width="100%" />
 
-Paste a vague client message. BriefReady shows what the client actually said, what is unclear, what is missing, and the questions to ask, then gives you an editable, copyable brief.
+<a href="https://briefready-henna-one.vercel.app">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1200&color=4F46E5&center=true&vCenter=true&width=760&lines=Clear+requirements%2C+before+the+first+line+of+code.;The+AI+proposes.;Code+verifies.;A+template+writes+the+brief." alt="Typing animation: Clear requirements, before the first line of code. The AI proposes. Code verifies. A template writes the brief." />
+</a>
+
+<br/>
+
+[![Live app](https://img.shields.io/badge/Live_app-open-4F46E5?style=for-the-badge&logo=vercel&logoColor=white)](https://briefready-henna-one.vercel.app)
+[![CI](https://img.shields.io/github/actions/workflow/status/debankurmallick-4i7i/Brief_Ready/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=white)](https://github.com/debankurmallick-4i7i/Brief_Ready/actions)
+![Tests](https://img.shields.io/badge/tests-46_passing-16A34A?style=for-the-badge&logo=vitest&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-64748B?style=for-the-badge)
+
+**Built by Team Dry Run for the TryHackingMe Hackathon**
+
+</div>
+
+---
+
+## What it does
+
+Paste a vague client message. BriefReady shows what the client **actually said**, what is **unclear**, what is **missing**, and the **questions to ask**. Then it gives you an editable, copyable project brief.
 
 > **The AI proposes. Code verifies. A template writes the brief.**
 > The model may only point at the client's own words. Every quote is checked against the original text, and any claim that adds detail the client never gave is demoted to *Unclear*. Only what the client said becomes a requirement.
 
-Built by **Team Dry Run** for the TryHackingMe Hackathon (Round 2: The Build).
+## Tech stack
 
-- Live app: https://briefready-henna-one.vercel.app
-- Round 1 plan (PDF): `<paste link>`
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-7-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 7" />
+  <img src="https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4" />
+  <img src="https://img.shields.io/badge/Vercel-Serverless-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel serverless functions" />
+  <br/>
+  <img src="https://img.shields.io/badge/OpenAI-API-412991?style=for-the-badge&logo=openai&logoColor=white" alt="OpenAI API" />
+  <img src="https://img.shields.io/badge/Google_Gemini-API-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini API" />
+  <img src="https://img.shields.io/badge/Zod-4-3E67B1?style=for-the-badge&logo=zod&logoColor=white" alt="Zod 4" />
+  <img src="https://img.shields.io/badge/Vitest-5-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest 5" />
+  <img src="https://img.shields.io/badge/GitHub_Actions-CI-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions" />
+</p>
 
 ## The problem
 
@@ -24,159 +54,172 @@ Three separate failures hide in it, and BriefReady treats each one differently:
 | Missing decisions | no page count, no deadline | Marks them **Missing** from a checklist for the project type, and never fills them in |
 | Silent invention | "contact me" becomes "contact form with email" | A verifier in code demotes any claim that adds detail |
 
-## How it works
-
-```
-paste request
-   -> 0 Guard      length cap, strip control chars, personal-data warning
-   -> 1 Segment    sentences with character offsets
-   -> 2 Rules      vague-term list, project-type guess
-   -> 3 AI         ONE call, structured JSON output (optional; skipped if it fails or has no key)
-   -> 4 Verify     quote must exist; claim may not add numbers or technical terms
-   -> 5 Resolve    per-project-type checklist: covered / unclear / missing
-   -> 6 Prioritise rank questions by impact, keep the top 7
-   -> 7 Render     template builds the brief from verified items only
-```
-
-If the AI errors, times out or returns invalid JSON twice, the app falls back to a rule-based review. If the server cannot be reached at all, the same pipeline runs in the browser. Nothing is stored server-side.
-
-More detail is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
 ## Features
 
-See [`docs/ROUND2_SUBMISSION.md`](docs/ROUND2_SUBMISSION.md) for the tracked list. In short:
+- **Start page and request input:** paste a message, or upload screenshots of it (JPG, PNG or WEBP, up to 3 images). Screenshots are transcribed word for word, then analysed like pasted text.
+- **Review with evidence:** every item is Confirmed, Unclear or Missing. Confirmed and Unclear items carry the client's exact quote, and clicking one highlights the phrase in the original message.
+- **Ranked questions for the client:** follow-ups come from the client's own words, ranked by how much each answer changes scope or cost. Each question offers example answers to pick and edit, from AI or from a local bank.
+- **Answer inline:** the brief updates immediately, with no second AI call.
+- **Style catalog:** eight built-in UI directions with preview images, plus a Refresh button that suggests new styles for the request.
+- **Editable brief:** summary, original request, confirmed requirements, unclear wording, missing decisions, deliverables checklist, definition of done, and questions. Every section is editable, and you can copy a section, the questions, or the whole brief.
+- **Works with the AI off:** if the AI fails, times out or has no key, a rule-based review runs instead. If the server cannot be reached, the same pipeline runs in the browser.
 
-- Paste a request; the original wording stays visible and unchanged
-- Confirmed / Unclear / Missing review with exact quotes as evidence
-- Click an item to highlight its phrase in the original
-- Answer a question inline; the brief updates with no second AI call
-- Draft brief with: summary, original request, confirmed requirements, unclear wording, missing decisions, deliverables checklist, definition of done, questions for the client
-- Every section is editable; copy a section, the questions, or the whole brief
-- Rule-based fallback, so it works with the AI off
+## How it works
 
-## Tech stack
+```mermaid
+flowchart LR
+  A[Client message] --> B[0 Guard]
+  B --> C[1 Segment]
+  C --> D[2 Rules]
+  D --> E{3 AI proposes}
+  E -->|valid reply| F[4 Verify in code]
+  E -->|error, timeout or no key| G[Rule-based fallback]
+  F --> H[5 Resolve checklist]
+  G --> H
+  H --> I[6 Prioritise questions]
+  I --> J[7 Template writes the brief]
+```
 
-React, Vite, Tailwind CSS (front end) · Vercel serverless functions in TypeScript (`api/analyze.ts`, `transcribe.ts`, `questions.ts`, `styles.ts`) · OpenAI and Google Gemini APIs (text analysis tries OpenAI first, image transcription tries Gemini first) · Zod (validates every model reply) · Vitest (tests) · GitHub Actions (CI).
+| Stage | What happens |
+|---|---|
+| 0 Guard | length cap, strip control characters, personal-data warning |
+| 1 Segment | sentences with character offsets |
+| 2 Rules | vague-term list, project-type guess |
+| 3 AI | one call, structured JSON output (OpenAI first, Gemini second). Optional |
+| 4 Verify | the quote must exist in the original; a Confirmed claim may not add numbers, technical terms or hedge words |
+| 5 Resolve | per-project-type checklist: covered, unclear or missing |
+| 6 Prioritise | rank questions by impact, keep the top 7 |
+| 7 Render | a template builds the brief from verified items only |
+
+Nothing is stored on the server. More detail is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Measured results
+
+The 20-request gold set ([`tests/gold/requests.json`](tests/gold/requests.json)) was run in **rules-only mode** (no AI). Full table in [`docs/gold-results.md`](docs/gold-results.md).
+
+| Metric | Result |
+|---|---|
+| Confirmed quotes found in the original | 100.0% (21/21) |
+| Confirmed items failing the claim check | 1 of 21 |
+| Vague-term recall | 95.2% (20/21) |
+| Missing-decision recall | 97.2% (103/106) |
+| Review completes | 100.0% (20/20) |
+
+Re-run it with `npx tsx scripts/run-gold.ts`. Automated tests: **46 passing** (`npm test`).
 
 ## Run it locally
 
 ```bash
 npm install
-cp .env.example .env           # add OPENAI_API_KEY and/or GEMINI_API_KEY to turn the AI on
-npm run dev                    # front end plus the api/ functions (AI mode)
+cp .env.example .env.local     # add OPENAI_API_KEY and/or GEMINI_API_KEY to turn the AI on
+npm run dev                    # front end plus the api/ functions
 ```
 
-`npm run dev` also serves `/api/analyze` and `/api/transcribe` (see `scripts/dev-api-plugin.ts`), so AI mode works without Vercel. Text analysis tries OpenAI first and Gemini second. Image transcription tries Gemini first and OpenAI second. With no key the app still works in rule-based mode.
+`npm run dev` also serves the `api/` functions (see `scripts/dev-api-plugin.ts`), so AI mode works without Vercel. With no key, the app still works in rule-based mode.
+
+### Environment variables
+
+| Variable | Needed | What it does |
+|---|---|---|
+| `OPENAI_API_KEY` | optional | Used first for text analysis, questions and styles. Paid. |
+| `OPENAI_MODEL` | optional | Defaults to `gpt-4o-mini`. |
+| `GEMINI_API_KEY` | optional | Used first for screenshot transcription, second for text. Free tier. |
+| `GEMINI_MODEL` | optional | Overrides the default Gemini model. |
+| `DAILY_AI_CALL_CAP` | optional | Best-effort daily limit on AI calls per server instance. Default 300. |
+
+Never commit a key. `.env*` is git-ignored, and keys live only in server environment variables.
 
 ### Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Vite dev server |
+| `npm run dev` | Dev server with the `api/` functions |
 | `npm test` | Run the tests |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Typecheck and production build |
 
-## Deploy (free)
+## API
 
-1. Push this repository to GitHub (public, so the judges can open it).
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/analyze` | rate limit, AI call, runs the pipeline, returns the review and brief |
+| `POST /api/transcribe` | screenshots to text, word for word |
+| `POST /api/questions` | example answers for the client questions |
+| `POST /api/styles` | new UI style ideas for the request |
+
+## Deploy
+
+1. Push this repository to GitHub.
 2. On vercel.com choose **Add New > Project** and import the repository. Vercel detects Vite.
-3. Under **Settings > Environment Variables** add `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, `DAILY_AI_CALL_CAP`). Get a free key from Google AI Studio.
-4. Deploy, then open the URL in a **private window** and run the example from a different device. If you can use it without signing in, so can a judge.
+3. Under **Settings > Environment Variables** add the keys you have (see the table above).
+4. Deploy. After that, every push to `main` deploys to production, and other branches get preview links.
 
-Never commit the key. `.env*` is git-ignored.
+Open the live URL in a private window to check it works without signing in.
 
 ## Project structure
 
 ```
 briefready/
-├── README.md                 this file
+├── README.md
 ├── package.json
 ├── index.html
 ├── vite.config.ts
 ├── tsconfig.json
 ├── .env.example              names of the environment variables (no secrets)
-├── .gitignore
-├── LICENSE
 ├── .github/workflows/ci.yml  typecheck + tests + build on every push
 ├── api/
 │   ├── analyze.ts            serverless endpoint: rate limit, AI call, runs the pipeline
-│   ├── transcribe.ts         screenshot to text (verbatim transcription)
-│   ├── questions.ts          answer options for the client questions (AI, or local bank)
-│   ├── styles.ts             new UI style ideas for the request (AI, or local bank)
+│   ├── transcribe.ts         screenshot to text
+│   ├── questions.ts          answer options for the client questions
+│   ├── styles.ts             new UI style ideas
 │   └── _limit.ts             per-IP rate limit and daily AI-call cap
 ├── scripts/
-│   ├── run-gold.ts           runs the gold set and writes docs/gold-results.md
+│   ├── run-gold.ts           runs the gold set, writes docs/gold-results.md
 │   └── dev-api-plugin.ts     serves api/*.ts inside `npm run dev`
-├── public/                   favicon, style preview images (styles/), backgrounds (bg/)
+├── public/                   favicon, style previews (styles/), backgrounds (bg/)
 ├── shared/                   pure TypeScript, used by BOTH the server and the browser
-│   ├── types.ts              Item, Decision, Brief, AnalysisState, View
-│   ├── schema.ts             Zod schema the AI reply must match
-│   ├── guard.ts              stage 0: length cap, sanitise, personal-data warning
-│   ├── segment.ts            stage 1: sentences with offsets
-│   ├── rules.ts              stage 2: vague-term list, project-type guess
+│   ├── types.ts  schema.ts  guard.ts  segment.ts  rules.ts  quote.ts
+│   ├── verify.ts             stage 4: the trust rule
+│   ├── checklists.ts  resolve.ts  prioritise.ts  render.ts  fallback.ts
+│   ├── pipeline.ts           analyze(), buildView(), applyAnswer()
 │   ├── prompt.ts             the system prompt
-│   ├── ai.ts                 picks the provider: OpenAI first, Gemini second (server only)
-│   ├── openai.ts             OpenAI calls (server only)
-│   ├── gemini.ts             Gemini calls (server only)
-│   ├── questionIdeas.ts      answer options for questions, with a local fallback bank
-│   ├── styleIdeas.ts         UI style ideas, with a local fallback bank
-│   ├── quote.ts              find a quote in the original text, return offsets
-│   ├── verify.ts             stage 4: the trust rule (quote exists, claim adds nothing)
-│   ├── checklists.ts         decisions per project type, with weights
-│   ├── resolve.ts            stage 5: covered / unclear / missing
-│   ├── prioritise.ts         stage 6: rank and cap the questions
-│   ├── render.ts             stage 7: template that builds the brief
-│   ├── fallback.ts           rule-based items for when the AI is off
-│   └── pipeline.ts           analyze(), buildView(), applyAnswer()
+│   ├── ai.ts                 provider choice: OpenAI first, Gemini second (server only)
+│   ├── openai.ts  gemini.ts  provider calls (server only)
+│   ├── questionIdeas.ts      answer options, with a local fallback bank
+│   └── styleIdeas.ts         style ideas, with a local fallback bank
 ├── src/                      React app
-│   ├── main.tsx
-│   ├── App.tsx
-│   ├── index.css
-│   ├── lib/api.ts            calls the server; falls back to the browser pipeline
-│   ├── lib/styleCatalog.ts   style catalog data
-│   ├── lib/effects.ts        pointer and scroll effects
-│   └── components/
-│       ├── StartPage.tsx     first screen
-│       ├── RequestInput.tsx  paste box, privacy note, example
-│       ├── QuestionsPanel.tsx questions for the client, with answer options
-│       ├── StyleCatalog.tsx  pick or refresh UI styles
-│       ├── StyleMock.tsx     small preview of a style
-│       ├── StyleAttachments.tsx design reference images
-│       ├── fx/               hero, scroll and transition effects
-│       ├── OriginalPanel.tsx the unchanged message with highlighted evidence
-│       ├── ReviewPanel.tsx   Confirmed / Unclear / Missing + answer boxes
-│       ├── BriefEditor.tsx   editable brief sections + copy buttons
-│       └── CopyButton.tsx
-├── tests/
-│   ├── verify.test.ts        verifier and quote matching
-│   ├── pipeline.test.ts      fallback, bad model replies, answers, injection text
-│   └── gold/requests.json    the gold set (grow this to 20 requests)
-└── docs/
-    ├── ARCHITECTURE.md
-    ├── TASKS.md              who builds what, and the hour-by-hour plan
-    └── ROUND2_SUBMISSION.md  draft answers for every Round 2 submission field
+│   ├── App.tsx  main.tsx  index.css
+│   ├── lib/                  api.ts, images.ts, styleCatalog.ts, effects.ts
+│   └── components/           StartPage, RequestInput, QuestionsPanel, ReviewPanel,
+│                             OriginalPanel, BriefEditor, StyleCatalog, StyleMock,
+│                             StyleAttachments, CopyButton, fx/
+├── tests/                    verify, pipeline, gemini, logic-upgrades, ui-helpers, gold/
+└── docs/                     ARCHITECTURE.md, gold-results.md
 ```
 
 ## Responsible design
 
-- **Privacy:** pasted text is not stored and request bodies are never logged. The page names the third-party AI provider before the user clicks Analyse.
-- **Security:** the API key lives only in server environment variables. Input is size-capped, requests are rate-limited per IP with a daily AI-call cap, output is rendered as escaped text, and the model has no tools or network access.
+- **Privacy:** pasted text and screenshots are not stored, and request bodies are never logged. The page tells the user that text and images are sent to an AI provider (OpenAI or Google Gemini) before they continue.
+- **Security:** API keys live only in server environment variables. Input is size-capped, requests are rate-limited per IP with a daily AI-call cap, output is rendered as escaped text, and the model has no tools or network access.
 - **Prompt injection:** the request is delimited data, the reply must fit a strict schema, every quote must come from the input, and nothing the model returns is obeyed as an instruction.
 - **Human oversight:** every AI output is a suggestion and is editable. Nothing is sent anywhere automatically.
-- **Limits:** the AI can miss items or misread context, and the page says so.
 
-## Status
+## Known limits
 
-Working build (Round 2):
-- **Verified:** full 8-stage pipeline (`shared/`), React UI with overlapping highlights and preserved manual brief edits, 46 passing automated tests (`npm test`), production Vite build (`npm run build`), and 20-request fallback gold-set metrics in [`docs/gold-results.md`](docs/gold-results.md).
-- **Still pending / manual:** re-deploy (`vercel --prod`) with the latest changes, re-test live AI responses in a private window (our single automated check on the live URL fell back after ~24s, though the owner verified live AI earlier), test the rate limit and daily cap live, and finish the Round 2 PDF.
-
-See [`docs/TASKS.md`](docs/TASKS.md) and [`docs/ROUND2_SUBMISSION.md`](docs/ROUND2_SUBMISSION.md) for details.
+- The verifier is a keyword check. It catches added numbers, technical terms and hedge words, but not every paraphrase that changes meaning, such as a flipped negation.
+- Rate limiting is in memory, so it resets on a cold start. It protects the quota but is not abuse-proof.
+- The project-type guess is keyword-based, and the vague-term list is English only.
+- The gold set was measured in rules-only mode. The AI path is covered by tests but has no accuracy number yet.
+- Each analysis can use up to three AI calls (analyze, questions, styles), and all of them count against the daily cap.
 
 ## Team
 
-**Dry Run** · Debankur Mallick (team lead) · Abhibrata Mukhopadhyay (task manager)
+**Dry Run**
+
+| Member | Role |
+|---|---|
+| **Debankur Mallick** (team lead) | evidence and interviews, gold set, prompt and schema, verifier, resolver, prioritiser |
+| **Abhibrata Mukhopadhyay** | front end and QA |
 
 ## License
 
