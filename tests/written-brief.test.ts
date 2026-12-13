@@ -12,11 +12,15 @@ import { callOpenAI, callOpenAIStructured, openAIModel } from '../shared/openai.
 import { analyze, buildView } from '../shared/pipeline.js';
 import {
   assembleWrittenBrief,
+  buildGmailCompose,
   buildMailtoHref,
+  buildWhatsAppShare,
   formatWrittenBriefText,
+  MAX_SHARE_URL_LENGTH,
   parseWrittenBriefText,
   writeFallbackBrief,
 } from '../shared/writtenBrief.js';
+import { copyToClipboard } from '../src/components/CopyButton.js';
 import writeBriefHandler from '../api/write-brief.js';
 import { requestWrittenBrief } from '../src/lib/api.js';
 
@@ -133,8 +137,10 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     expect(assembled.body).toContain('[Your name]');
   });
 
-  it('turns unclear and missing items into polite questions in the fallback brief', async () => {
-    const state = await analyze('Need a website with a custom script and modern look.');
+  it('turns unclear and missing items into max 6 first-person statements and puts Thanks + name on separate lines', async () => {
+    const state = await analyze(
+      'Hi, I need a website for my bakery. Should look modern, people can order cakes online. Budget is not too high. Need it before Diwali. Also maybe an app later.',
+    );
     const view = buildView(state);
     const brief = writeFallbackBrief({
       state,
@@ -144,10 +150,34 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     });
 
     expect(brief.subject).toContain('Asha');
-    expect(brief.body).toContain('Before proceeding, I would like to clarify a few details:');
-    expect(brief.body).toContain('Sincerely,\nAsha');
-    expect(brief.body).toContain('asha@example.com');
+    expect(brief.body).toContain("Things I haven't decided yet:\n1. ");
+    expect(brief.body).not.toContain('?');
+    expect(brief.body.toLowerCase()).not.toContain('what do you have in mind');
+    const itemsSection = brief.body.split("Things I haven't decided yet:\n")[1]?.split('\n\n')[0] ?? '';
+    const itemLines = itemsSection.split('\n').filter(Boolean);
+    expect(itemLines.length).toBeGreaterThan(0);
+    expect(itemLines.length).toBeLessThanOrEqual(6);
+    expect(brief.body).toContain('You can reach me by email at asha@example.com.\n\nThanks,\nAsha');
     expect(brief.notice).toBeTruthy();
+  });
+
+  it('caps model-returned open points at 6 and splits single-line sign-off onto two lines', () => {
+    const assembled = assembleWrittenBrief(
+      {
+        subject: 'Bakery website',
+        paragraphs: ['Hi, I am Priya and I need a bakery website.'],
+        questions: ['P1.', 'P2.', 'P3.', 'P4.', 'P5.', 'P6.', 'P7.', 'P8.'],
+        contactLine: 'You can reach me by email at priya@bakery.in.',
+        signOff: 'Thanks, Priya',
+      },
+      { name: 'Priya', email: 'priya@bakery.in', contactMethod: 'email', phone: '', tone: 'friendly' },
+      'ai',
+    );
+
+    expect(assembled.body).toContain("Things I haven't decided yet:");
+    expect(assembled.body).toContain('6. P6.');
+    expect(assembled.body).not.toContain('7. P7.');
+    expect(assembled.body).toContain('You can reach me by email at priya@bakery.in.\n\nThanks,\nPriya');
   });
 
   it('encodes mailto links cleanly with line breaks, INR symbol, and Bengali text', () => {
@@ -170,6 +200,95 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     expect(params.get('body')).toContain('₹25,000');
     expect(params.get('body')).toContain('আমাদের বইয়ের');
   });
+
+  it('builds Gmail and WhatsApp share URLs for short text, newlines, ₹, Bengali, empty brief, and long briefs', () => {
+    // 1. Short text: spaces are %20 (not +), newlines are %0A, ₹ and Bengali encode cleanly
+    const shortBrief = formatWrittenBriefText(
+      'বইয়ের সাইট — ₹25,000',
+      'Hi,\nI need a bakery website for ₹25,000.\n\nThanks,\nPriya',
+    );
+    const gmailShort = buildGmailCompose(shortBrief);
+    expect(gmailShort.truncated).toBe(false);
+    expect(gmailShort.url).toContain('https://mail.google.com/mail/?view=cm&fs=1&su=');
+    expect(gmailShort.url).not.toContain('+');
+    expect(gmailShort.url).toContain('%20');
+    expect(gmailShort.url).toContain('%0A');
+    expect(decodeURIComponent(gmailShort.url)).toContain('₹25,000');
+    expect(decodeURIComponent(gmailShort.url)).toContain('বইয়ের সাইট');
+
+    const waShort = buildWhatsAppShare(shortBrief);
+    expect(waShort.truncated).toBe(false);
+    expect(waShort.url.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(waShort.url).toContain('%0A');
+    expect(waShort.url).not.toContain('+');
+
+    const waWithPhone = buildWhatsAppShare('Hello', '+91 98765 43210');
+    expect(waWithPhone.url).toBe('https://wa.me/919876543210?text=Hello');
+
+    // 2. Empty brief
+    const gmailEmpty = buildGmailCompose('');
+    expect(gmailEmpty.truncated).toBe(false);
+    expect(gmailEmpty.url).toBe('https://mail.google.com/mail/?view=cm&fs=1&su=Project%20brief&body=');
+    const waEmpty = buildWhatsAppShare('   ');
+    expect(waEmpty.truncated).toBe(false);
+    expect(waEmpty.url).toBe('https://wa.me/?text=');
+
+    // 3. Long brief over MAX_SHARE_URL_LENGTH
+    const longParagraph = 'We need custom cake ordering with delivery slots and flavour options. '.repeat(35);
+    const longBrief = formatWrittenBriefText(
+      'Bakery website brief',
+      `Hi, I'm Priya.\n\n${longParagraph}\n\nThanks,\nPriya`,
+    );
+    const gmailLong = buildGmailCompose(longBrief);
+    expect(gmailLong.truncated).toBe(true);
+    expect(gmailLong.url.length).toBeLessThanOrEqual(MAX_SHARE_URL_LENGTH);
+    expect(gmailLong.body).toMatch(/copied to your clipboard/i);
+
+    const waLong = buildWhatsAppShare(longBrief);
+    expect(waLong.truncated).toBe(true);
+    expect(waLong.url.length).toBeLessThanOrEqual(MAX_SHARE_URL_LENGTH);
+    expect(waLong.text).toContain('Subject: Bakery website brief');
+    expect(waLong.text).toContain('use Copy for the full brief');
+  });
+
+  it('falls back to document.execCommand copy when navigator.clipboard is unavailable', async () => {
+    const execMock = vi.fn().mockReturnValue(true);
+    const appended: unknown[] = [];
+    const removed: unknown[] = [];
+    const fakeTextarea = {
+      value: '',
+      style: {} as Record<string, string>,
+      setAttribute: vi.fn(),
+      focus: vi.fn(),
+      select: vi.fn(),
+      setSelectionRange: vi.fn(),
+    };
+    vi.stubGlobal('document', {
+      activeElement: null,
+      createElement: () => fakeTextarea,
+      execCommand: execMock,
+      body: {
+        appendChild: (el: unknown) => appended.push(el),
+        removeChild: (el: unknown) => removed.push(el),
+      },
+    });
+
+    const ok = await copyToClipboard('Hello brief', undefined);
+    expect(ok).toBe(true);
+    expect(execMock).toHaveBeenCalledWith('copy');
+    expect(fakeTextarea.value).toBe('Hello brief');
+    expect(appended).toHaveLength(1);
+    expect(removed).toHaveLength(1);
+
+    // Returns false when both fail
+    vi.stubGlobal('document', undefined);
+    const fail = await copyToClipboard('Hello brief', {
+      writeText: async () => {
+        throw new Error('denied');
+      },
+    });
+    expect(fail).toBe(false);
+  });
 });
 
 describe('OpenAI Responses API integration, retries, timeout, and fallback', () => {
@@ -187,11 +306,14 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     else process.env.AI_PROVIDER = origProvider;
   });
 
-  it('defaults AI_PROVIDER to openai and OPENAI_MODEL to gpt-5-mini', () => {
+  it('defaults AI_PROVIDER to gemini and allows switching to openai', () => {
     delete process.env.AI_PROVIDER;
     delete process.env.OPENAI_MODEL;
-    expect(aiProvider()).toBe('openai');
+    expect(aiProvider()).toBe('gemini');
     expect(openAIModel()).toBe('gpt-5-mini');
+
+    process.env.AI_PROVIDER = 'openai';
+    expect(aiProvider()).toBe('openai');
 
     process.env.OPENAI_MODEL = 'gpt-4.1-mini';
     expect(openAIModel()).toBe('gpt-4.1-mini');
@@ -202,7 +324,8 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     await expect(callOpenAI('Build a website', '')).rejects.toThrow(/OPENAI_API_KEY/);
   });
 
-  it('calls OpenAI Responses API with structured JSON schema and supports typo-fixed brief output', async () => {
+  it('calls OpenAI Responses API with structured JSON schema when AI_PROVIDER=openai', async () => {
+    process.env.AI_PROVIDER = 'openai';
     process.env.OPENAI_API_KEY = 'sk-test-secret-do-not-leak';
     process.env.OPENAI_MODEL = 'gpt-5-mini';
 
@@ -334,7 +457,8 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('returns fallback brief from /api/write-brief when API key is missing or OpenAI fails', async () => {
+  it('returns fallback brief from /api/write-brief when API key is missing or provider fails', async () => {
+    delete process.env.GEMINI_API_KEY;
     delete process.env.OPENAI_API_KEY;
     delete process.env.AI_PROVIDER;
     const state = await analyze('Build a website for my clinic.');
@@ -361,8 +485,8 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     expect(body1.brief.notice).toMatch(/template-based brief/i);
     expect(body1.brief.body).toContain('Dr. Roy');
 
-    // Now simulate key present but OpenAI failing with 500
-    process.env.OPENAI_API_KEY = 'sk-secret-key-never-returned';
+    // Now simulate Gemini key present (default provider) failing with 500
+    process.env.GEMINI_API_KEY = 'AIza-secret-key-never-returned';
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({ ok: false, status: 500, headers: new Headers() }),
@@ -375,10 +499,11 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     expect(m2.getStatus()).toBe(200);
     const body2 = m2.getBody() as { brief: { source: string; notice?: string } };
     expect(body2.brief.source).toBe('fallback');
-    expect(JSON.stringify(body2)).not.toContain('sk-secret-key-never-returned');
+    expect(JSON.stringify(body2)).not.toContain('AIza-secret-key-never-returned');
   });
 
-  it('returns an AI-written brief from /api/write-brief when OpenAI succeeds', async () => {
+  it('returns an AI-written brief from /api/write-brief when OpenAI succeeds with AI_PROVIDER=openai', async () => {
+    process.env.AI_PROVIDER = 'openai';
     process.env.OPENAI_API_KEY = 'sk-test-secret';
     const state = await analyze('Build a website for my bakery with an online cake catalouge.');
     const payload = {

@@ -85,7 +85,7 @@ flowchart LR
 | 0 Guard | length cap, strip control characters, personal-data warning |
 | 1 Segment | sentences with character offsets |
 | 2 Rules | vague-term list, project-type guess |
-| 3 AI | one call, structured JSON output (OpenAI first, Gemini second). Optional |
+| 3 AI | one call, structured JSON output (`gemini` by default, or `openai` via `AI_PROVIDER`). Optional |
 | 4 Verify | the quote must exist in the original; a Confirmed claim may not add numbers, technical terms or hedge words |
 | 5 Resolve | per-project-type checklist: covered, unclear or missing |
 | 6 Prioritise | rank questions by impact, keep the top 7 |
@@ -121,11 +121,11 @@ npm run dev                    # front end plus the api/ functions
 
 | Variable | Needed | What it does |
 |---|---|---|
-| `AI_PROVIDER` | optional | `openai` (default) or `gemini`. |
-| `OPENAI_API_KEY` | optional | Server-side OpenAI API key for analysis, brief writing, questions, styles, and transcription. |
+| `AI_PROVIDER` | optional | `gemini` (default) or `openai`. |
+| `GEMINI_API_KEY` | optional | Server-side Google Gemini API key for analysis, brief writing, questions, styles, and transcription. |
+| `GEMINI_MODEL` | optional | Gemini model override (defaults to `gemini-3.5-flash-lite`). |
+| `OPENAI_API_KEY` | optional | Server-side OpenAI API key (used when `AI_PROVIDER=openai`). |
 | `OPENAI_MODEL` | optional | OpenAI model override (defaults to `gpt-5-mini`). |
-| `GEMINI_API_KEY` | optional | Server-side Google Gemini key (used when `AI_PROVIDER=gemini`). |
-| `GEMINI_MODEL` | optional | Overrides the default Gemini model. |
 | `DAILY_AI_CALL_CAP` | optional | Best-effort daily limit on AI calls per server instance. Default 300. |
 
 Never commit a key. `.env*` is git-ignored, and keys live only in server environment variables.

@@ -1,4 +1,9 @@
-import { callGemini, callGeminiJson, transcribeImagesWithGemini } from './gemini.js';
+import {
+  callGemini,
+  callGeminiJson,
+  generateWrittenBriefWithGemini,
+  transcribeImagesWithGemini,
+} from './gemini.js';
 import type { TranscribeImageInput } from './gemini.js';
 import {
   QUESTION_OPTIONS_JSON_SCHEMA,
@@ -13,25 +18,25 @@ import {
   buildWrittenBriefUserPrompt,
 } from './briefPrompt.js';
 import type { AboutInfo } from './about.js';
-import type { View } from './types.js';
-import type { StyleChoiceSummary } from './writtenBrief.js';
 import { STYLE_IDEA_SYSTEM, buildStyleIdeaPrompt } from './styleIdeas.js';
 import { QUESTION_SYSTEM, buildQuestionPrompt } from './questionIdeas.js';
+import type { View } from './types.js';
+import type { StyleChoiceSummary } from './writtenBrief.js';
 
 export type AiProvider = 'openai' | 'gemini';
 
-/** Active AI provider controlled by AI_PROVIDER=openai|gemini (defaults to openai). */
+/** Active AI provider controlled by AI_PROVIDER=gemini|openai (defaults to gemini). */
 export function aiProvider(): AiProvider {
-  return process.env.AI_PROVIDER?.trim().toLowerCase() === 'gemini' ? 'gemini' : 'openai';
+  return process.env.AI_PROVIDER?.trim().toLowerCase() === 'openai' ? 'openai' : 'gemini';
 }
 
 /** Names of the configured active provider on this server. */
 export function availableProviders(): string[] {
   const provider = aiProvider();
-  if (provider === 'gemini') {
-    return process.env.GEMINI_API_KEY?.trim() ? ['Gemini'] : [];
+  if (provider === 'openai') {
+    return process.env.OPENAI_API_KEY?.trim() ? ['OpenAI'] : [];
   }
-  return process.env.OPENAI_API_KEY?.trim() ? ['OpenAI'] : [];
+  return process.env.GEMINI_API_KEY?.trim() ? ['Gemini'] : [];
 }
 
 /** True when the active AI provider has its API key set. */
@@ -40,14 +45,14 @@ export function hasAiKey(): boolean {
 }
 
 /**
- * Text analysis: uses OpenAI by default (Responses API + strict JSON schema),
- * or Gemini when AI_PROVIDER=gemini. Throws if the active provider key is missing.
+ * Text analysis: uses Gemini by default (generateContent + responseJsonSchema),
+ * or OpenAI when AI_PROVIDER=openai. Throws if the active provider key is missing.
  */
 export async function callModel(text: string, hints: string): Promise<unknown> {
-  if (aiProvider() === 'gemini') {
-    return callGemini(text, hints);
+  if (aiProvider() === 'openai') {
+    return callOpenAI(text, hints);
   }
-  return callOpenAI(text, hints);
+  return callGemini(text, hints);
 }
 
 /**
@@ -55,12 +60,15 @@ export async function callModel(text: string, hints: string): Promise<unknown> {
  */
 export async function generateStyleIdeas(text: string, exclude: string[]): Promise<unknown> {
   const user = buildStyleIdeaPrompt(text, exclude);
-  if (aiProvider() === 'gemini') {
-    return callGeminiJson(STYLE_IDEA_SYSTEM, user);
+  if (aiProvider() === 'openai') {
+    return callOpenAIStructured(STYLE_IDEA_SYSTEM, user, {
+      schemaName: 'style_ideas',
+      schema: STYLE_IDEAS_JSON_SCHEMA,
+      maxOutputTokens: 1500,
+    });
   }
-  return callOpenAIStructured(STYLE_IDEA_SYSTEM, user, {
-    schemaName: 'style_ideas',
-    schema: STYLE_IDEAS_JSON_SCHEMA,
+  return callGeminiJson(STYLE_IDEA_SYSTEM, user, {
+    responseJsonSchema: STYLE_IDEAS_JSON_SCHEMA,
     maxOutputTokens: 1500,
   });
 }
@@ -70,29 +78,32 @@ export async function generateStyleIdeas(text: string, exclude: string[]): Promi
  */
 export async function generateQuestionOptions(text: string, questions: string[]): Promise<unknown> {
   const user = buildQuestionPrompt(text, questions);
-  if (aiProvider() === 'gemini') {
-    return callGeminiJson(QUESTION_SYSTEM, user);
+  if (aiProvider() === 'openai') {
+    return callOpenAIStructured(QUESTION_SYSTEM, user, {
+      schemaName: 'question_options',
+      schema: QUESTION_OPTIONS_JSON_SCHEMA,
+      maxOutputTokens: 1500,
+    });
   }
-  return callOpenAIStructured(QUESTION_SYSTEM, user, {
-    schemaName: 'question_options',
-    schema: QUESTION_OPTIONS_JSON_SCHEMA,
+  return callGeminiJson(QUESTION_SYSTEM, user, {
+    responseJsonSchema: QUESTION_OPTIONS_JSON_SCHEMA,
     maxOutputTokens: 1500,
   });
 }
 
 /**
- * Image transcription: uses active AI_PROVIDER (default OpenAI; Gemini when AI_PROVIDER=gemini).
+ * Image transcription: uses active AI_PROVIDER (default Gemini; OpenAI when AI_PROVIDER=openai).
  */
 export async function transcribeImages(images: TranscribeImageInput[]): Promise<string> {
-  if (aiProvider() === 'gemini') {
-    return transcribeImagesWithGemini(images);
+  if (aiProvider() === 'openai') {
+    return transcribeImagesWithOpenAI(images);
   }
-  return transcribeImagesWithOpenAI(images);
+  return transcribeImagesWithGemini(images);
 }
 
 /**
- * Written client brief: uses OpenAI Responses API with Structured Outputs (or Gemini when AI_PROVIDER=gemini).
- * Returns parsed JSON (validated server-side with writtenBriefDraftSchema).
+ * Written client brief: uses active AI_PROVIDER (default Gemini with responseJsonSchema;
+ * OpenAI Responses API when AI_PROVIDER=openai). Returns parsed JSON (validated server-side with Zod).
  */
 export async function generateWrittenBrief(input: {
   original: string;
@@ -102,13 +113,13 @@ export async function generateWrittenBrief(input: {
   chosen: StyleChoiceSummary | null;
   designReferences?: string[];
 }): Promise<unknown> {
-  const user = buildWrittenBriefUserPrompt(input);
-  if (aiProvider() === 'gemini') {
-    return callGeminiJson(WRITTEN_BRIEF_SYSTEM_PROMPT, user);
+  if (aiProvider() === 'openai') {
+    const user = buildWrittenBriefUserPrompt(input);
+    return callOpenAIStructured(WRITTEN_BRIEF_SYSTEM_PROMPT, user, {
+      schemaName: 'written_brief',
+      schema: WRITTEN_BRIEF_JSON_SCHEMA,
+      maxOutputTokens: 2500,
+    });
   }
-  return callOpenAIStructured(WRITTEN_BRIEF_SYSTEM_PROMPT, user, {
-    schemaName: 'written_brief',
-    schema: WRITTEN_BRIEF_JSON_SCHEMA,
-    maxOutputTokens: 2500,
-  });
+  return generateWrittenBriefWithGemini(input);
 }

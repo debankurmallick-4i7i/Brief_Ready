@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { availableProviders, generateWrittenBrief, hasAiKey } from '../shared/ai.js';
 import { writeBriefRequestSchema, writtenBriefDraftSchema } from '../shared/briefSchema.js';
+import { verifyWrittenBriefDraft } from '../shared/briefVerify.js';
 import { buildView } from '../shared/pipeline.js';
 import { assembleWrittenBrief, writeFallbackBrief } from '../shared/writtenBrief.js';
 import { consumeDailyAiQuota, ensureLocalEnv, getClientIp, isRateLimited } from './_limit.js';
@@ -55,6 +56,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
     const parsedDraft = writtenBriefDraftSchema.safeParse(raw);
     if (!parsedDraft.success) {
+      return res.status(200).json({
+        brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: FALLBACK_BRIEF_NOTICE }),
+      });
+    }
+    const verified = verifyWrittenBriefDraft(parsedDraft.data, {
+      original: state.original,
+      view,
+      about,
+      chosen: chosen ?? null,
+      designReferences: state.designReferences,
+    });
+    if (!verified.ok) {
       return res.status(200).json({
         brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: FALLBACK_BRIEF_NOTICE }),
       });

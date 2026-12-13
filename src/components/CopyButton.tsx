@@ -5,15 +5,47 @@ export interface ClipboardLike {
   writeText: (text: string) => Promise<void>;
 }
 
-/** Returns true only when clipboard write succeeds, false otherwise. */
-export async function copyToClipboard(text: string, clipboard: ClipboardLike | undefined = navigator.clipboard): Promise<boolean> {
-  if (!clipboard || typeof clipboard.writeText !== 'function') return false;
-  try {
-    await clipboard.writeText(text);
-    return true;
-  } catch {
+function copyViaExecCommand(text: string): boolean {
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') {
     return false;
   }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+
+  const active = document.activeElement as HTMLElement | null;
+  document.body.appendChild(textarea);
+  try {
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textarea);
+    active?.focus?.();
+  }
+}
+
+/** Returns true when clipboard write succeeds via Clipboard API or execCommand fallback. */
+export async function copyToClipboard(
+  text: string,
+  clipboard: ClipboardLike | undefined = typeof navigator !== 'undefined' ? navigator.clipboard : undefined,
+): Promise<boolean> {
+  if (clipboard && typeof clipboard.writeText === 'function') {
+    try {
+      await clipboard.writeText(text);
+      return true;
+    } catch {
+      /* fall back to execCommand below */
+    }
+  }
+  return copyViaExecCommand(text);
 }
 
 export function CopyButton({
