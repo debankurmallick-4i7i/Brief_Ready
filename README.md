@@ -121,9 +121,10 @@ npm run dev                    # front end plus the api/ functions
 
 | Variable | Needed | What it does |
 |---|---|---|
-| `OPENAI_API_KEY` | optional | Used first for text analysis, questions and styles. Paid. |
-| `OPENAI_MODEL` | optional | Defaults to `gpt-4o-mini`. |
-| `GEMINI_API_KEY` | optional | Used first for screenshot transcription, second for text. Free tier. |
+| `AI_PROVIDER` | optional | `openai` (default) or `gemini`. |
+| `OPENAI_API_KEY` | optional | Server-side OpenAI API key for analysis, brief writing, questions, styles, and transcription. |
+| `OPENAI_MODEL` | optional | OpenAI model override (defaults to `gpt-5-mini`). |
+| `GEMINI_API_KEY` | optional | Server-side Google Gemini key (used when `AI_PROVIDER=gemini`). |
 | `GEMINI_MODEL` | optional | Overrides the default Gemini model. |
 | `DAILY_AI_CALL_CAP` | optional | Best-effort daily limit on AI calls per server instance. Default 300. |
 
