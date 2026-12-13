@@ -264,9 +264,9 @@ describe('Gemini client, provider switch, and post-check', () => {
       paragraphs: [
         "Hi, I'm Priya, and I'd like a website for my bakery featuring an online cake catalogue.",
       ],
-      questions: ['Should customers only browse cakes or pay online too?'],
+      questions: ["I haven't decided yet whether customers should browse only or pay online too."],
       contactLine: 'You can reach me by email at priya@bakery.in.',
-      signOff: 'Best,\nPriya',
+      signOff: 'Thanks,\nPriya',
     };
 
     const fetchMock = vi

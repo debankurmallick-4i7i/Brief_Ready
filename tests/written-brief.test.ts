@@ -133,8 +133,10 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     expect(assembled.body).toContain('[Your name]');
   });
 
-  it('turns unclear and missing items into polite questions in the fallback brief', async () => {
-    const state = await analyze('Need a website with a custom script and modern look.');
+  it('turns unclear and missing items into max 6 first-person statements and puts Thanks + name on separate lines', async () => {
+    const state = await analyze(
+      'Hi, I need a website for my bakery. Should look modern, people can order cakes online. Budget is not too high. Need it before Diwali. Also maybe an app later.',
+    );
     const view = buildView(state);
     const brief = writeFallbackBrief({
       state,
@@ -144,10 +146,34 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     });
 
     expect(brief.subject).toContain('Asha');
-    expect(brief.body).toContain('Before proceeding, I would like to clarify a few details:');
-    expect(brief.body).toContain('Sincerely,\nAsha');
-    expect(brief.body).toContain('asha@example.com');
+    expect(brief.body).toContain("Things I haven't decided yet:\n1. ");
+    expect(brief.body).not.toContain('?');
+    expect(brief.body.toLowerCase()).not.toContain('what do you have in mind');
+    const itemsSection = brief.body.split("Things I haven't decided yet:\n")[1]?.split('\n\n')[0] ?? '';
+    const itemLines = itemsSection.split('\n').filter(Boolean);
+    expect(itemLines.length).toBeGreaterThan(0);
+    expect(itemLines.length).toBeLessThanOrEqual(6);
+    expect(brief.body).toContain('You can reach me by email at asha@example.com.\n\nThanks,\nAsha');
     expect(brief.notice).toBeTruthy();
+  });
+
+  it('caps model-returned open points at 6 and splits single-line sign-off onto two lines', () => {
+    const assembled = assembleWrittenBrief(
+      {
+        subject: 'Bakery website',
+        paragraphs: ['Hi, I am Priya and I need a bakery website.'],
+        questions: ['P1.', 'P2.', 'P3.', 'P4.', 'P5.', 'P6.', 'P7.', 'P8.'],
+        contactLine: 'You can reach me by email at priya@bakery.in.',
+        signOff: 'Thanks, Priya',
+      },
+      { name: 'Priya', email: 'priya@bakery.in', contactMethod: 'email', phone: '', tone: 'friendly' },
+      'ai',
+    );
+
+    expect(assembled.body).toContain("Things I haven't decided yet:");
+    expect(assembled.body).toContain('6. P6.');
+    expect(assembled.body).not.toContain('7. P7.');
+    expect(assembled.body).toContain('You can reach me by email at priya@bakery.in.\n\nThanks,\nPriya');
   });
 
   it('encodes mailto links cleanly with line breaks, INR symbol, and Bengali text', () => {
