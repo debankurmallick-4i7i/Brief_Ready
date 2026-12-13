@@ -61,7 +61,13 @@ export function devApiPlugin(): Plugin {
         if (!path.startsWith('/api/')) return next();
 
         const name = path.slice('/api/'.length);
-        if (name !== 'analyze' && name !== 'transcribe' && name !== 'styles' && name !== 'questions') {
+        if (
+          name !== 'analyze' &&
+          name !== 'transcribe' &&
+          name !== 'styles' &&
+          name !== 'questions' &&
+          name !== 'write-brief'
+        ) {
           res.statusCode = 404;
           res.setHeader('content-type', 'application/json');
           res.end(JSON.stringify({ error: 'Unknown endpoint.' }));

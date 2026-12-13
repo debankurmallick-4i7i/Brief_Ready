@@ -7,6 +7,14 @@ import {
   callOpenAIStructured,
   transcribeImagesWithOpenAI,
 } from './openai.js';
+import {
+  WRITTEN_BRIEF_JSON_SCHEMA,
+  WRITTEN_BRIEF_SYSTEM_PROMPT,
+  buildWrittenBriefUserPrompt,
+} from './briefPrompt.js';
+import type { AboutInfo } from './about.js';
+import type { View } from './types.js';
+import type { StyleChoiceSummary } from './writtenBrief.js';
 import { STYLE_IDEA_SYSTEM, buildStyleIdeaPrompt } from './styleIdeas.js';
 import { QUESTION_SYSTEM, buildQuestionPrompt } from './questionIdeas.js';
 
@@ -80,4 +88,27 @@ export async function transcribeImages(images: TranscribeImageInput[]): Promise<
     return transcribeImagesWithGemini(images);
   }
   return transcribeImagesWithOpenAI(images);
+}
+
+/**
+ * Written client brief: uses OpenAI Responses API with Structured Outputs (or Gemini when AI_PROVIDER=gemini).
+ * Returns parsed JSON (validated server-side with writtenBriefDraftSchema).
+ */
+export async function generateWrittenBrief(input: {
+  original: string;
+  projectType: string;
+  view: View;
+  about: AboutInfo;
+  chosen: StyleChoiceSummary | null;
+  designReferences?: string[];
+}): Promise<unknown> {
+  const user = buildWrittenBriefUserPrompt(input);
+  if (aiProvider() === 'gemini') {
+    return callGeminiJson(WRITTEN_BRIEF_SYSTEM_PROMPT, user);
+  }
+  return callOpenAIStructured(WRITTEN_BRIEF_SYSTEM_PROMPT, user, {
+    schemaName: 'written_brief',
+    schema: WRITTEN_BRIEF_JSON_SCHEMA,
+    maxOutputTokens: 2500,
+  });
 }
