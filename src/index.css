@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* critical:start */
 .brand-intro {
   min-height: calc(100svh - 4rem);
   display: grid;
@@ -12,6 +13,14 @@
 .brand-intro h1 span:last-child { color: #4338ca; }
 .brand-intro > button { position: absolute; }
 .brand-intro > button::after { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-intro img { animation: brand-rise .52s cubic-bezier(.2,.8,.2,1) both; }
+  .brand-intro h1 span { --arrival: -1.4em; animation: word-join .63s .42s cubic-bezier(.16,.9,.22,1) both; }
+  .brand-intro h1 span:last-child { --arrival: 1.4em; }
+}
+@keyframes brand-rise { from { opacity: 0; transform: translateY(12px) scale(.78) rotate(-8deg); } }
+@keyframes word-join { from { opacity: 0; transform: translateX(var(--arrival)); } }
+/* critical:end */
 .details-card { margin-block: clamp(1rem,6vh,5rem); padding: clamp(1.4rem,4vw,2.75rem); border-radius: 24px; border: 1px solid white; background: #fffffff2; box-shadow: 0 22px 65px -32px #404c8099; }
 .details-card label { display: grid; gap: .45rem; font-weight: 600; font-size: .9rem; }
 .details-card input,.details-card select { width: 100%; min-width: 0; padding: .7rem .85rem; border-radius: .65rem; background: #f8fafc; border: 1px solid #a9b8cd; font: inherit; font-weight: 400; }
@@ -22,17 +31,12 @@
 .water-surface { position: relative; isolation: isolate; padding: clamp(.45rem,1.5vw,1.25rem); border-radius: 1.75rem; background: linear-gradient(115deg,#bddeef,#e4f4fa 36%,#cbd4fb 75%,#d1edf1); box-shadow: 0 24px 58px -32px #186e92aa; }
 .water-surface::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: repeating-radial-gradient(ellipse at 15% 0%, transparent 0 18px,#fff8 20px,transparent 23px 46px); background-size: 150% 140%; }
 @media (prefers-reduced-motion: no-preference) {
-  .brand-intro img { animation: brand-rise .52s cubic-bezier(.2,.8,.2,1) both; }
-  .brand-intro h1 span { --arrival: -1.4em; animation: word-join .63s .42s cubic-bezier(.16,.9,.22,1) both; }
-  .brand-intro h1 span:last-child { --arrival: 1.4em; }
   .water-surface::before { animation: water-drift 8s ease-in-out infinite alternate; }
   .water-surface > div { animation: water-float 5s ease-in-out infinite alternate; }
   .water-surface:focus-within > div { animation-play-state: paused; }
   .question-card { animation: question-arrive .3s cubic-bezier(.16,.8,.28,1); }
   .question-card.is-leaving { animation: question-leave .14s ease-in both; }
 }
-@keyframes brand-rise { from { opacity: 0; transform: translateY(12px) scale(.78) rotate(-8deg); } }
-@keyframes word-join { from { opacity: 0; transform: translateX(var(--arrival)); } }
 @keyframes water-drift { to { background-position: 65% 38%; } }
 @keyframes water-float { to { transform: translateY(-3px); } }
 @keyframes question-arrive { from { opacity: 0; transform: translate(18px,4px); } }
@@ -44,6 +48,7 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+/* critical:start */
 /* Page canvas: a fixed day/night backdrop behind everything. Static, no repaint on scroll. */
 .app-canvas {
   position: fixed;
@@ -57,41 +62,33 @@ body {
     linear-gradient(180deg, #f4f6fc 0%, #eef1f9 50%, #e6eaf7 100%);
 }
 
-/* Photo layers: one blurred image per corner, the same on every screen.
-   Blurred once at paint time, then the layer is static, so the page still keeps 60 fps. */
+/* Ambient gradient layers: one soft radial wash per layer, the same on every screen.
+   Pure CSS gradients spanning the viewport avoid image downloads, edge clipping, and 64px layer blurs. */
 .bg-photo {
   position: absolute;
+  inset: 0;
   z-index: 2;
-  background-size: cover;
-  background-position: center;
-  filter: blur(64px) saturate(150%);
-  transform: scale(1.2);
   opacity: 0.5;
   transition: opacity 0.7s ease, filter 0.7s ease;
   will-change: opacity;
 }
 .bg-photo-a {
-  top: -14vh;
-  right: -12vw;
-  width: 78vw;
-  height: 92vh;
-  background-image: url("/bg/silk.jpg");
+  background:
+    radial-gradient(50% 54% at 94% 4%, rgb(246 196 126 / 0.92) 0%, rgb(232 178 115 / 0.44) 45%, transparent 100%),
+    radial-gradient(56% 64% at 46% 16%, rgb(26 36 60 / 0.78) 0%, rgb(46 58 86 / 0.42) 48%, transparent 100%),
+    radial-gradient(54% 60% at 74% 68%, rgb(24 34 56 / 0.56) 0%, transparent 100%);
 }
 .bg-photo-b {
-  bottom: -18vh;
-  left: -14vw;
-  width: 70vw;
-  height: 88vh;
-  background-image: url("/bg/soft.jpg");
   opacity: 0.42;
+  background:
+    radial-gradient(55% 62% at 14% 52%, rgb(172 174 246 / 0.72) 0%, rgb(206 212 252 / 0.34) 50%, transparent 100%),
+    radial-gradient(50% 52% at 50% 92%, rgb(232 190 156 / 0.62) 0%, rgb(240 212 186 / 0.25) 52%, transparent 100%);
 }
 .bg-photo-c {
-  top: 26vh;
-  left: 18vw;
-  width: 66vw;
-  height: 76vh;
-  background-image: url("/bg/office.jpg");
   opacity: 0.26;
+  background:
+    radial-gradient(48% 54% at 46% 48%, rgb(86 108 148 / 0.58) 0%, transparent 100%),
+    radial-gradient(44% 48% at 80% 42%, rgb(118 110 106 / 0.48) 0%, rgb(214 166 118 / 0.2) 50%, transparent 100%);
 }
 
 .app-canvas::before {
@@ -117,16 +114,16 @@ body {
 }
 html[data-night="true"] .app-canvas::after { opacity: 1; }
 
-/* Night: keep the photos, but pull them down to a low glow. */
+/* Night: keep the ambient washes, but pull them down to a low glow. */
 html[data-night="true"] .bg-photo {
   opacity: 0.16;
-  filter: blur(64px) saturate(120%) brightness(0.55);
+  filter: saturate(120%) brightness(0.55);
 }
 html[data-night="true"] .bg-photo-b { opacity: 0.13; }
 
-/* Phones and slow devices: a smaller blur is cheaper to paint and hides the edges just as well. */
+/* Phones and slow devices: keep the same lightweight gradients at softer opacity. */
 @media (max-width: 900px), (pointer: coarse) {
-  .bg-photo { filter: blur(40px) saturate(140%); opacity: 0.38; }
+  .bg-photo { opacity: 0.38; }
   .bg-photo-b { opacity: 0.32; }
   .bg-photo-c { opacity: 0.2; }
 }
@@ -144,6 +141,7 @@ html[data-night="true"] .canvas-text-dim { color: #cbd5e1; }
   height: 0;
   overflow: hidden;
 }
+/* critical:end */
 
 .liquid-glass {
   background: rgb(255 255 255 / 0.62);
@@ -267,6 +265,7 @@ html[data-night="true"] .canvas-text-dim { color: #cbd5e1; }
   .fx-sun { transform: none; }
 }
 
+/* critical:start */
 /* ── Effect 4: scrolling pours liquid into the page ───────────────────────────────────── */
 .fx-liquid {
   position: fixed;
@@ -320,6 +319,7 @@ html[data-night="true"] .canvas-text-dim { color: #cbd5e1; }
   pointer-events: none;
   overflow: hidden;
 }
+/* critical:end */
 .fx-ripple {
   position: absolute;
   width: 180px;
@@ -368,6 +368,7 @@ html[data-night="true"] .canvas-text-dim { color: #cbd5e1; }
   .fx-shatter { display: none; }
 }
 
+/* critical:start */
 /* ── Scene to scene: every screen enters like the next scene of a story ───────────────── */
 .fx-scene {
   animation: fxSceneIn 360ms cubic-bezier(0.22, 0.8, 0.24, 1);
@@ -380,6 +381,7 @@ html[data-night="true"] .canvas-text-dim { color: #cbd5e1; }
   }
   to { opacity: 1; transform: none; }
 }
+/* critical:end */
 
 .fx-panel {
   --panel-travel: 24px;

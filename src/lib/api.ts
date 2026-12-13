@@ -1,7 +1,6 @@
-import { analyze, buildView } from '../../shared/pipeline';
 import type { AllowedImageMime } from '../../shared/gemini';
-import type { QuestionOptions } from '../../shared/questionIdeas';
-import type { StyleIdea } from '../../shared/styleIdeas';
+import type { QuestionOptions } from '../../shared/questionBank';
+import type { StyleIdea } from '../../shared/styleBank';
 import type { AnalysisState } from '../../shared/types';
 
 const EXPLICIT_SERVER_STATUSES = new Set([400, 413, 429, 500]);
@@ -50,6 +49,7 @@ export async function analyzeRequest(text: string): Promise<AnalysisState> {
     unavailableReason = 'Could not reach the server (network error), so this review ran in your browser with rules only.';
   }
 
+  const { analyze, buildView } = await import('../../shared/pipeline');
   const local = await analyze(text);
   buildView(local);
   return { ...local, notice: unavailableReason };

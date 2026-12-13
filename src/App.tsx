@@ -1,22 +1,44 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { applyAnswer, buildView } from '../shared/pipeline';
-import { findChangedEditedSections, mergeBriefSections } from '../shared/render';
-import { localQuestionOptions, questionKey } from '../shared/questionIdeas';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AnalysisState, Question } from '../shared/types';
 import { analyzeRequest, requestQuestionOptions } from './lib/api';
+import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
 import { useLiveFx, usePageScrollFx } from './lib/effects';
 import { RequestInput } from './components/RequestInput';
-import { OriginalPanel } from './components/OriginalPanel';
-import { QuestionsPanel } from './components/QuestionsPanel';
-import { ReviewPanel } from './components/ReviewPanel';
-import { BriefEditor } from './components/BriefEditor';
 import { AlertIcon, CheckCircleIcon } from './components/Icons';
 import { LiquidPour, PondRipples } from './components/fx/ScrollFx';
 import { ShatterOverlay } from './components/fx/ShatterOverlay';
-import { StyleCatalog, type StylePlatform } from './components/StyleCatalog';
-import { StyleAttachments } from './components/StyleAttachments';
+import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
+
+const loadStyleCatalog = () => import('./components/StyleCatalog').then((m) => ({ default: m.StyleCatalog }));
+const loadStyleAttachments = () => import('./components/StyleAttachments').then((m) => ({ default: m.StyleAttachments }));
+const loadQuestionsPanel = () => import('./components/QuestionsPanel').then((m) => ({ default: m.QuestionsPanel }));
+const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ default: m.ReviewPanel }));
+const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
+const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
+const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.resultsHelpers);
+
+const StyleCatalog = lazy(loadStyleCatalog);
+const StyleAttachments = lazy(loadStyleAttachments);
+const QuestionsPanel = lazy(loadQuestionsPanel);
+const ReviewPanel = lazy(loadReviewPanel);
+const OriginalPanel = lazy(loadOriginalPanel);
+const BriefEditor = lazy(loadBriefEditor);
+
+function StageFallback() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading section"
+      className="space-y-3 rounded-2xl border border-slate-200 bg-white/90 p-6 shadow-sm"
+    >
+      <div className="h-5 w-40 animate-pulse rounded bg-slate-200/80" />
+      <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
+      <div className="h-4 w-3/4 animate-pulse rounded bg-slate-100" />
+    </div>
+  );
+}
 
 type ResultTab = 'questions' | 'review' | 'brief';
 const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
@@ -62,10 +84,22 @@ export default function App() {
   useEffect(() => {
     if (intake !== 'intro') return;
     const timer = window.setTimeout(() => revealIntake(), 2550);
-    return () => window.clearTimeout(timer);
+    const preloadTimer = window.setTimeout(() => {
+      void loadStyleCatalog();
+      void loadStyleAttachments();
+      void loadQuestionsPanel();
+      void loadReviewPanel();
+      void loadOriginalPanel();
+      void loadBriefEditor();
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(preloadTimer);
+    };
   }, [intake, revealIntake]);
   const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>({});
   const [questionRound, setQuestionRound] = useState<Question[]>([]);
+  const [resultsHelpers, setResultsHelpers] = useState<ResultsHelpers | null>(null);
 
   const live = useLiveFx();
   usePageScrollFx();
@@ -83,7 +117,7 @@ export default function App() {
     [images],
   );
 
-  const view = useMemo(() => (state ? buildView(state) : null), [state]);
+  const view = useMemo(() => (state && resultsHelpers ? resultsHelpers.buildView(state) : null), [state, resultsHelpers]);
   const editedIds = useMemo(() => new Set(Object.keys(manualEdits)), [manualEdits]);
   const sections = useMemo(() => {
     const generated = [...(view?.brief.sections ?? [])];
@@ -100,23 +134,26 @@ export default function App() {
         ],
       });
     }
-    return mergeBriefSections(generated, manualEdits);
-  }, [view, manualEdits, chosen]);
+    return resultsHelpers ? resultsHelpers.mergeBriefSections(generated, manualEdits) : generated;
+  }, [view, manualEdits, chosen, resultsHelpers]);
 
   const originalText = state?.original ?? '';
   const roundQuestions = questionRound.filter((q) => view?.questions.some((open) =>
     open.text === q.text && open.targetDecisionId === q.targetDecisionId && open.targetItemId === q.targetItemId));
   const optionQuestions = JSON.stringify(questionRound.map((q) => q.text));
   useEffect(() => {
+    if (!resultsHelpers) return;
     const visible: string[] = JSON.parse(optionQuestions);
-    const questions = visible.filter((q) => !Object.hasOwn(answerOptions, questionKey(q)));
+    const questions = visible.filter((q) => !Object.hasOwn(answerOptions, resultsHelpers.questionKey(q)));
     if (questions.length === 0) return;
     let cancelled = false;
     requestQuestionOptions(originalText, questions)
       .then((res) => {
         if (cancelled) return;
-        const map = Object.fromEntries(localQuestionOptions(questions).map((entry) => [questionKey(entry.question), entry.options]));
-        for (const entry of res.questions) map[questionKey(entry.question)] = entry.options;
+        const map = Object.fromEntries(
+          resultsHelpers.localQuestionOptions(questions).map((entry) => [resultsHelpers.questionKey(entry.question), entry.options]),
+        );
+        for (const entry of res.questions) map[resultsHelpers.questionKey(entry.question)] = entry.options;
         setAnswerOptions((prev) => ({ ...prev, ...map }));
       })
       .catch(() => {
@@ -125,10 +162,12 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [originalText, optionQuestions, answerOptions]);
+  }, [originalText, optionQuestions, answerOptions, resultsHelpers]);
 
   function answerOptionsFor(question: Question): string[] {
-    return answerOptions[questionKey(question.text)] ?? localQuestionOptions([question.text])[0]?.options ?? [];
+    if (!resultsHelpers) return [];
+    const key = resultsHelpers.questionKey(question.text);
+    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text])[0]?.options ?? [];
   }
 
   const clearShatter = useCallback(() => setShatter(0), []);
@@ -143,8 +182,12 @@ export default function App() {
     setBusy(true);
     setError(null);
     try {
-      const next = await analyzeRequest(draftText);
-      setQuestionRound(buildView(next).questions);
+      const [next, helpers] = await Promise.all([
+        analyzeRequest(draftText),
+        resultsHelpers ? Promise.resolve(resultsHelpers) : loadResultsHelpers(),
+      ]);
+      setResultsHelpers(helpers);
+      setQuestionRound(helpers.buildView(next).questions);
       const refs = designRefImages.map((img) => img.name);
       setState(refs.length > 0 ? { ...next, designReferences: refs } : next);
       setHistory([]);
@@ -162,12 +205,12 @@ export default function App() {
   }
 
   function applyClientAnswer(target: { itemId: string } | { decisionId: string }, answer: string) {
-    if (!state || !view) return;
-    const nextState = applyAnswer(state, target, answer);
+    if (!state || !view || !resultsHelpers) return;
+    const nextState = resultsHelpers.applyAnswer(state, target, answer);
     if (nextState === state) return;
 
-    const nextView = buildView(nextState);
-    const changed = findChangedEditedSections(view.brief.sections, nextView.brief.sections, editedIds);
+    const nextView = resultsHelpers.buildView(nextState);
+    const changed = resultsHelpers.findChangedEditedSections(view.brief.sections, nextView.brief.sections, editedIds);
     if (changed.length > 0) {
       setStaleEditedIds((prev) => new Set([...prev, ...changed]));
     }
@@ -308,6 +351,7 @@ export default function App() {
       </header>}
 
       <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <Suspense fallback={<StageFallback />}>
         <div key={`scene-${scene}`} className="fx-scene">
         {scene === 'intro' ? (
           <section className="brand-intro relative" aria-label="BriefReady">
@@ -465,6 +509,7 @@ export default function App() {
           </div>
         )}
         </div>
+        </Suspense>
       </main>
 
       {scene !== 'intro' && <footer className="relative z-10 border-t border-slate-200/70">
