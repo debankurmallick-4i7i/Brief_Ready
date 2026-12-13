@@ -187,11 +187,14 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     else process.env.AI_PROVIDER = origProvider;
   });
 
-  it('defaults AI_PROVIDER to openai and OPENAI_MODEL to gpt-5-mini', () => {
+  it('defaults AI_PROVIDER to gemini and allows switching to openai', () => {
     delete process.env.AI_PROVIDER;
     delete process.env.OPENAI_MODEL;
-    expect(aiProvider()).toBe('openai');
+    expect(aiProvider()).toBe('gemini');
     expect(openAIModel()).toBe('gpt-5-mini');
+
+    process.env.AI_PROVIDER = 'openai';
+    expect(aiProvider()).toBe('openai');
 
     process.env.OPENAI_MODEL = 'gpt-4.1-mini';
     expect(openAIModel()).toBe('gpt-4.1-mini');
@@ -202,7 +205,8 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     await expect(callOpenAI('Build a website', '')).rejects.toThrow(/OPENAI_API_KEY/);
   });
 
-  it('calls OpenAI Responses API with structured JSON schema and supports typo-fixed brief output', async () => {
+  it('calls OpenAI Responses API with structured JSON schema when AI_PROVIDER=openai', async () => {
+    process.env.AI_PROVIDER = 'openai';
     process.env.OPENAI_API_KEY = 'sk-test-secret-do-not-leak';
     process.env.OPENAI_MODEL = 'gpt-5-mini';
 
@@ -334,7 +338,8 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('returns fallback brief from /api/write-brief when API key is missing or OpenAI fails', async () => {
+  it('returns fallback brief from /api/write-brief when API key is missing or provider fails', async () => {
+    delete process.env.GEMINI_API_KEY;
     delete process.env.OPENAI_API_KEY;
     delete process.env.AI_PROVIDER;
     const state = await analyze('Build a website for my clinic.');
@@ -361,8 +366,8 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     expect(body1.brief.notice).toMatch(/template-based brief/i);
     expect(body1.brief.body).toContain('Dr. Roy');
 
-    // Now simulate key present but OpenAI failing with 500
-    process.env.OPENAI_API_KEY = 'sk-secret-key-never-returned';
+    // Now simulate Gemini key present (default provider) failing with 500
+    process.env.GEMINI_API_KEY = 'AIza-secret-key-never-returned';
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({ ok: false, status: 500, headers: new Headers() }),
@@ -375,10 +380,11 @@ describe('OpenAI Responses API integration, retries, timeout, and fallback', () 
     expect(m2.getStatus()).toBe(200);
     const body2 = m2.getBody() as { brief: { source: string; notice?: string } };
     expect(body2.brief.source).toBe('fallback');
-    expect(JSON.stringify(body2)).not.toContain('sk-secret-key-never-returned');
+    expect(JSON.stringify(body2)).not.toContain('AIza-secret-key-never-returned');
   });
 
-  it('returns an AI-written brief from /api/write-brief when OpenAI succeeds', async () => {
+  it('returns an AI-written brief from /api/write-brief when OpenAI succeeds with AI_PROVIDER=openai', async () => {
+    process.env.AI_PROVIDER = 'openai';
     process.env.OPENAI_API_KEY = 'sk-test-secret';
     const state = await analyze('Build a website for my bakery with an online cake catalouge.');
     const payload = {
