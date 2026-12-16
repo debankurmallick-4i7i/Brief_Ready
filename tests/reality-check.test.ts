@@ -98,6 +98,36 @@ describe('Budget parser (B1)', () => {
       input: 'Build me an Android app for my gym.',
       expected: { status: 'none', quote: null },
     },
+    {
+      name: 'Prefers amount next to budget word over earlier unit price (cakes at Rs 500 each)',
+      input: 'My bakery sells cakes at Rs 500 each, budget is Rs 20,000.',
+      expected: { status: 'explicit', min: 20000, max: 20000, currency: 'INR', quote: 'Rs 20,000', sliceCheck: true },
+    },
+    {
+      name: 'Prefers budget word in Bengali and Hindi over prices/sales',
+      input: 'প্রতি কেক ₹৫০০ দামে বিক্রি করি, মোট বিক্রি ₹১ লাখ, তবে ওয়েবসাইটের বাজেট ₹২০,০০০।',
+      expected: { status: 'explicit', min: 20000, max: 20000, currency: 'INR', quote: '₹২০,০০০', sliceCheck: true },
+    },
+    {
+      name: 'Prefers Hindi budget cue over earlier revenue/visitor figures',
+      input: 'हर महीने 50k visitors आते हैं और ₹500 प्रति आइटम कीमत है, वेबसाइट का बजट ₹30,000 है।',
+      expected: { status: 'explicit', min: 30000, max: 30000, currency: 'INR', quote: '₹30,000', sliceCheck: true },
+    },
+    {
+      name: 'Ignores standalone sales, prices, and visitor counts',
+      input: 'We sell courses priced at ₹2,500 per student, have monthly revenue of ₹4 lakh, and get 80k visitors.',
+      expected: { status: 'none', quote: null },
+    },
+    {
+      name: 'Returns ambiguous when multiple amounts or unlabelled amounts leave uncertainty',
+      input: 'Need a website for my shop, maybe $500 or $1,500.',
+      expected: { status: 'ambiguous', currency: null, sliceCheck: true },
+    },
+    {
+      name: 'Returns ambiguous for unlabelled bare money figure with no budget wording',
+      input: 'Build a bakery site. ₹20,000.',
+      expected: { status: 'ambiguous', currency: null, quote: '₹20,000', sliceCheck: true },
+    },
   ];
 
   for (const tc of cases) {

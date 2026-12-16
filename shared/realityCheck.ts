@@ -85,7 +85,17 @@ const EXPLICIT_WITH_CURRENCY_OR_MULT = new RegExp(
   'giu',
 );
 
-const NON_MONEY_NOUN_AFTER = /^\s*(?:followers|subscribers|users|views|leads|impressions|downloads|installs|pages|screens|px|kb|mb|gb|items|products|পাতা|স্ক্রিন|पेज|स्क्रीन|यूज़र्स)\b/iu;
+const NON_MONEY_NOUN_AFTER =
+  /^\s*(?:(?:monthly|daily|weekly|annual|yearly|active|new|total|unique)\s+)?(?:followers|subscribers|users|visitors|visits|customers|clients|views|leads|impressions|downloads|installs|orders|bookings|members|pages|screens|items|products|px|kb|mb|gb|পাতা|স্ক্রিন|ভিজিটর|গ্রাহক|পেজ|पेज|स्क्रीन|यूज़र्स|यूज़र|यूजर|विज़िटर|ग्राहक|ऑर्डर)(?![\p{L}\p{M}\p{N}])/iu;
+
+const UNIT_PRICE_POST_RE =
+  /^\s*(?:each|apiece|onwards|and\s+up|per\s+(?:item|piece|unit|cake|cupcake|product|plate|meal|order|person|user|guest|student|patient|member|seat|ticket|booking|visit|session|day|week|month|year|hr|hour|km|kg)|\/\s*(?:item|piece|unit|cake|plate|order|person|user|mo|month|yr|year|wk|week|day|hr|hour|kg)|a\s+(?:month|week|day|year|piece|cake|plate|unit)|পিস|প্রতি(?:\s+[\p{L}\p{M}\p{N}]+)?|পার\s+(?:পিস|কেক|প্লেট|মাস)|हर|प्रति|प्रत्येक|एक\s+का)(?![\p{L}\p{M}\p{N}])/iu;
+
+const BUDGET_CUE_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:budgets?|budgeted|budgeting|allocated|allocation|target\s+spend|max(?:imum)?\s+spend|can\s+spend|willing\s+to\s+spend|to\s+spend|spend(?:ing)?(?:\s+(?:up\s+to|around|about|roughly|approx(?:imately)?))?|our\s+limit|limit\s+is|capped?\s+at|pay\s+up\s+to|can\s+pay|willing\s+to\s+pay|project\s+cost|total\s+cost|estimated\s+budget|funding|fund|বাজেট|বরাদ্দ|মোট\s+খরচ|প্রজেক্ট\s+খরচ|খরচ\s+করতে|সর্বোচ্চ\s+খরচ|बजट|आवंटित|कुल\s+खर्च|प्रोजेक्ट\s+खर्च|प्रोजेक्ट\s+बजट|खर्च\s+कर|अधिकतम\s+खर्च)(?![\p{L}\p{M}\p{N}])/iu;
+
+const NON_BUDGET_CONTEXT_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:prices?|priced|pricing|mrp|sell(?:ing)?|sold|sales|revenue|turnover|income|profit|earnings?|worth|aov|avg\s+order|average\s+order|ticket\s+size|subscription|rent|salary|salaries|visitors?|traffic|monthly\s+(?:visitors?|users?|sales|revenue|orders?)|daily\s+(?:visitors?|orders?|sales)|cakes?\s+at|items?\s+at|products?\s+at|starting\s+at|menu\s+(?:items?|prices?)|দাম|দামে|মূল্য|বিক্রি|আয়|লাভ|বেতন|ভাড়া|ভিজিটর|कीमत|दाम|मूल्य|बिक्री|कमाई|मुनाफा|आय|तनख्वाह|किराया|विज़िटर)(?![\p{L}\p{M}\p{N}])/iu;
 
 const AMBIGUOUS_BUDGET_RE =
   /(?<![\p{L}\p{M}\p{N}])(?:budget|বাজেট|बजट)\s*(?:is|of|:|=|হলো|হল|হবে|है)?\s*(?:around|roughly|approximately|আনুমানিক|প্রায়|लगभग|करीब)?\s*(\d[\d,]*(?:\.\d+)?)(?:\s*(?:-|–|—|to|থেকে|से)\s*(\d[\d,]*(?:\.\d+)?))?(?![\p{L}\p{M}\p{N}])/iu;
@@ -93,12 +103,50 @@ const AMBIGUOUS_BUDGET_RE =
 // Suppress TS unused warning while keeping pattern helper concise.
 void EXPLICIT_BUDGET_RE;
 
+function extractClauseWindow(text: string, start: number, end: number): { preClause: string; postClause: string } {
+  const sep = /[,.;!?\n\u0964\u0965()]/;
+  let preStart = Math.max(0, start - 64);
+  for (let i = start - 1; i >= preStart; i--) {
+    if (sep.test(text[i])) {
+      preStart = i + 1;
+      break;
+    }
+  }
+  let postEnd = Math.min(text.length, end + 48);
+  for (let i = end; i < postEnd; i++) {
+    if (sep.test(text[i])) {
+      postEnd = i;
+      break;
+    }
+  }
+  return {
+    preClause: text.slice(preStart, start),
+    postClause: text.slice(end, postEnd),
+  };
+}
+
+function lastMatchEnd(re: RegExp, str: string): number {
+  const g = new RegExp(re.source, 'giu');
+  let best = -1;
+  let m: RegExpExecArray | null;
+  while ((m = g.exec(str))) {
+    best = m.index + m[0].length;
+  }
+  return best;
+}
+
+export interface ParseBudgetOptions {
+  /** True for client answers that are already scoped to a budget question. */
+  allowUnlabelled?: boolean;
+}
+
 /**
  * Extract client's stated budget from the original text with exact UTF-16 offsets.
  * Handles INR/USD/EUR, `k`/`lakh`/`lac`/`crore`, Bengali/Devanagari digits & number words.
- * Never guesses ambiguous bare numbers or converts currencies.
+ * Prefers amounts near budget words (EN/BN/HI), ignores sales/prices/visitor counts,
+ * and returns `ambiguous` when multiple or unlabelled amounts leave uncertainty.
  */
-export function parseBudget(text: string): ParsedBudget {
+export function parseBudget(text: string, options?: ParseBudgetOptions): ParsedBudget {
   const nfc = text.normalize('NFC');
   const ascii = digitsToAscii(nfc);
   const canSliceOriginalDirect = nfc === text;
@@ -114,6 +162,18 @@ export function parseBudget(text: string): ParsedBudget {
       : { quote: rawSeg, start, end };
   };
 
+  interface BudgetCandidate {
+    min: number;
+    max: number;
+    currency: CurrencyCode | null;
+    quote: string;
+    start: number;
+    end: number;
+    hasBudgetCue: boolean;
+    score: number;
+  }
+
+  const candidates: BudgetCandidate[] = [];
   EXPLICIT_WITH_CURRENCY_OR_MULT.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = EXPLICIT_WITH_CURRENCY_OR_MULT.exec(ascii))) {
@@ -122,15 +182,17 @@ export function parseBudget(text: string): ParsedBudget {
     const hasMult = Boolean(m1Raw || m2Raw);
     if (!hasCurr && !hasMult) continue;
 
-    // Ignore non-money multiplier tokens like "10k followers" or "50k views".
-    const trailing = ascii.slice(m.index + full.length, m.index + full.length + 24);
-    if (!hasCurr && NON_MONEY_NOUN_AFTER.test(trailing)) continue;
-
     // Trim leading/trailing whitespace captured by CURR_PRE? \s*
     const leadWs = full.length - full.trimStart().length;
     const trailWs = full.length - full.trimEnd().length;
     const matchStart = m.index + leadWs;
     const matchEnd = m.index + full.length - trailWs;
+
+    const trailing = ascii.slice(matchEnd, matchEnd + 36);
+    // Ignore non-money multiplier tokens like "10k followers" or "50k monthly visitors".
+    if (!hasCurr && NON_MONEY_NOUN_AFTER.test(trailing)) continue;
+    // Ignore per-unit / recurring prices like "Rs 500 each", "$20/month", "500 টাকা পিস".
+    if (UNIT_PRICE_POST_RE.test(trailing)) continue;
 
     const v1 = parseNumericToken(n1Raw);
     const f1 = m1Raw ? MULT_FACTORS[m1Raw.toLowerCase()] ?? 1 : undefined;
@@ -154,19 +216,102 @@ export function parseBudget(text: string): ParsedBudget {
 
     if (!Number.isFinite(min) || !Number.isFinite(max) || max <= 0) continue;
 
+    const { preClause, postClause } = extractClauseWindow(ascii, matchStart, matchEnd);
+    const preBudgetPos = lastMatchEnd(BUDGET_CUE_RE, preClause);
+    const preNonBudgetPos = lastMatchEnd(NON_BUDGET_CONTEXT_RE, preClause);
+    const postHasBudget = BUDGET_CUE_RE.test(postClause);
+    const postHasNonBudget = NON_BUDGET_CONTEXT_RE.test(postClause);
+
+    const hasBudgetCue = preBudgetPos >= 0 || postHasBudget;
+    const hasNonBudget = preNonBudgetPos >= 0 || postHasNonBudget;
+
+    // If sales/price/traffic wording appears without any budget cue, or is strictly closer before the amount than any budget word, skip it.
+    if (hasNonBudget && !hasBudgetCue) continue;
+    if (preNonBudgetPos >= 0 && preBudgetPos >= 0 && preNonBudgetPos > preBudgetPos) continue;
+    if (postHasNonBudget && !postHasBudget && preBudgetPos < 0) continue;
+
     const currency = currencyFromToken(c1Pre ?? c2Pre ?? cSuf, m2Raw ?? m1Raw);
     const hit = sliceOrig(matchStart, matchEnd);
-    return {
-      status: 'explicit',
+
+    let score = 0;
+    if (hasBudgetCue) score += 10;
+    if (currency !== null) score += 2;
+    if (preBudgetPos >= 0 && preClause.length - preBudgetPos <= 16) score += 3;
+
+    candidates.push({
       min,
       max,
       currency,
       quote: hit.quote,
       start: hit.start,
       end: hit.end,
-      ...(currency === null
-        ? { reason: `Currency is not stated in "${hit.quote}".` }
-        : {}),
+      hasBudgetCue,
+      score,
+    });
+  }
+
+  if (candidates.length > 0) {
+    const budgetMatched = candidates.filter((c) => c.hasBudgetCue);
+    if (budgetMatched.length > 0) {
+      budgetMatched.sort((a, b) => b.score - a.score || a.start - b.start);
+      const best = budgetMatched[0];
+      const conflictingTop = budgetMatched.find(
+        (c) =>
+          c !== best &&
+          c.score === best.score &&
+          (c.min !== best.min || c.max !== best.max || c.currency !== best.currency),
+      );
+      if (conflictingTop) {
+        return {
+          status: 'ambiguous',
+          currency: null,
+          quote: best.quote,
+          start: best.start,
+          end: best.end,
+          reason: `Multiple budget amounts ("${best.quote}" and "${conflictingTop.quote}") were mentioned, so it is unclear which is final.`,
+        };
+      }
+      return {
+        status: 'explicit',
+        min: best.min,
+        max: best.max,
+        currency: best.currency,
+        quote: best.quote,
+        start: best.start,
+        end: best.end,
+        ...(best.currency === null
+          ? { reason: `Currency is not stated in "${best.quote}".` }
+          : {}),
+      };
+    }
+
+    // No budget word nearby: allow only when explicitly scoped (direct budget answer) and unambiguous.
+    const first = candidates[0];
+    if (options?.allowUnlabelled && candidates.length === 1) {
+      return {
+        status: 'explicit',
+        min: first.min,
+        max: first.max,
+        currency: first.currency,
+        quote: first.quote,
+        start: first.start,
+        end: first.end,
+        ...(first.currency === null
+          ? { reason: `Currency is not stated in "${first.quote}".` }
+          : {}),
+      };
+    }
+
+    return {
+      status: 'ambiguous',
+      currency: null,
+      quote: first.quote,
+      start: first.start,
+      end: first.end,
+      reason:
+        candidates.length > 1
+          ? `Multiple amounts were mentioned without clear budget wording, so we did not pick one.`
+          : `"${first.quote}" is not clearly labelled as the project budget, so we did not guess.`,
     };
   }
 
@@ -184,7 +329,7 @@ export function parseBudget(text: string): ParsedBudget {
     };
   }
 
-  // Check for soft/vague budget phrases ("cheap", "کم বাজেট", "সস্তা").
+  // Check for soft/vague budget phrases ("cheap", "কম বাজেট", "সস্তা").
   const budgetVague = VAGUE_TERMS.filter((v) => v.decisionId === 'budget' || v.category === 'budget');
   for (const rule of budgetVague) {
     const re = new RegExp(rule.pattern.source, 'iu');
@@ -527,7 +672,7 @@ function effectiveBudgetParse(state: AnalysisState, view: View): ParsedBudget {
     (i) => i.source === 'client_answer' && (i.decisionId === 'budget' || i.category === 'budget'),
   );
   if (answeredBudget) {
-    const parsedAnswer = parseBudget(answeredBudget.claim);
+    const parsedAnswer = parseBudget(answeredBudget.claim, { allowUnlabelled: true });
     if (parsedAnswer.status !== 'none') return parsedAnswer;
   }
   return fromOriginal;
