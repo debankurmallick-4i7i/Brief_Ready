@@ -195,6 +195,30 @@ describe('Deadline parser with injectable today (B2)', () => {
     const none = parseDeadline('Build a website for my bakery.', TODAY);
     expect(none).toEqual({ status: 'none', soft: false, quote: null, start: null, end: null });
   });
+
+  it('rejects 24/7, past dates like opened on 5 March 2019, and dates lacking deadline wording', () => {
+    const support = parseDeadline('Build a site with 24/7 customer support.', TODAY);
+    expect(support).toEqual({ status: 'none', soft: false, quote: null, start: null, end: null });
+
+    const opened = parseDeadline('My bakery opened on 5 March 2019 and needs an ordering site.', TODAY);
+    expect(opened).toEqual({ status: 'none', soft: false, quote: null, start: null, end: null });
+
+    const noCueFuture = parseDeadline('Our annual bake sale is on 20 Dec 2026. Build a site.', TODAY);
+    expect(noCueFuture).toEqual({ status: 'none', soft: false, quote: null, start: null, end: null });
+
+    // Skips past historical date and finds the real future deadline later in the message
+    const mixed = parseDeadline('Shop opened on 5 March 2019, and I need the new site ready by 20 Dec.', TODAY);
+    expect(mixed).toMatchObject({ status: 'explicit', dateIso: '2026-12-20', daysAvailable: 19, soft: false });
+
+    // Clamps "next month" cleanly across shorter months (Jan 31 -> Feb 28, not Mar 3)
+    const jan31 = new Date(2026, 0, 31);
+    const nextMonthClamped = parseDeadline('Need the app ready by next month.', jan31);
+    expect(nextMonthClamped).toMatchObject({ status: 'relative', dateIso: '2026-02-28', daysAvailable: 28, soft: false });
+
+    // Ignores "next month" without deadline wording
+    const nextMonthNonDeadline = parseDeadline('Our team grows next month so we want a site.', TODAY);
+    expect(nextMonthNonDeadline).toEqual({ status: 'none', soft: false, quote: null, start: null, end: null });
+  });
 });
 
 describe('Reality check verdicts and boundary cases (B4)', () => {

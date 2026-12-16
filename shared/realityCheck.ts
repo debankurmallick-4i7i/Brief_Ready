@@ -395,15 +395,29 @@ function diffDays(from: Date, to: Date): number {
   return Math.round((startOfLocalDay(to).getTime() - startOfLocalDay(from).getTime()) / msPerDay);
 }
 
+function addMonthsSafe(from: Date, months: number): Date {
+  const y = from.getFullYear();
+  const m = from.getMonth() + months;
+  const d = from.getDate();
+  const lastDayOfTargetMonth = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(d, lastDayOfTargetMonth));
+}
+
 function resolveCalendarDate(year: number | undefined, monthIdx: number, day: number, today: Date): Date | null {
   if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return null;
-  const baseYear = year ?? today.getFullYear();
+  const todayDay = startOfLocalDay(today);
+  const baseYear = year ?? todayDay.getFullYear();
   let candidate = new Date(baseYear, monthIdx, day);
   if (candidate.getMonth() !== monthIdx || candidate.getDate() !== day) return null;
-  if (year === undefined && candidate < startOfLocalDay(today)) {
-    candidate = new Date(baseYear + 1, monthIdx, day);
-    if (candidate.getMonth() !== monthIdx || candidate.getDate() !== day) return null;
+  if (year === undefined) {
+    if (candidate < todayDay) {
+      candidate = new Date(baseYear + 1, monthIdx, day);
+      if (candidate.getMonth() !== monthIdx || candidate.getDate() !== day) return null;
+    }
+    return candidate;
   }
+  // An explicit historical date before today (e.g. "opened on 5 March 2019") is not a deadline.
+  if (candidate < todayDay) return null;
   return candidate;
 }
 
@@ -419,17 +433,50 @@ const HEDGE_PRE_RE =
 const HEDGE_POST_RE =
   /^(?:\s*,?\s*(?:ideally|preferably|hopefully|if possible|maybe|perhaps|হয়তো|যদি সম্ভব হয়|शायद|अगर हो सके))(?![\p{L}\p{M}\p{N}])/iu;
 const SENTENCE_SOFT_RE =
-  /\b(?:maybe|perhaps|possibly)\b|(?<![\p{L}\p{M}\p{N}])(?:হয়তো|সম্ভবত|শायद|शायद|संभवतः)(?![\p{L}\p{M}\p{N}])/iu;
+  /\b(?:maybe|perhaps|possibly)\b|(?<![\p{L}\p{M}\p{N}])(?:হয়তো|সম্ভবত|शायद|संभवतः)(?![\p{L}\p{M}\p{N}])/iu;
+
+const NON_DATE_RATIO_RE = /^(?:by\s+|before\s+|on\s+)?(?:24\s*[\/-]\s*7|365\s*[\/-]\s*7|9\s*[\/-]\s*5)$/iu;
+
+const HISTORICAL_DATE_PRE_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:opened|founded|established|started|created|launched\s+(?:the\s+(?:shop|store|bakery|business|company|clinic|cafe|restaurant)\s+)?(?:in|on)|since|copyright|born|updated|published|running\s+since|live\s+since|operating\s+since|খোলা\s+হয়েছে|শুরু\s+হয়েছিল|खोला\s+गया|स्थापित|शुरू\s+हुआ)\s*(?:in|on|from)?\s*$/iu;
+
+const DEADLINE_CUE_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:deadlines?|due(?:\s+date)?|by|before|until|till|within|target(?:\s+(?:date|launch))?|launch(?:ing|ed)?|go(?:ing)?\s+live|live\s+(?:by|before|on|in)|ready|finish(?:ed)?|complete(?:d)?|deliver(?:y|ed|ing)?|ship(?:ped|ping)?|deploy(?:ed)?|timeline|timeframe|schedule(?:d)?|eta|latest|at\s+the\s+latest|ডেডলাইন|সময়সীমা|টার্গেট|লাগবে|চাই|শেষ|তৈরি|লঞ্চ|আগে|মধ্যে|ভিতর|ভিতরে|নাগাদ|তারিখে(?:র\s+মধ্যে)?|হলে\s+ভালো|পেলে\s+ভালো|डेडलाइन|समयसीमा|आखिरी\s+तारीख|अंतिम\s+तिथि|टारगेट|चाहिए|लॉन्च|तैयार|पूरा|डिलीवरी|पहले|तक|में|के\s+अंदर|के\s+भीतर)(?![\p{L}\p{M}\p{N}])/iu;
+
+const NON_DEADLINE_DURATION_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:warranty|guarantee|trial|refund|return|policy|a\s+week|per\s+week|a\s+month|per\s+month|experience|ago|back|old|old\s+business|open\s+\d+\s+days)(?![\p{L}\p{M}\p{N}])/iu;
+
+export interface ParseDeadlineOptions {
+  /** Require explicit deadline wording around the date (true for raw requests, false for scoped deadline answers). */
+  requireContext?: boolean;
+}
 
 /**
  * Extract the client's stated deadline (absolute, relative, hedged/soft, or vague)
  * relative to an injectable `today` date (defaults to current date).
  */
-export function parseDeadline(text: string, today: Date = new Date()): ParsedDeadline {
+export function parseDeadline(
+  text: string,
+  today: Date = new Date(),
+  options?: ParseDeadlineOptions,
+): ParsedDeadline {
+  const requireContext = options?.requireContext ?? true;
   const baseToday = startOfLocalDay(today);
   const nfc = text.normalize('NFC');
   const ascii = digitsToAscii(nfc);
   const canSliceOrig = nfc === text;
+
+  const hasDeadlineContext = (rawStart: number, rawEnd: number, matchedText: string): boolean => {
+    const preImmediate = ascii.slice(Math.max(0, rawStart - 40), rawStart);
+    if (HISTORICAL_DATE_PRE_RE.test(preImmediate)) return false;
+
+    if (!requireContext) return true;
+    // Note: leading "on " inside regex must NOT satisfy deadline wording alone (e.g. "opened on 5 March 2019").
+    const withoutBareOn = matchedText.replace(/^on\s+/i, '');
+    const { preClause, postClause } = extractClauseWindow(ascii, rawStart, rawEnd);
+    const clause = `${preClause} ${withoutBareOn} ${postClause}`;
+    return DEADLINE_CUE_RE.test(clause);
+  };
 
   const makeHit = (rawStart: number, rawEnd: number) => {
     let start = rawStart;
@@ -464,12 +511,14 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
   };
 
   // 1a. ISO date YYYY-MM-DD
-  const isoRe = new RegExp(`${LB}(?:by\\s+|before\\s+|on\\s+)?(20\\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])${RB}`, 'iu');
-  const isoM = isoRe.exec(ascii);
-  if (isoM) {
+  const isoRe = new RegExp(`${LB}(?:by\\s+|before\\s+|on\\s+)?(20\\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])${RB}`, 'giu');
+  let isoM: RegExpExecArray | null;
+  while ((isoM = isoRe.exec(ascii))) {
+    const endIdx = isoM.index + isoM[0].length;
+    if (!hasDeadlineContext(isoM.index, endIdx, isoM[0])) continue;
     const target = resolveCalendarDate(Number(isoM[1]), Number(isoM[2]) - 1, Number(isoM[3]), baseToday);
     if (target) {
-      const hit = makeHit(isoM.index, isoM.index + isoM[0].length);
+      const hit = makeHit(isoM.index, endIdx);
       return {
         status: hit.soft ? 'soft' : 'explicit',
         dateIso: toIsoDate(target),
@@ -482,15 +531,18 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
   // 1b. Numeric DD/MM(/YYYY) or DD-MM(-YYYY)
   const dmyRe = new RegExp(
     `${LB}(?:by\\s+|before\\s+|on\\s+)?(0?[1-9]|[12]\\d|3[01])[\\/-](0?[1-9]|1[0-2])(?:[\\/-](\\d{2,4}))?${RB}`,
-    'iu',
+    'giu',
   );
-  const dmyM = dmyRe.exec(ascii);
-  if (dmyM) {
+  let dmyM: RegExpExecArray | null;
+  while ((dmyM = dmyRe.exec(ascii))) {
+    if (NON_DATE_RATIO_RE.test(dmyM[0].trim())) continue;
+    const endIdx = dmyM.index + dmyM[0].length;
+    if (!hasDeadlineContext(dmyM.index, endIdx, dmyM[0])) continue;
     const rawYear = dmyM[3];
     const year = rawYear ? (rawYear.length === 2 ? 2000 + Number(rawYear) : Number(rawYear)) : undefined;
     const target = resolveCalendarDate(year, Number(dmyM[2]) - 1, Number(dmyM[1]), baseToday);
     if (target) {
-      const hit = makeHit(dmyM.index, dmyM.index + dmyM[0].length);
+      const hit = makeHit(dmyM.index, endIdx);
       return {
         status: hit.soft ? 'soft' : 'explicit',
         dateIso: toIsoDate(target),
@@ -502,16 +554,18 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
 
   // 1c. Day Month (Year) or Month Day (, Year) — Latin + Bengali + Hindi month names
   const dayMonthRe = new RegExp(
-    `${LB}(?:(?:by|before|on|until)\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_NAME_LIST})(?:[\\s,]+(20\\d{2}))?${RB}`,
-    'iu',
+    `${LB}(?:(?:by|before|on|until)\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_NAME_LIST})(?:[\\s,]+((?:19|20)\\d{2}))?${RB}`,
+    'giu',
   );
-  const dmM = dayMonthRe.exec(ascii);
-  if (dmM) {
+  let dmM: RegExpExecArray | null;
+  while ((dmM = dayMonthRe.exec(ascii))) {
+    const endIdx = dmM.index + dmM[0].length;
+    if (!hasDeadlineContext(dmM.index, endIdx, dmM[0])) continue;
     const monthIdx = MONTHS[dmM[2].toLowerCase()];
     const year = dmM[3] ? Number(dmM[3]) : undefined;
     const target = resolveCalendarDate(year, monthIdx, Number(dmM[1]), baseToday);
     if (target) {
-      const hit = makeHit(dmM.index, dmM.index + dmM[0].length);
+      const hit = makeHit(dmM.index, endIdx);
       return {
         status: hit.soft ? 'soft' : 'explicit',
         dateIso: toIsoDate(target),
@@ -522,16 +576,18 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
   }
 
   const monthDayRe = new RegExp(
-    `${LB}(?:(?:by|before|on|until)\\s+)?(${MONTH_NAME_LIST})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:[\\s,]+(20\\d{2}))?${RB}`,
-    'iu',
+    `${LB}(?:(?:by|before|on|until)\\s+)?(${MONTH_NAME_LIST})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:[\\s,]+((?:19|20)\\d{2}))?${RB}`,
+    'giu',
   );
-  const mdM = monthDayRe.exec(ascii);
-  if (mdM) {
+  let mdM: RegExpExecArray | null;
+  while ((mdM = monthDayRe.exec(ascii))) {
+    const endIdx = mdM.index + mdM[0].length;
+    if (!hasDeadlineContext(mdM.index, endIdx, mdM[0])) continue;
     const monthIdx = MONTHS[mdM[1].toLowerCase()];
     const year = mdM[3] ? Number(mdM[3]) : undefined;
     const target = resolveCalendarDate(year, monthIdx, Number(mdM[2]), baseToday);
     if (target) {
-      const hit = makeHit(mdM.index, mdM.index + mdM[0].length);
+      const hit = makeHit(mdM.index, endIdx);
       return {
         status: hit.soft ? 'soft' : 'explicit',
         dateIso: toIsoDate(target),
@@ -541,24 +597,32 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
     }
   }
 
-  // 2a. Numeric relative durations ("in 2 weeks", "within 10 days", "১০ दिनों में", "২ সপ্তাহের মধ্যে")
+  // 2a. Numeric relative durations ("in 2 weeks", "within 10 days", "१० दिनों में", "২ সপ্তাহের মধ্যে")
   const relNumRe = new RegExp(
     `${LB}(?:(?:in|within)\\s+)?(\\d+)\\s*(days?|weeks?|months?|দিনে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|সপ্তাহে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|মাসে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|दिनों?|दिन|सप्ताह|हफ्ते|हफ़्ते|हफ्तों|महीने|महीनों)(?:\\s+(?:में|के\\s+अंदर))?${RB}`,
-    'iu',
+    'giu',
   );
-  const relNumM = relNumRe.exec(ascii);
-  if (relNumM) {
+  let relNumM: RegExpExecArray | null;
+  while ((relNumM = relNumRe.exec(ascii))) {
+    const endIdx = relNumM.index + relNumM[0].length;
+    const { preClause, postClause } = extractClauseWindow(ascii, relNumM.index, endIdx);
+    const clause = `${preClause} ${relNumM[0]} ${postClause}`;
+    if (NON_DEADLINE_DURATION_RE.test(clause)) continue;
+    const hasInOrWithin = /^(?:in|within)\s+/i.test(relNumM[0]) || /(?:में|के\s+अंदर|মধ্যে|ভিতর)$/u.test(relNumM[0]);
+    if (requireContext && !hasInOrWithin && !DEADLINE_CUE_RE.test(clause)) continue;
+    if (HISTORICAL_DATE_PRE_RE.test(preClause)) continue;
+
     const count = Number(relNumM[1]);
     const unit = relNumM[2].toLowerCase();
-    const target = new Date(baseToday);
+    let target = new Date(baseToday);
     if (unit.startsWith('day') || unit.startsWith('দিন') || unit.startsWith('दिन')) {
       target.setDate(target.getDate() + count);
     } else if (unit.startsWith('week') || unit.startsWith('সপ্তাহ') || unit.startsWith('सप्ताह') || unit.startsWith('हफ')) {
       target.setDate(target.getDate() + count * 7);
     } else {
-      target.setMonth(target.getMonth() + count);
+      target = addMonthsSafe(baseToday, count);
     }
-    const hit = makeHit(relNumM.index, relNumM.index + relNumM[0].length);
+    const hit = makeHit(relNumM.index, endIdx);
     return {
       status: hit.soft ? 'soft' : 'relative',
       dateIso: toIsoDate(target),
@@ -569,28 +633,32 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
 
   // 2b. Relative named periods ("tomorrow", "next week", "next month", "end of month", weekday)
   const relNamedRe = new RegExp(
-    `${LB}(?:(?:by|before|within)\\s+)?(tomorrow|next week|next month|end of (?:this )?month|this (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|আগামীকাল|আগামী\\s+সপ্তাহে|পরের\\s+মাসে|कल|अगले\\s+हफ्ते|अगले\\s+महीने)${RB}`,
-    'iu',
+    `${LB}(?:(?:by|before|within|in|until)\\s+)?(tomorrow|next week|end of next month|next month|end of (?:this )?month|this (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|আগামীকাল|আগামী\\s+সপ্তাহে?|পরের\\s+মাসে?|আগামী\\s+মাসে?|कल|अगले\\s+हफ्ते|अगले\\s+महीने)${RB}`,
+    'giu',
   );
-  const relNamedM = relNamedRe.exec(ascii);
-  if (relNamedM) {
+  let relNamedM: RegExpExecArray | null;
+  while ((relNamedM = relNamedRe.exec(ascii))) {
+    const endIdx = relNamedM.index + relNamedM[0].length;
+    if (!hasDeadlineContext(relNamedM.index, endIdx, relNamedM[0])) continue;
     const phrase = relNamedM[1].toLowerCase();
-    const target = new Date(baseToday);
+    let target = new Date(baseToday);
     if (phrase === 'tomorrow' || phrase === 'আগামীকাল' || phrase === 'कल') {
       target.setDate(target.getDate() + 1);
     } else if (phrase.includes('next week') || phrase.includes('সপ্তাহ') || phrase.includes('हफ्ते')) {
       target.setDate(target.getDate() + 7);
-    } else if (phrase.includes('next month') || phrase.includes('পরের মাসে') || phrase.includes('महीने')) {
-      target.setMonth(target.getMonth() + 1);
+    } else if (phrase === 'end of next month') {
+      target = new Date(baseToday.getFullYear(), baseToday.getMonth() + 2, 0);
+    } else if (phrase.includes('next month') || phrase.includes('পরের মাস') || phrase.includes('আগামী মাস') || phrase.includes('महीने')) {
+      target = addMonthsSafe(baseToday, 1);
     } else if (phrase.includes('end of')) {
-      target.setMonth(target.getMonth() + 1, 0);
+      target = new Date(baseToday.getFullYear(), baseToday.getMonth() + 1, 0);
     } else {
       const cleanDay = phrase.replace(/^this\s+/, '');
       const targetDow = WEEKDAYS[cleanDay] ?? baseToday.getDay();
       const delta = (targetDow - baseToday.getDay() + 7) % 7 || 7;
       target.setDate(target.getDate() + delta);
     }
-    const hit = makeHit(relNamedM.index, relNamedM.index + relNamedM[0].length);
+    const hit = makeHit(relNamedM.index, endIdx);
     return {
       status: hit.soft ? 'soft' : 'relative',
       dateIso: toIsoDate(target),
@@ -686,7 +754,7 @@ function effectiveDeadlineParse(state: AnalysisState, view: View, today: Date): 
     (i) => i.source === 'client_answer' && (i.decisionId === 'deadline' || i.category === 'deadline'),
   );
   if (answeredDeadline) {
-    const parsedAnswer = parseDeadline(answeredDeadline.claim, today);
+    const parsedAnswer = parseDeadline(answeredDeadline.claim, today, { requireContext: false });
     if (parsedAnswer.status !== 'none') return parsedAnswer;
   }
   return fromOriginal;
