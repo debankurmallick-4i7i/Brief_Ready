@@ -143,18 +143,57 @@ html.dark .flow-secondary:hover:not(:disabled) {
 
 @media (prefers-reduced-motion: no-preference) {
   .question-card {
-    transition: opacity 0.14s ease;
+    transition: opacity 0.14s ease, border-color 0.15s ease;
   }
   .question-card.is-leaving {
     opacity: 0;
+  }
+  .card-enter {
+    animation: card-enter 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.interactive-tile {
+  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.interactive-tile:active:not(:disabled) {
+  transform: scale(0.985);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .interactive-tile:hover:not(:disabled) {
+    transform: perspective(700px) translateY(-3px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+    box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.24);
+    border-color: #4f46e5;
+  }
+  html.dark .interactive-tile:hover:not(:disabled) {
+    box-shadow: 0 8px 20px -6px rgba(129, 140, 248, 0.24);
+    border-color: #818cf8;
+  }
+  .interactive-tile:active:not(:disabled) {
+    transform: perspective(700px) translateY(-1px) scale(0.985);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .flow-primary,
   .flow-secondary,
-  .question-card {
+  .question-card,
+  .interactive-tile,
+  .card-enter {
+    animation: none;
     transition: none;
+    transform: none;
   }
 }
 

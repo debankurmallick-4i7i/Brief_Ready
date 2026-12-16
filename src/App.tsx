@@ -18,6 +18,7 @@ import {
   type ThemeMode,
 } from './lib/theme';
 import { clearSession, loadSession, saveSession, SESSION_VERSION, shouldPersistSession, type SavedSession } from './lib/session';
+import { tileTiltHandlers } from './lib/tileTilt';
 import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
 
@@ -149,6 +150,7 @@ export default function App() {
     typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? 'checking' : 'other',
   );
   const [mergeBusy, setMergeBusy] = useState(false);
+  const [optionsLoading, setOptionsLoading] = useState(false);
   const mergeBusyRef = useRef(false);
   const [mergeFeedback, setMergeFeedback] = useState<MergeFeedback | null>(null);
 
@@ -303,6 +305,7 @@ export default function App() {
     const questions = visible.filter((q) => !Object.hasOwn(answerOptions, cacheKey(q)));
     if (questions.length === 0) return;
     let cancelled = false;
+    setOptionsLoading(true);
     requestQuestionOptions(originalText, questions)
       .then((res) => {
         if (cancelled) return;
@@ -316,9 +319,13 @@ export default function App() {
       })
       .catch(() => {
         /* the local option bank is used below */
+      })
+      .finally(() => {
+        if (!cancelled) setOptionsLoading(false);
       });
     return () => {
       cancelled = true;
+      setOptionsLoading(false);
     };
   }, [originalText, optionQuestions, outputLang, answerOptions, resultsHelpers]);
 
@@ -780,15 +787,83 @@ export default function App() {
       </header>}
 
       <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        {scene !== 'intro' && scene !== 'clarify' && (() => {
+          const steps = [
+            { id: 'request', label: 'Request' },
+            { id: 'styles', label: 'Style' },
+            { id: 'about', label: 'About you' },
+            { id: 'questions', label: 'Questions' },
+            { id: 'review', label: 'Review' },
+            { id: 'brief', label: 'Brief' },
+          ] as const;
+          const activeStepIdx =
+            scene === 'request'
+              ? 0
+              : !state && intake === 'styles'
+                ? 1
+                : !state && intake === 'about'
+                  ? 2
+                  : state && activeTab === 'review'
+                    ? 4
+                    : state && activeTab === 'brief'
+                      ? 5
+                      : state
+                        ? 3
+                        : 0;
+          const handleStepClick = (idx: number) => {
+            if (state && idx >= 3) {
+              openTab(idx === 3 ? 'questions' : idx === 4 ? 'review' : 'brief');
+            } else if (!state && idx <= 2 && (idx === 0 || draftText.trim().length > 0)) {
+              if (idx === 0) revealIntake();
+              else if (idx === 1) setIntake('styles');
+              else openAbout();
+            }
+          };
+          return (
+            <nav aria-label="Brief steps" className="mb-4 w-full">
+              <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
+                {steps.map((stepItem, idx) => {
+                  const isCurrent = idx === activeStepIdx;
+                  const isDone = idx < activeStepIdx;
+                  const clickable = (state && idx >= 3) || (!state && idx <= 2 && (idx === 0 || draftText.trim().length > 0));
+                  return (
+                    <li key={stepItem.id} className="min-w-0">
+                      <button
+                        type="button"
+                        disabled={!clickable}
+                        onClick={() => handleStepClick(idx)}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        className={`flex w-full items-center justify-center gap-1.5 truncate rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
+                          isCurrent
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : isDone
+                              ? 'border-[#D4D4D8] bg-white text-zinc-800 hover:border-indigo-500 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-200 dark:hover:border-indigo-400'
+                              : 'border-[#D4D4D8] bg-zinc-50 text-zinc-500 disabled:cursor-default dark:border-[#3A3A44] dark:bg-[#1C1C21]/70 dark:text-zinc-400'
+                        }`}
+                      >
+                        {isDone ? (
+                          <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <span className="shrink-0 font-semibold">{idx + 1}.</span>
+                        )}
+                        <span className="truncate">{stepItem.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          );
+        })()}
         <Suspense fallback={<StageFallback />}>
         <div
           key={`scene-${scene}`}
           className={
             scene === 'about' || scene === 'clarify' || scene === 'loading'
-              ? 'flex min-h-[calc(100svh-11rem)] w-full flex-col items-center justify-center'
+              ? 'card-enter flex min-h-[calc(100svh-12rem)] w-full flex-col items-center justify-center'
               : scene === 'request'
-                ? 'flex w-full flex-col items-center'
-                : undefined
+                ? 'card-enter flex w-full flex-col items-center'
+                : 'card-enter'
           }
         >
         {scene === 'clarify' && clarifyHash ? (
@@ -914,7 +989,8 @@ export default function App() {
                       aria-selected={selected}
                       aria-controls={`panel-${tab.id}`}
                       onClick={() => openTab(tab.id)}
-                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
+                      {...tileTiltHandlers}
+                      className={`interactive-tile inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
                         selected
                           ? 'border border-indigo-600 bg-indigo-600 text-white'
                           : 'border border-[#D4D4D8] bg-white text-zinc-700 hover:border-indigo-500 hover:bg-zinc-50 hover:text-zinc-900 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-300 dark:hover:border-indigo-400 dark:hover:bg-[#1C1C21] dark:hover:text-zinc-100'
@@ -949,7 +1025,7 @@ export default function App() {
                 </p>
               </div>
 
-              <div key={activeTab} data-direction={tabDirection} className="min-w-0">
+              <div key={activeTab} data-direction={tabDirection} className="card-enter min-w-0">
                 {activeTab === 'questions' && (
                   <div id="panel-questions" role="tabpanel" aria-labelledby="tab-questions">
                     <QuestionsPanel
@@ -963,6 +1039,7 @@ export default function App() {
                       focusQuestionId={focusQuestionId}
                       initialStep={questionStep}
                       onStepChange={setQuestionStep}
+                      loadingOptions={optionsLoading}
                       askId={askId}
                       projectType={state.projectType}
                       outputLang={outputLang}

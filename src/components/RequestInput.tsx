@@ -149,7 +149,9 @@ export function RequestInput({ text, onTextChange, onContinue }: {
             Next
           </button>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Remove personal contact details if you can.
+            {text.trim()
+              ? 'Remove personal contact details if you can.'
+              : 'Paste or dictate a message above, or pick an example, then click Next.'}
           </p>
         </div>
       </div>

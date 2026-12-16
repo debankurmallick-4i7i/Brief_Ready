@@ -5,6 +5,7 @@ import { detectClientCurrency } from '../../shared/questionBank';
 import { questionNumberInRound } from '../../shared/prioritise';
 import type { OutputLang, ProjectType, Question } from '../../shared/types';
 import { buildWhatsAppShare } from '../../shared/writtenBrief';
+import { tileTiltHandlers } from '../lib/tileTilt';
 import { CopyButton } from './CopyButton';
 import { AlertIcon, CheckCircleIcon, QuestionCircleIcon, UndoIcon } from './Icons';
 import { MicButton } from './MicButton';
@@ -36,6 +37,7 @@ export interface QuestionsPanelProps {
   onMergeReplyLink?: (rawInput: string, allowExpired?: boolean) => Promise<void> | void;
   initialStep?: number;
   onStepChange?: (step: number) => void;
+  loadingOptions?: boolean;
 }
 
 /** The client questions, one at a time: read, pick an option or write, then go to the next. */
@@ -58,11 +60,13 @@ export function QuestionsPanel({
   onMergeReplyLink,
   initialStep = 0,
   onStepChange,
+  loadingOptions = false,
 }: QuestionsPanelProps) {
   const [step, setStep] = useState(initialStep);
   const [draft, setDraft] = useState('');
   const [dictated, setDictated] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [finished, setFinished] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [includeOriginalInLink, setIncludeOriginalInLink] = useState(false);
@@ -73,7 +77,11 @@ export function QuestionsPanel({
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const mergeFocusRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const savedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    window.clearTimeout(timer.current);
+    window.clearTimeout(savedTimer.current);
+  }, []);
 
   useEffect(() => {
     if (mergeFeedback?.kind === 'success') {
@@ -134,6 +142,9 @@ export function QuestionsPanel({
       setHint('That leaves the decision open. Write a specific answer, pick an option, or skip.');
       return;
     }
+    setSavedNotice(true);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSavedNotice(false), 2000);
     transition(() => {
       if (q.targetItemId) onAnswerItem(q.targetItemId, draft);
       else if (q.targetDecisionId) onAnswerDecision(q.targetDecisionId, draft);
@@ -179,6 +190,12 @@ export function QuestionsPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {savedNotice && (
+            <span role="status" className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Saved</span>
+            </span>
+          )}
           {canUndo && (
             <button
               type="button"
@@ -267,7 +284,16 @@ export function QuestionsPanel({
                     submitAnswer(current);
                   }}
                 >
-                  {options.length > 0 && (
+                  {loadingOptions && options.length === 0 ? (
+                    <div role="status" aria-label="Loading suggested answers" className="mb-3 space-y-2">
+                      <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Preparing suggested answers…</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {[0, 1, 2, 3].map((k) => (
+                          <div key={k} className="h-10 animate-pulse rounded-lg border border-[#D4D4D8] bg-zinc-100 dark:border-[#3A3A44] dark:bg-zinc-800/60" />
+                        ))}
+                      </div>
+                    </div>
+                  ) : options.length > 0 && (
                     <div className="mb-3">
                       <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Suggested answers</p>
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -279,8 +305,9 @@ export function QuestionsPanel({
                               setDraft(option);
                               setHint(null);
                             }}
+                            {...tileTiltHandlers}
                             aria-pressed={draft === option}
-                            className={`rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
+                            className={`interactive-tile rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
                               draft === option
                                 ? 'border-indigo-600 bg-indigo-600 text-white'
                                 : 'ui-tile bg-white text-zinc-700 dark:bg-[#1C1C21] dark:text-zinc-200'

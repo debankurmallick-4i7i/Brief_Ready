@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   parseStructuredLines,
   projectSummaryToPlainText,
@@ -69,8 +69,11 @@ export function BriefEditor({
   const [sectionDictated, setSectionDictated] = useState(false);
   const [shareError, setShareError] = useState('');
   const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
   const writtenRef = useRef<HTMLTextAreaElement>(null);
   const sectionRef = useRef<HTMLTextAreaElement>(null);
+  const savedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(savedTimer.current), []);
 
   const summaryText = projectSummaryToPlainText(sections);
 
@@ -129,6 +132,9 @@ export function BriefEditor({
     onEditSection(id, draft);
     setEditingId(null);
     setSectionDictated(false);
+    setSavedNotice(true);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSavedNotice(false), 2000);
   }
 
   return (
@@ -147,6 +153,12 @@ export function BriefEditor({
               {writtenBriefEdited && (
                 <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
                   Edited
+                </span>
+              )}
+              {savedNotice && (
+                <span role="status" className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Saved</span>
                 </span>
               )}
             </div>
@@ -227,14 +239,23 @@ export function BriefEditor({
             Editable written brief
           </label>
           {writtenBriefBusy && !writtenBriefText ? (
-            <div role="status" className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+            <div role="status" className="ui-tile space-y-2 rounded-lg p-4 text-sm text-zinc-600 dark:text-zinc-400">
               <p className="font-medium text-zinc-700 dark:text-zinc-300">Writing your brief…</p>
               <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
               <div className="h-4 w-full animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
               <div className="h-4 w-5/6 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
             </div>
+          ) : !writtenBriefText && !writtenBriefBusy ? (
+            <div className="ui-tile space-y-2 rounded-lg p-4 text-sm text-zinc-700 dark:text-zinc-300">
+              <p>No written brief drafted yet. Click Regenerate above to generate one, or review your questions first.</p>
+            </div>
           ) : (
             <>
+              {writtenBriefBusy && (
+                <p role="status" className="mb-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                  Updating your brief…
+                </p>
+              )}
               <div className="ui-tile overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
                 <textarea
                   ref={writtenRef}

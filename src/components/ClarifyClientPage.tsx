@@ -10,6 +10,7 @@ import {
   type ClarifyDecodeResult,
 } from '../../shared/clarifyLink';
 import type { OutputLang } from '../../shared/types';
+import { tileTiltHandlers } from '../lib/tileTilt';
 import { CopyButton } from './CopyButton';
 import { AlertIcon, CheckCircleIcon } from './Icons';
 import { MicButton } from './MicButton';
@@ -350,8 +351,9 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                         setDictatedIds((prev) => ({ ...prev, [current.id]: false }));
                         setAnswers((prev) => ({ ...prev, [current.id]: opt }));
                       }}
+                      {...tileTiltHandlers}
                       aria-pressed={currentVal === opt}
-                      className={`min-h-[44px] rounded-lg border px-4 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
+                      className={`interactive-tile min-h-[44px] rounded-lg border px-4 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
                         currentVal === opt
                           ? 'border-indigo-600 bg-indigo-600 text-white'
                           : 'ui-tile bg-white text-zinc-800 dark:bg-[#1C1C21] dark:text-zinc-200'

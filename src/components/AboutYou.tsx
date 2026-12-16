@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { isValidEmail, type AboutInfo, type ContactMethod, type ToneChoice } from '../../shared/about';
+import { tileTiltHandlers } from '../lib/tileTilt';
 import { AlertIcon } from './Icons';
 
 export interface AboutYouProps {
@@ -142,7 +143,8 @@ export function AboutYou({
               return (
                 <label
                   key={opt.id}
-                  className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                  {...tileTiltHandlers}
+                  className={`interactive-tile flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-indigo-600 ${
                     active
                       ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-200 dark:ring-indigo-400'
                       : 'ui-tile text-zinc-700 dark:text-zinc-200'
@@ -190,7 +192,8 @@ export function AboutYou({
               return (
                 <label
                   key={opt.id}
-                  className={`flex cursor-pointer flex-col rounded-lg border p-3 text-left transition-colors ${
+                  {...tileTiltHandlers}
+                  className={`interactive-tile flex cursor-pointer flex-col rounded-lg border p-3 text-left focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-indigo-600 ${
                     active
                       ? 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-1 ring-indigo-600 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-100 dark:ring-indigo-400'
                       : 'ui-tile text-zinc-700 dark:text-zinc-200'
@@ -211,6 +214,13 @@ export function AboutYou({
             })}
           </div>
         </fieldset>
+
+        {busy && (
+          <div role="status" className="ui-tile space-y-2 rounded-lg p-3 text-xs text-zinc-600 dark:text-zinc-300">
+            <p className="font-medium text-indigo-700 dark:text-indigo-300">Analysing request and preparing questions…</p>
+            <div className="h-2.5 w-2/3 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
+          </div>
+        )}
 
         {error && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300">
