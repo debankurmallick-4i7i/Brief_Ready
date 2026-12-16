@@ -68,7 +68,11 @@ export function fallbackItems(original: string): Item[] {
       (!isHedged && CONCRETE_STATEMENT.test(nfcBody));
     if (!isRequest) continue;
 
-    const quote = s.text.replace(/[.!?\u0964\u0965]+$/, '');
+    const rawQuote = s.text.replace(/[.!?\u0964\u0965]+$/, '');
+    const strippedTail = rawQuote
+      .replace(/,\s*(?:maybe|perhaps|possibly|ideally|preferably|around|roughly|hopefully)\b[^,]*$/i, '')
+      .trimEnd();
+    const quote = strippedTail && findHedgeWord(rawQuote.slice(strippedTail.length)) ? strippedTail : rawQuote;
     const normalizedQuote = quote.normalize('NFC');
     const category: Category = FEATURE_CUE_RE.test(normalizedQuote)
       ? 'feature'

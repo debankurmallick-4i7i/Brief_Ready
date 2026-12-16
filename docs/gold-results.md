@@ -9,7 +9,7 @@
 | Metric | Measured Result |
 |---|---|
 | Confirmed quotes found in original | 100.0% (39/39) |
-| Confirmed items failing claim check | 1 (of 39) |
+| Confirmed items failing claim check | 0 (of 39) |
 | Vague-term recall | 96.8% (30/31) |
 | Missing-decision recall | 97.8% (134/137) |
 | Fallback completes | 100.0% (26/26) |

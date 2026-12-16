@@ -75,7 +75,7 @@
     "id": "g09",
     "type": "mobile_app",
     "text": "Build an Android app that is super simple and intuitive for senior citizens to track medicines, maybe by next month.",
-    "expectConfirmedQuotes": ["Build an Android app that is super simple and intuitive for senior citizens to track medicines, maybe by next month"],
+    "expectConfirmedQuotes": ["Build an Android app that is super simple and intuitive for senior citizens to track medicines"],
     "expectVagueTerms": ["simple", "intuitive", "maybe"],
     "expectMissing": ["screens", "accounts", "done", "budget", "content_owner"]
   },

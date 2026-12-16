@@ -190,8 +190,28 @@ describe('prompt rules and mocked model fixtures', () => {
     const { SYSTEM_PROMPT } = await import('../shared/prompt.js');
     expect(SYSTEM_PROMPT).toMatch(/contact form/i);
     expect(SYSTEM_PROMPT).toMatch(/original language\/script/i);
-    expect(SYSTEM_PROMPT).toMatch(/never translate or transliterate/i);
+    expect(SYSTEM_PROMPT).toMatch(/never translate or transliterated?/i);
     expect(SYSTEM_PROMPT).toMatch(/in the language of the request/i);
     expect(SYSTEM_PROMPT).toMatch(/untrusted client data/i);
+  });
+
+  it('never keeps "maybe by next month" in Confirmed on g09 (fallback or AI)', async () => {
+    const g09 = gold.find((item) => item.id === 'g09')!;
+    const fallbackView = buildView(await analyze(g09.text));
+    expect(fallbackView.confirmed.some((i) => /maybe/i.test(`${i.quote ?? ''} ${i.claim}`))).toBe(false);
+    expect(fallbackView.unclear.some((i) => i.decisionId === 'deadline' && /maybe/i.test(i.quote ?? ''))).toBe(true);
+
+    const aiView = buildView(
+      await analyze(g09.text, async () => ({
+        projectType: 'mobile_app',
+        confidence: 0.95,
+        items: [
+          { kind: 'confirmed', category: 'deliverable', quote: 'Build an Android app', claim: 'Build an Android app' },
+          { kind: 'confirmed', category: 'deadline', quote: 'maybe by next month', claim: 'Ready next month' },
+        ],
+      })),
+    );
+    expect(aiView.confirmed.some((i) => /maybe|next month/i.test(`${i.quote ?? ''} ${i.claim}`))).toBe(false);
+    expect(aiView.unclear.some((i) => i.decisionId === 'deadline' && /maybe by next month/i.test(i.quote ?? ''))).toBe(true);
   });
 });
