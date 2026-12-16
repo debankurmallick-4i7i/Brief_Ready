@@ -1,6 +1,6 @@
 # Gold Set Evaluation Results
 
-- **Date:** 2026-12-13
+- **Date:** 2026-12-16
 - **Mode:** fallback
 - **Requests:** 20
 
