@@ -10,6 +10,10 @@ export interface VagueTerm {
 /** Hedge words (excluding bare "maybe", which is only a deadline hedge when near timing words). */
 export const HEDGE_WORDS = /\b(ideally|preferably|around|roughly|hopefully)\b/i;
 
+// NEEDS NATIVE REVIEW: Bengali and Hindi hedge/softener phrases that keep claims Unclear.
+export const INDIC_HEDGE_WORDS =
+  /(?<![\p{L}\p{M}\p{N}])(আনুমানিক|সম্ভবত|মোটামুটি|প্রায়|হয়তো|যদি\s+সম্ভব\s+হয়|আশা\s+করি|शायद|लगभग|तकरीबन|तक़रीबन|करीब|अगर\s+हो\s+सके|हो\s+सके\s+तो|संभवतः)(?![\p{L}\p{M}\p{N}])/iu;
+
 /** Timing-aware hedge pattern used when verifying or resolving deadlines. */
 export const TIMING_MAYBE =
   /\bmaybe\s+(by|before|after|around|in|on|next|this|tomorrow|soon|later|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d+)\b|\b(by|before|deadline|ready|launch|finish|deliver)[^.!?]{0,25}\bmaybe\b/i;
@@ -19,9 +23,10 @@ export const FUZZY_DEADLINE =
   /\b(before|by|after|around)\s+(diwali|christmas|eid|holi|new year|puja|dussehra|thanksgiving|easter)\b/i;
 
 export function findHedgeWord(text: string): string | null {
-  const m = text.match(HEDGE_WORDS);
+  const normalized = text.normalize('NFC');
+  const m = normalized.match(HEDGE_WORDS) ?? normalized.match(INDIC_HEDGE_WORDS);
   if (m) return m[0];
-  if (TIMING_MAYBE.test(text)) return 'maybe';
+  if (TIMING_MAYBE.test(normalized)) return 'maybe';
   return null;
 }
 

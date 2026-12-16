@@ -1,5 +1,6 @@
 import type { AboutInfo } from './about.js';
 import type { View } from './types.js';
+import { digitsToAscii } from './verify.js';
 import type { StyleChoiceSummary, WrittenBriefDraft } from './writtenBrief.js';
 
 export interface BriefVerifyContext {
@@ -49,10 +50,7 @@ const SAFE_SIGN_OFF_WORDS = new Set([
 
 function normalizeDigits(token: string): string {
   // Convert Bengali/Devanagari digits to ASCII and strip grouping commas.
-  return token
-    .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
-    .replace(/[०-९]/g, (d) => String('०१२३४५৬৭৮৯'.indexOf(d)))
-    .replace(/,/g, '');
+  return digitsToAscii(token).replace(/,/g, '');
 }
 
 function buildAllowedCorpus(ctx: BriefVerifyContext): string {
