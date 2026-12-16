@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, buildView } from '../shared/pipeline.js';
-import { evaluateRealityCheck, parseBudget, parseDeadline } from '../shared/realityCheck.js';
+import {
+  evaluateRealityCheck,
+  formatRealityCheckForBrief,
+  parseBudget,
+  parseDeadline,
+} from '../shared/realityCheck.js';
 
 describe('Budget parser (B1)', () => {
   const cases: {
@@ -220,5 +225,29 @@ describe('Reality check verdicts and boundary cases (B4)', () => {
     expect(report.deadlineCheck.verdict).toBe('cannot_tell');
     expect(report.deadlineCheck.quote).toBe('Ideally before Diwali');
     expect(report.deadline.dateIso).toBeUndefined();
+  });
+
+  it('derives developer cut suggestions from largest effort items and formats labelled brief appendix (B5)', async () => {
+    const req =
+      'Build a 5 page website for my clinic with an order form and contact form. Budget is ₹30,000. Deadline is 12 December.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    const report = evaluateRealityCheck({
+      state,
+      view,
+      hourlyRate: 2000,
+      hoursPerWeek: 10,
+      today: TODAY,
+    });
+
+    expect(report.overall).toBe('conflict');
+    expect(report.suggestions.length).toBeGreaterThanOrEqual(2);
+    expect(report.suggestions[0]).toMatch(/^Suggestion \(for developer\): Consider moving/i);
+    expect(report.suggestions[0]).toContain('Multi-page website');
+
+    const appendix = formatRealityCheckForBrief(report);
+    expect(appendix).toContain('Estimate, not a requirement');
+    expect(appendix).toContain('Budget check [conflict]');
+    expect(appendix).toContain('Deadline check [conflict]');
   });
 });

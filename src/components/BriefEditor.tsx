@@ -32,6 +32,9 @@ export interface BriefEditorProps {
   onEditSection: (id: string, text: string) => void;
   onResetSection: (id: string) => void;
   onKeepManualEdit: (id: string) => void;
+  realityCheckAppendix?: string;
+  includeRealityCheck?: boolean;
+  onToggleIncludeRealityCheck?: (next: boolean) => void;
 }
 
 /** Result view: editable first-person written brief on top, structured evidence summary underneath. */
@@ -52,6 +55,9 @@ export function BriefEditor({
   onEditSection,
   onResetSection,
   onKeepManualEdit,
+  realityCheckAppendix,
+  includeRealityCheck = false,
+  onToggleIncludeRealityCheck,
 }: BriefEditorProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -72,11 +78,16 @@ export function BriefEditor({
     (line) => line !== 'No open questions.',
   );
 
-  const mailtoHref = buildMailtoHref(writtenBriefText, writtenBrief?.subject ?? 'Project brief');
+  const shareBriefText =
+    includeRealityCheck && realityCheckAppendix
+      ? `${writtenBriefText.trimEnd()}\n\n---\n${realityCheckAppendix}`
+      : writtenBriefText;
+
+  const mailtoHref = buildMailtoHref(shareBriefText, writtenBrief?.subject ?? 'Project brief');
 
   function handleWhatsApp() {
     setShareNotice(null);
-    const { url, truncated } = buildWhatsAppShare(writtenBriefText);
+    const { url, truncated } = buildWhatsAppShare(shareBriefText);
     if (truncated) {
       setShareNotice('This brief is long for a WhatsApp link, so a shortened version was opened. Use Copy for the full text.');
     }
@@ -88,9 +99,9 @@ export function BriefEditor({
 
   async function handleOpenGmail() {
     setShareNotice(null);
-    const { url, truncated } = buildGmailCompose(writtenBriefText, writtenBrief?.subject ?? 'Project brief');
+    const { url, truncated } = buildGmailCompose(shareBriefText, writtenBrief?.subject ?? 'Project brief');
     if (truncated) {
-      const copied = await copyToClipboard(writtenBriefText);
+      const copied = await copyToClipboard(shareBriefText);
       setShareNotice(
         copied
           ? 'Brief is long for a Gmail link — full text was copied to your clipboard so you can paste it in Gmail.'
@@ -140,7 +151,7 @@ export function BriefEditor({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <CopyButton label="Copy" variant="primary" getText={() => writtenBriefText} />
+            <CopyButton label="Copy" variant="primary" getText={() => shareBriefText} />
             <button
               type="button"
               onClick={handleWhatsApp}
@@ -243,6 +254,24 @@ export function BriefEditor({
                   fieldLabel="written brief"
                 />
               </div>
+              {onToggleIncludeRealityCheck && (
+                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-700">
+                  <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={includeRealityCheck}
+                      onChange={(e) => onToggleIncludeRealityCheck(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Include reality check in exported brief (Estimate, not a requirement)</span>
+                  </label>
+                  {includeRealityCheck && realityCheckAppendix && (
+                    <pre className="mt-2 whitespace-pre-wrap rounded border border-slate-200 bg-white p-2 font-sans text-[11px] leading-5 text-slate-600">
+                      {realityCheckAppendix}
+                    </pre>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>

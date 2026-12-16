@@ -14,6 +14,7 @@ export interface QuestionsPanelProps {
   /** AI-made answer options for one question, based on the client's first message. */
   optionsFor: (question: Question) => string[];
   onFinish: () => void;
+  focusQuestionId?: string | null;
 }
 
 /** The client questions, one at a time: read, pick an option or write, then go to the next. */
@@ -26,6 +27,7 @@ export function QuestionsPanel({
   onAnswerDecision,
   optionsFor,
   onFinish,
+  focusQuestionId,
 }: QuestionsPanelProps) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState('');
@@ -56,6 +58,15 @@ export function QuestionsPanel({
   useEffect(() => {
     setStep((s) => Math.min(s, Math.max(0, questions.length - 1)));
   }, [questions.length]);
+
+  useEffect(() => {
+    if (!focusQuestionId) return;
+    const idx = questions.findIndex((q) => q.id === focusQuestionId);
+    if (idx >= 0) {
+      setFinished(false);
+      setStep(idx);
+    }
+  }, [focusQuestionId, questions]);
 
   function moveTo(next: number) {
     setDraft('');

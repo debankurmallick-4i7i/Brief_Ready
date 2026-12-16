@@ -505,6 +505,7 @@ export interface RealityCheckReport {
   deadline: ParsedDeadline;
   budgetCheck: CheckAssessment;
   deadlineCheck: CheckAssessment;
+  suggestions: string[];
   estimateLabel: typeof ESTIMATE_LABEL;
   assumptions: string;
 }
@@ -695,6 +696,35 @@ function assessDeadline(
   };
 }
 
+function buildSuggestions(
+  overall: RealityVerdict,
+  effort: EffortEstimate,
+  budgetCheck: CheckAssessment,
+  deadlineCheck: CheckAssessment,
+  deadline: ParsedDeadline,
+): string[] {
+  if (overall !== 'conflict' && overall !== 'tight') return [];
+  const out: string[] = [];
+  const sorted = [...effort.items].sort((a, b) => b.maxHours - a.maxHours || b.minHours - a.minHours);
+  if (sorted.length >= 2) {
+    const largest = sorted[0];
+    out.push(
+      `Suggestion (for developer): Consider moving "${largest.label}" (${largest.minHours}–${largest.maxHours} hrs estimate) to phase 2 if budget or schedule cannot expand.`,
+    );
+  }
+  if (budgetCheck.verdict === 'conflict' || budgetCheck.verdict === 'tight') {
+    out.push(
+      'Suggestion (for developer): Propose a narrower phase-1 scope or ask whether the budget has flexibility.',
+    );
+  }
+  if (deadlineCheck.verdict === 'conflict' || deadlineCheck.verdict === 'tight') {
+    out.push(
+      `Suggestion (for developer): Confirm what must launch by ${deadline.dateIso ?? 'the first milestone'} vs what can follow in week 2.`,
+    );
+  }
+  return out;
+}
+
 /**
  * Pure rule-based reality check comparing confirmed scope against stated budget and deadline.
  * Never invents missing figures or rate defaults.
@@ -714,6 +744,8 @@ export function evaluateRealityCheck(input: RealityCheckInput): RealityCheckRepo
   else if (verdicts.includes('tight')) overall = 'tight';
   else if (verdicts.includes('fits')) overall = 'fits';
 
+  const suggestions = buildSuggestions(overall, effort, budgetCheck, deadlineCheck, deadline);
+
   return {
     overall,
     effort,
@@ -721,7 +753,23 @@ export function evaluateRealityCheck(input: RealityCheckInput): RealityCheckRepo
     deadline,
     budgetCheck,
     deadlineCheck,
+    suggestions,
     estimateLabel: ESTIMATE_LABEL,
     assumptions: ESTIMATE_ASSUMPTIONS,
   };
+}
+
+/** Format an optional planning appendix for brief export, always labelled as an estimate. */
+export function formatRealityCheckForBrief(report: RealityCheckReport): string {
+  const lines: string[] = [
+    `Planning reality check (${report.estimateLabel})`,
+    `Estimated effort: ${report.effort.totalMinHours}–${report.effort.totalMaxHours} hrs (${report.estimateLabel})`,
+    `Budget check [${report.budgetCheck.verdict}]: ${report.budgetCheck.reason}${report.budgetCheck.quote ? ` ("${report.budgetCheck.quote}")` : ''}`,
+    `Deadline check [${report.deadlineCheck.verdict}]: ${report.deadlineCheck.reason}${report.deadlineCheck.quote ? ` ("${report.deadlineCheck.quote}")` : ''}`,
+  ];
+  if (report.suggestions.length > 0) {
+    lines.push(...report.suggestions);
+  }
+  lines.push(`Assumptions: ${report.assumptions}`);
+  return lines.join('\n');
 }

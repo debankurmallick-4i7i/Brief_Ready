@@ -20,6 +20,7 @@ const loadQuestionsPanel = () => import('./components/QuestionsPanel').then((m) 
 const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ default: m.ReviewPanel }));
 const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
 const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
+const loadRealityCheckPanel = () => import('./components/RealityCheckPanel').then((m) => ({ default: m.RealityCheckPanel }));
 const loadMicButton = () => import('./components/MicButton');
 const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.resultsHelpers);
 
@@ -30,6 +31,7 @@ const QuestionsPanel = lazy(loadQuestionsPanel);
 const ReviewPanel = lazy(loadReviewPanel);
 const OriginalPanel = lazy(loadOriginalPanel);
 const BriefEditor = lazy(loadBriefEditor);
+const RealityCheckPanel = lazy(loadRealityCheckPanel);
 
 function StageFallback() {
   return (
@@ -100,6 +102,7 @@ export default function App() {
       void loadReviewPanel();
       void loadOriginalPanel();
       void loadBriefEditor();
+      void loadRealityCheckPanel();
       void loadMicButton();
     }, 350);
     return () => {
@@ -117,6 +120,10 @@ export default function App() {
   const briefGenId = useRef(0);
   const [resultsHelpers, setResultsHelpers] = useState<ResultsHelpers | null>(null);
   const [outputLang, setOutputLang] = useState<OutputLang>('en');
+  const [hourlyRate, setHourlyRate] = useState('');
+  const [hoursPerWeek, setHoursPerWeek] = useState('');
+  const [includeRealityInBrief, setIncludeRealityInBrief] = useState(false);
+  const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null);
 
   const live = useLiveFx();
   usePageScrollFx();
@@ -296,9 +303,23 @@ export default function App() {
   const clearShatter = useCallback(() => setShatter(0), []);
 
   function openTab(next: ResultTab) {
+    if (next !== 'questions') setFocusQuestionId(null);
     if (next === activeTab) return;
     setTabDirection(tabOrder.indexOf(next) < tabOrder.indexOf(activeTab) ? 'back' : 'forward');
     setActiveTab(next);
+  }
+
+  function jumpToDecisionQuestion(decisionId: 'budget' | 'deadline') {
+    if (state && view) {
+      const targetIds = new Set(
+        state.items.filter((i) => i.decisionId === decisionId).map((i) => i.id),
+      );
+      const q = roundQuestions.find(
+        (item) => item.targetDecisionId === decisionId || (item.targetItemId && targetIds.has(item.targetItemId)),
+      );
+      setFocusQuestionId(q ? q.id : null);
+    }
+    openTab('questions');
   }
 
   function openAbout() {
@@ -421,6 +442,9 @@ export default function App() {
     setAbout(createInitialAboutInfo(''));
     setAboutTouched(false);
     setOutputLang('en');
+    setHourlyRate('');
+    setHoursPerWeek('');
+    setIncludeRealityInBrief(false);
     briefGenId.current += 1;
     setWrittenBrief(null);
     setWrittenBriefText('');
@@ -434,6 +458,19 @@ export default function App() {
     setChosen({ style, platform });
     setBrowsingStyles(false);
   }
+
+  const realityAppendix = useMemo(() => {
+    if (!effectiveState || !view || !resultsHelpers) return '';
+    const r = Number(hourlyRate);
+    const h = Number(hoursPerWeek);
+    const report = resultsHelpers.evaluateRealityCheck({
+      state: effectiveState,
+      view,
+      hourlyRate: Number.isFinite(r) && r > 0 ? r : null,
+      hoursPerWeek: Number.isFinite(h) && h > 0 ? h : null,
+    });
+    return resultsHelpers.formatRealityCheckForBrief(report);
+  }, [effectiveState, view, resultsHelpers, hourlyRate, hoursPerWeek]);
 
   const reviewCount = view ? view.confirmed.length + view.unclear.length + view.missing.length : 0;
 
@@ -659,6 +696,7 @@ export default function App() {
                       onAnswerItem={(id, t) => applyClientAnswer({ itemId: id }, t)}
                       onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                       optionsFor={answerOptionsFor}
+                      focusQuestionId={focusQuestionId}
                       onFinish={() => openTab('review')}
                     />
                   </div>
@@ -676,6 +714,15 @@ export default function App() {
                         onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                         onFinish={() => openTab('brief')}
                       />
+                    <RealityCheckPanel
+                      state={effectiveState!}
+                      view={view}
+                      hourlyRate={hourlyRate}
+                      hoursPerWeek={hoursPerWeek}
+                      onChangeHourlyRate={setHourlyRate}
+                      onChangeHoursPerWeek={setHoursPerWeek}
+                      onJumpToDecision={jumpToDecisionQuestion}
+                    />
                     <OriginalPanel original={draftText.trim() || state.original} items={state.items} activeId={activeId} />
                   </div>
                 )}
@@ -703,6 +750,9 @@ export default function App() {
                       onEditSection={onEditSection}
                       onResetSection={onResetSection}
                       onKeepManualEdit={onKeepManualEdit}
+                      realityCheckAppendix={realityAppendix}
+                      includeRealityCheck={includeRealityInBrief}
+                      onToggleIncludeRealityCheck={setIncludeRealityInBrief}
                     />
                   </div>
                 )}
