@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseBudget, parseDeadline } from '../shared/realityCheck.js';
+import { analyze, buildView } from '../shared/pipeline.js';
+import { evaluateRealityCheck, parseBudget, parseDeadline } from '../shared/realityCheck.js';
 
 describe('Budget parser (B1)', () => {
   const cases: {
@@ -158,5 +159,66 @@ describe('Deadline parser with injectable today (B2)', () => {
 
     const none = parseDeadline('Build a website for my bakery.', TODAY);
     expect(none).toEqual({ status: 'none', soft: false, quote: null, start: null, end: null });
+  });
+});
+
+describe('Reality check verdicts and boundary cases (B4)', () => {
+  const TODAY = new Date(2026, 11, 1); // 2026-12-01
+
+  it('returns cannot_tell when rate or hours/week are empty even when explicit budget/deadline exist', async () => {
+    const req =
+      'Build a 5 page website for my clinic. Customers can order kits online. Budget is ₹25,000. Ready by 20 Dec.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    const report = evaluateRealityCheck({ state, view, today: TODAY });
+
+    expect(report.budgetCheck.verdict).toBe('cannot_tell');
+    expect(report.budgetCheck.reason).toMatch(/without your hourly rate/i);
+    expect(report.budgetCheck.quote).toBe('₹25,000');
+
+    expect(report.deadlineCheck.verdict).toBe('cannot_tell');
+    expect(report.deadlineCheck.reason).toMatch(/weekly hours/i);
+    expect(report.deadlineCheck.quote).toBe('by 20 Dec');
+  });
+
+  it('flags conflict, tight, and fits accurately across boundary rates and capacities', async () => {
+    const req =
+      'Build a 5 page website for my clinic with an order form. Budget is ₹50,000. Deadline is 20 December.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    // Estimate: web-multi-page (14-28) + web-ordering (10-24) = 24-52 hrs
+
+    // Conflict on both: ₹2500/hr -> min 60,000 > ₹50,000; 7 hrs/wk -> 24 hrs needs 24 days > 19 days
+    const conflict = evaluateRealityCheck({ state, view, hourlyRate: 2500, hoursPerWeek: 7, today: TODAY });
+    expect(conflict.overall).toBe('conflict');
+    expect(conflict.budgetCheck.verdict).toBe('conflict');
+    expect(conflict.deadlineCheck.verdict).toBe('conflict');
+
+    // Tight on both: ₹1500/hr -> min 36,000 <= 50,000 < max 78,000; 14 hrs/wk -> 12..26 days vs 19 days
+    const tight = evaluateRealityCheck({ state, view, hourlyRate: 1500, hoursPerWeek: 14, today: TODAY });
+    expect(tight.overall).toBe('tight');
+    expect(tight.budgetCheck.verdict).toBe('tight');
+    expect(tight.deadlineCheck.verdict).toBe('tight');
+
+    // Fits on both: ₹800/hr -> max 41,600 <= 50,000; 30 hrs/wk -> max 13 days <= 19 days
+    const fits = evaluateRealityCheck({ state, view, hourlyRate: 800, hoursPerWeek: 30, today: TODAY });
+    expect(fits.overall).toBe('fits');
+    expect(fits.budgetCheck.verdict).toBe('fits');
+    expect(fits.deadlineCheck.verdict).toBe('fits');
+  });
+
+  it('never invents numbers for vague or missing budget/deadline', async () => {
+    const req = 'Hey, I run a bakery and want a website. Ideally before Diwali, and cheap.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    const report = evaluateRealityCheck({ state, view, hourlyRate: 1000, hoursPerWeek: 25, today: TODAY });
+
+    expect(report.budgetCheck.verdict).toBe('cannot_tell');
+    expect(report.budgetCheck.quote).toBe('cheap');
+    expect(report.budget.min).toBeUndefined();
+
+    expect(report.deadlineCheck.verdict).toBe('cannot_tell');
+    expect(report.deadlineCheck.quote).toBe('Ideally before Diwali');
+    expect(report.deadline.dateIso).toBeUndefined();
   });
 });

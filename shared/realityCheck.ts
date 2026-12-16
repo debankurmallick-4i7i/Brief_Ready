@@ -1,4 +1,6 @@
+import { ESTIMATE_ASSUMPTIONS, ESTIMATE_LABEL, estimateEffort, type EffortEstimate } from './effortTable.js';
 import { FUZZY_DEADLINE, VAGUE_TERMS, findHedgeWord } from './rules.js';
+import type { AnalysisState, View } from './types.js';
 import { digitsToAscii } from './verify.js';
 
 export type CurrencyCode = 'INR' | 'USD' | 'EUR';
@@ -485,4 +487,241 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
   }
 
   return { status: 'none', soft: false, quote: null, start: null, end: null };
+}
+
+export type RealityVerdict = 'fits' | 'tight' | 'conflict' | 'cannot_tell';
+
+export interface CheckAssessment {
+  verdict: RealityVerdict;
+  reason: string;
+  quote: string | null;
+  relatedDecisionId: 'budget' | 'deadline';
+}
+
+export interface RealityCheckReport {
+  overall: RealityVerdict;
+  effort: EffortEstimate;
+  budget: ParsedBudget;
+  deadline: ParsedDeadline;
+  budgetCheck: CheckAssessment;
+  deadlineCheck: CheckAssessment;
+  estimateLabel: typeof ESTIMATE_LABEL;
+  assumptions: string;
+}
+
+export interface RealityCheckInput {
+  state: AnalysisState;
+  view: View;
+  hourlyRate?: number | null;
+  hoursPerWeek?: number | null;
+  today?: Date;
+}
+
+/** Combine original request with any confirmed client answers for budget/deadline parsing. */
+function effectiveBudgetParse(state: AnalysisState, view: View): ParsedBudget {
+  const fromOriginal = parseBudget(state.original);
+  if (fromOriginal.status === 'explicit') return fromOriginal;
+
+  const answeredBudget = view.confirmed.find(
+    (i) => i.source === 'client_answer' && (i.decisionId === 'budget' || i.category === 'budget'),
+  );
+  if (answeredBudget) {
+    const parsedAnswer = parseBudget(answeredBudget.claim);
+    if (parsedAnswer.status !== 'none') return parsedAnswer;
+  }
+  return fromOriginal;
+}
+
+function effectiveDeadlineParse(state: AnalysisState, view: View, today: Date): ParsedDeadline {
+  const fromOriginal = parseDeadline(state.original, today);
+  if (fromOriginal.status === 'explicit' || fromOriginal.status === 'relative') return fromOriginal;
+
+  const answeredDeadline = view.confirmed.find(
+    (i) => i.source === 'client_answer' && (i.decisionId === 'deadline' || i.category === 'deadline'),
+  );
+  if (answeredDeadline) {
+    const parsedAnswer = parseDeadline(answeredDeadline.claim, today);
+    if (parsedAnswer.status !== 'none') return parsedAnswer;
+  }
+  return fromOriginal;
+}
+
+function assessBudget(
+  budget: ParsedBudget,
+  effort: EffortEstimate,
+  hourlyRate?: number | null,
+): CheckAssessment {
+  if (budget.status === 'none') {
+    return {
+      verdict: 'cannot_tell',
+      reason: 'No budget was stated in the request.',
+      quote: null,
+      relatedDecisionId: 'budget',
+    };
+  }
+  if (budget.status === 'vague' || budget.status === 'ambiguous') {
+    return {
+      verdict: 'cannot_tell',
+      reason: budget.reason ?? 'The client gave no concrete budget figure.',
+      quote: budget.quote,
+      relatedDecisionId: 'budget',
+    };
+  }
+  if (effort.totalMaxHours === 0) {
+    return {
+      verdict: 'cannot_tell',
+      reason: 'No confirmed scope items exist yet to compare against the budget.',
+      quote: budget.quote,
+      relatedDecisionId: 'budget',
+    };
+  }
+  if (!hourlyRate || !Number.isFinite(hourlyRate) || hourlyRate <= 0) {
+    return {
+      verdict: 'cannot_tell',
+      reason: 'Budget cannot be compared without your hourly rate.',
+      quote: budget.quote,
+      relatedDecisionId: 'budget',
+    };
+  }
+  if (budget.currency === null) {
+    return {
+      verdict: 'cannot_tell',
+      reason: 'Budget has no currency unit, so it cannot be compared against your hourly rate without guessing.',
+      quote: budget.quote,
+      relatedDecisionId: 'budget',
+    };
+  }
+
+  const costMin = effort.totalMinHours * hourlyRate;
+  const costMax = effort.totalMaxHours * hourlyRate;
+  const bMin = budget.min ?? 0;
+  const bMax = budget.max ?? bMin;
+
+  if (bMax < costMin) {
+    return {
+      verdict: 'conflict',
+      reason: `Stated budget is below the low-end effort estimate (${effort.totalMinHours}–${effort.totalMaxHours} hrs at your rate).`,
+      quote: budget.quote,
+      relatedDecisionId: 'budget',
+    };
+  }
+  if (bMax < costMax || bMin < costMin) {
+    return {
+      verdict: 'tight',
+      reason: `Stated budget fits the lower end of the estimate (${effort.totalMinHours}–${effort.totalMaxHours} hrs) with little buffer.`,
+      quote: budget.quote,
+      relatedDecisionId: 'budget',
+    };
+  }
+  return {
+    verdict: 'fits',
+    reason: `Stated budget covers the full ${effort.totalMinHours}–${effort.totalMaxHours} hr estimate at your hourly rate.`,
+    quote: budget.quote,
+    relatedDecisionId: 'budget',
+  };
+}
+
+function assessDeadline(
+  deadline: ParsedDeadline,
+  effort: EffortEstimate,
+  hoursPerWeek?: number | null,
+): CheckAssessment {
+  if (deadline.status === 'none') {
+    return {
+      verdict: 'cannot_tell',
+      reason: 'No deadline was stated in the request.',
+      quote: null,
+      relatedDecisionId: 'deadline',
+    };
+  }
+  if (deadline.status === 'vague' || deadline.daysAvailable === undefined) {
+    return {
+      verdict: 'cannot_tell',
+      reason: deadline.reason ?? 'No fixed calendar date was stated.',
+      quote: deadline.quote,
+      relatedDecisionId: 'deadline',
+    };
+  }
+  if (deadline.daysAvailable <= 0) {
+    return {
+      verdict: 'conflict',
+      reason: 'The requested date has already passed or leaves no working days.',
+      quote: deadline.quote,
+      relatedDecisionId: 'deadline',
+    };
+  }
+  if (effort.totalMaxHours === 0) {
+    return {
+      verdict: 'cannot_tell',
+      reason: 'No confirmed scope items exist yet to compare against the deadline.',
+      quote: deadline.quote,
+      relatedDecisionId: 'deadline',
+    };
+  }
+  if (!hoursPerWeek || !Number.isFinite(hoursPerWeek) || hoursPerWeek <= 0) {
+    return {
+      verdict: 'cannot_tell',
+      reason: `Deadline is ${deadline.daysAvailable} days away${deadline.soft ? ' (soft/hedged)' : ''} — cannot be compared without your weekly hours.`,
+      quote: deadline.quote,
+      relatedDecisionId: 'deadline',
+    };
+  }
+
+  const daysNeededMin = Math.ceil((effort.totalMinHours / hoursPerWeek) * 7);
+  const daysNeededMax = Math.ceil((effort.totalMaxHours / hoursPerWeek) * 7);
+  const softNote = deadline.soft ? ' (soft/hedged target)' : '';
+
+  if (deadline.daysAvailable < daysNeededMin) {
+    return {
+      verdict: 'conflict',
+      reason: `Only ${deadline.daysAvailable} days available${softNote}, whereas ${effort.totalMinHours}–${effort.totalMaxHours} hrs needs about ${daysNeededMin}–${daysNeededMax} days at ${hoursPerWeek} hrs/week.`,
+      quote: deadline.quote,
+      relatedDecisionId: 'deadline',
+    };
+  }
+  if (deadline.daysAvailable < daysNeededMax || deadline.soft) {
+    return {
+      verdict: 'tight',
+      reason: `${deadline.daysAvailable} days available${softNote} sits close to the ${daysNeededMin}–${daysNeededMax} day estimate at ${hoursPerWeek} hrs/week.`,
+      quote: deadline.quote,
+      relatedDecisionId: 'deadline',
+    };
+  }
+  return {
+    verdict: 'fits',
+    reason: `${deadline.daysAvailable} days available covers the ${daysNeededMin}–${daysNeededMax} day estimate at ${hoursPerWeek} hrs/week.`,
+    quote: deadline.quote,
+    relatedDecisionId: 'deadline',
+  };
+}
+
+/**
+ * Pure rule-based reality check comparing confirmed scope against stated budget and deadline.
+ * Never invents missing figures or rate defaults.
+ */
+export function evaluateRealityCheck(input: RealityCheckInput): RealityCheckReport {
+  const today = input.today ?? new Date();
+  const effort = estimateEffort(input.state.projectType, input.view.confirmed);
+  const budget = effectiveBudgetParse(input.state, input.view);
+  const deadline = effectiveDeadlineParse(input.state, input.view, today);
+
+  const budgetCheck = assessBudget(budget, effort, input.hourlyRate);
+  const deadlineCheck = assessDeadline(deadline, effort, input.hoursPerWeek);
+
+  const verdicts = [budgetCheck.verdict, deadlineCheck.verdict];
+  let overall: RealityVerdict = 'cannot_tell';
+  if (verdicts.includes('conflict')) overall = 'conflict';
+  else if (verdicts.includes('tight')) overall = 'tight';
+  else if (verdicts.includes('fits')) overall = 'fits';
+
+  return {
+    overall,
+    effort,
+    budget,
+    deadline,
+    budgetCheck,
+    deadlineCheck,
+    estimateLabel: ESTIMATE_LABEL,
+    assumptions: ESTIMATE_ASSUMPTIONS,
+  };
 }
