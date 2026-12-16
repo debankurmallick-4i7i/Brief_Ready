@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { encodeAskLink, type EncodedClarifyLink } from '../../shared/clarifyLink';
 import { isNonAnswer } from '../../shared/pipeline';
+import { questionNumberInRound } from '../../shared/prioritise';
 import type { OutputLang, ProjectType, Question } from '../../shared/types';
 import { buildWhatsAppShare } from '../../shared/writtenBrief';
 import { CopyButton } from './CopyButton';
@@ -132,9 +133,9 @@ export function QuestionsPanel({
   }
 
   const options = current ? optionsFor(current) : [];
-  const number = current ? questionRound.indexOf(current) + 1 : 0;
-  const questionCount = questionRound.length;
-  const progress = total > 0 ? Math.round(number / questionCount * 100) : 100;
+  const number = questionNumberInRound(current, questionRound, index);
+  const questionCount = questionRound.length > 0 ? questionRound.length : total;
+  const progress = total > 0 && questionCount > 0 ? Math.min(100, Math.round((number / questionCount) * 100)) : 100;
 
   function createClientLinkNow() {
     if (creatingLink || !askId || questions.length === 0) return;

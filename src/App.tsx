@@ -222,7 +222,8 @@ export default function App() {
   const roundQuestions = questionRound
     .map((q) => {
       const key = q.targetItemId ? `i:${q.targetItemId}` : `d:${q.targetDecisionId}`;
-      return openByTarget.get(key) ?? null;
+      const open = openByTarget.get(key);
+      return open ? { ...open, id: q.id } : null;
     })
     .filter((q): q is Question => q !== null);
   const optionQuestions = JSON.stringify(roundQuestions.map((q) => q.text));
