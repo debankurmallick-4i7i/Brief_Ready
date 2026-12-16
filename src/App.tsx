@@ -5,6 +5,7 @@ import type { AnalysisState, OutputLang, Question } from '../shared/types';
 import { analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './lib/api';
 import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
+import type { MergeFeedback } from './components/QuestionsPanel';
 import { useLiveFx, usePageScrollFx } from './lib/effects';
 import { RequestInput } from './components/RequestInput';
 import { AlertIcon, CheckCircleIcon } from './components/Icons';
@@ -129,6 +130,9 @@ export default function App() {
   const [clarifyHash, setClarifyHash] = useState<string | null>(() =>
     typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? window.location.hash : null,
   );
+  const [mergeBusy, setMergeBusy] = useState(false);
+  const mergeBusyRef = useRef(false);
+  const [mergeFeedback, setMergeFeedback] = useState<MergeFeedback | null>(null);
 
   useEffect(() => {
     const syncHash = () => {
@@ -379,6 +383,10 @@ export default function App() {
       setWrittenBrief(null);
       setWrittenBriefText('');
       setWrittenBriefBusy(false);
+      setMergeFeedback(null);
+      setHourlyRate('');
+      setHoursPerWeek('');
+      setIncludeRealityInBrief(false);
       setWrittenBriefEdited(false);
       setWrittenBriefKey(null);
     } catch (e) {
@@ -409,7 +417,98 @@ export default function App() {
     setHistory((prev) => prev.slice(0, -1));
     setState(previous);
     setStaleEditedIds(new Set());
+    setMergeFeedback(null);
   }
+
+  const askId = useMemo(
+    () => (state && resultsHelpers ? resultsHelpers.computeBriefAskId(state.original, state.projectType) : ''),
+    [state, resultsHelpers],
+  );
+
+  const handleMergeReplyLink = useCallback(
+    async (rawInput: string, allowExpired = false) => {
+      if (!state || !view || !resultsHelpers || mergeBusyRef.current) return;
+      mergeBusyRef.current = true;
+      setMergeBusy(true);
+      try {
+        const expectedAskId = resultsHelpers.computeBriefAskId(state.original, state.projectType);
+        const decoded = await resultsHelpers.decodeClarifyLink(rawInput, {
+          expectedAskId,
+          allowExpired,
+        });
+        if (!decoded.ok) {
+          setMergeFeedback({
+            kind: decoded.code === 'expired' ? 'expired' : 'error',
+            message: decoded.message,
+            ...(decoded.code === 'expired' ? { rawInput } : {}),
+          });
+          return;
+        }
+        if (decoded.payload.kind !== 'reply') {
+          setMergeFeedback({
+            kind: 'error',
+            message: 'That is a client questions link, not a reply link. Send it to your client and paste the reply link they return.',
+          });
+          return;
+        }
+
+        const merged = resultsHelpers.mergeClarifyReply(state, decoded.payload);
+        if (merged.mergedCount === 0) {
+          setMergeFeedback({
+            kind: 'info',
+            message:
+              merged.skippedNonAnswers > 0
+                ? '0 answers merged — only "not sure" replies remained, keeping those decisions open.'
+                : '0 new answers merged (already up to date).',
+          });
+          return;
+        }
+
+        const nextView = resultsHelpers.buildView(merged.nextState, outputLang);
+        const changed = resultsHelpers.findChangedEditedSections(view.brief.sections, nextView.brief.sections, editedIds);
+        if (changed.length > 0) {
+          setStaleEditedIds((prev) => new Set([...prev, ...changed]));
+        }
+
+        const changedClaims = merged.nextState.items
+          .filter((it) => merged.changedItemIds.includes(it.id))
+          .map((it) => it.claim);
+
+        setHistory((prev) => [...prev, state]);
+        setState(merged.nextState);
+        if (merged.changedItemIds[0]) setActiveId(merged.changedItemIds[0]);
+        setMergeFeedback({
+          kind: 'success',
+          message: `${merged.mergedCount} answer${merged.mergedCount === 1 ? '' : 's'} merged into Confirmed.`,
+          changedClaims,
+        });
+      } finally {
+        mergeBusyRef.current = false;
+        setMergeBusy(false);
+      }
+    },
+    [state, view, resultsHelpers, outputLang, editedIds],
+  );
+
+  // Auto-detect and merge a reply #c= link opened while a brief review session is already open.
+  useEffect(() => {
+    if (!clarifyHash || !state || !resultsHelpers) return;
+    let cancelled = false;
+    void resultsHelpers.decodeClarifyLink(clarifyHash, { allowExpired: true }).then((res) => {
+      if (cancelled) return;
+      if (res.ok && res.payload.kind === 'reply') {
+        if (typeof window !== 'undefined' && window.location.hash) {
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+        }
+        setClarifyHash(null);
+        setActiveTab('questions');
+        void handleMergeReplyLink(clarifyHash);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [clarifyHash, state, resultsHelpers, handleMergeReplyLink]);
 
   function onEditSection(id: string, text: string) {
     setManualEdits((prev) => ({ ...prev, [id]: text.split('\n') }));
@@ -463,6 +562,8 @@ export default function App() {
     setHourlyRate('');
     setHoursPerWeek('');
     setIncludeRealityInBrief(false);
+    setMergeFeedback(null);
+    setClarifyHash(null);
     briefGenId.current += 1;
     setWrittenBrief(null);
     setWrittenBriefText('');
@@ -726,6 +827,13 @@ export default function App() {
                       onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                       optionsFor={answerOptionsFor}
                       focusQuestionId={focusQuestionId}
+                      askId={askId}
+                      projectType={state.projectType}
+                      outputLang={outputLang}
+                      originalText={state.original}
+                      mergeBusy={mergeBusy}
+                      mergeFeedback={mergeFeedback}
+                      onMergeReplyLink={handleMergeReplyLink}
                       onFinish={() => openTab('review')}
                     />
                   </div>
