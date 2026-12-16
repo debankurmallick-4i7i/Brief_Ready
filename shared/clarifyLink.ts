@@ -26,6 +26,7 @@ export interface ClarifyAskPayload {
   questions: ClarifyAskQuestion[];
   original?: string;
   omittedCount?: number;
+  /** Non-cryptographic corruption check (FNV-1a); anyone can recompute it. */
   sig: string;
 }
 
@@ -44,6 +45,7 @@ export interface ClarifyReplyPayload {
   askId: string;
   lang: OutputLang;
   answers: ClarifyReplyEntry[];
+  /** Non-cryptographic corruption check (FNV-1a); anyone can recompute it. */
   sig: string;
 }
 
@@ -51,7 +53,7 @@ export type ClarifyPayload = ClarifyAskPayload | ClarifyReplyPayload;
 
 export type ClarifyErrorCode =
   | 'malformed'
-  | 'tampered'
+  | 'corrupted'
   | 'unknown_version'
   | 'expired'
   | 'wrong_brief'
@@ -98,8 +100,9 @@ function sanitizePlainText(s: string): string {
   return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 }
 
-export function payloadSignature(payloadWithoutSig: Record<string, unknown>): string {
-  const canonical = canonicalJson(payloadWithoutSig);
+/** Non-cryptographic corruption check checksum (anyone can recompute it). */
+export function payloadChecksum(payloadWithoutChecksum: Record<string, unknown>): string {
+  const canonical = canonicalJson(payloadWithoutChecksum);
   return fnv1aHex(`briefready:clarify:v1:${canonical}`);
 }
 
@@ -246,7 +249,7 @@ export async function encodeAskLink(input: EncodeAskInput, baseUrl?: string): Pr
       ...(origText ? { original: origText } : {}),
       ...(omitted > 0 ? { omittedCount: omitted } : {}),
     };
-    return { ...base, sig: payloadSignature(base) };
+    return { ...base, sig: payloadChecksum(base) };
   };
 
   let includeOrig = input.includeOriginal ? input.original?.trim().slice(0, 1000) : undefined;
@@ -323,7 +326,7 @@ export async function encodeReplyLink(input: EncodeReplyInput, baseUrl?: string)
     lang: input.lang,
     answers: cleanAnswers,
   };
-  const payload: ClarifyReplyPayload = { ...base, sig: payloadSignature(base) };
+  const payload: ClarifyReplyPayload = { ...base, sig: payloadChecksum(base) };
   const token = await encodePayloadBytes(payload as unknown as Record<string, unknown>, input.forceUncompressed);
   return {
     token,
@@ -344,8 +347,8 @@ function isPlainRecord(v: unknown): v is Record<string, unknown> {
 
 /**
  * Decode and strictly validate (without Zod) a `#c=` clarify URL, hash, or token.
- * Produces distinct, actionable error states for malformed, tampered, unknown_version,
- * expired (>14 days, with override support), wrong_brief, and empty_answers.
+ * Produces distinct, actionable error states for malformed, corrupted (checksum mismatch),
+ * unknown_version, expired (>14 days, with override support), wrong_brief, and empty_answers.
  */
 export async function decodeClarifyLink(
   rawInput: string,
@@ -414,12 +417,12 @@ export async function decodeClarifyLink(
     };
   }
 
-  const { sig, ...withoutSig } = parsed;
-  if (typeof sig !== 'string' || sig !== payloadSignature(withoutSig)) {
+  const { sig, ...withoutChecksum } = parsed;
+  if (typeof sig !== 'string' || sig !== payloadChecksum(withoutChecksum)) {
     return {
       ok: false,
-      code: 'tampered',
-      message: 'This clarification link appears altered or corrupted after creation, so it was rejected.',
+      code: 'corrupted',
+      message: 'This clarification link failed its corruption check (damaged during copy or paste). Ask for a fresh link.',
     };
   }
 

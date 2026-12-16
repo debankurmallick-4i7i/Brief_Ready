@@ -10,7 +10,7 @@ import {
   MAX_CLARIFY_AGE_MS,
   MAX_CLARIFY_ANSWER_CHARS,
   MAX_CLARIFY_TOKEN_CHARS,
-  payloadSignature,
+  payloadChecksum,
 } from '../shared/clarifyLink.js';
 import { analyze, buildView, mergeClarifyReply } from '../shared/pipeline.js';
 import type { Question } from '../shared/types.js';
@@ -158,7 +158,7 @@ describe('Clarification link validation, error states, and fuzzing (C2)', () => 
     if (!resWrong.ok) expect(resWrong.code).toBe('wrong_brief');
 
     const replyEmptyBase = { v: 1, kind: 'reply', iat: Date.now(), askId, lang: 'en', answers: [{ questionId: 'q1', answer: '   ' }] };
-    const replyEmpty = encodeUncompressedForTest({ ...replyEmptyBase, sig: payloadSignature(replyEmptyBase) });
+    const replyEmpty = encodeUncompressedForTest({ ...replyEmptyBase, sig: payloadChecksum(replyEmptyBase) });
     const resEmpty = await decodeClarifyLink(replyEmpty);
     expect(resEmpty.ok).toBe(false);
     if (!resEmpty.ok) expect(resEmpty.code).toBe('empty_answers');
@@ -171,7 +171,7 @@ describe('Clarification link validation, error states, and fuzzing (C2)', () => 
       lang: 'en',
       answers: [{ questionId: 'q1', answer: 'x'.repeat(MAX_CLARIFY_ANSWER_CHARS + 1) }],
     };
-    const overLen = encodeUncompressedForTest({ ...overLenBase, sig: payloadSignature(overLenBase) });
+    const overLen = encodeUncompressedForTest({ ...overLenBase, sig: payloadChecksum(overLenBase) });
     const resOverLen = await decodeClarifyLink(overLen);
     expect(resOverLen.ok).toBe(false);
     if (!resOverLen.ok) expect(resOverLen.code).toBe('malformed');
@@ -200,7 +200,7 @@ describe('Clarification link validation, error states, and fuzzing (C2)', () => 
     expect(overridden.ok).toBe(true);
   });
 
-  it('rejects edited/tampered payloads and every truncated prefix cleanly without throwing', async () => {
+  it('rejects corrupted payloads via corruption check and every truncated prefix cleanly without throwing', async () => {
     const encoded = await encodeAskLink({
       askId,
       projectType: 'website',
@@ -210,8 +210,8 @@ describe('Clarification link validation, error states, and fuzzing (C2)', () => 
       forceUncompressed: true,
     });
 
-    // Tamper the JSON cleanly while keeping valid base64url + valid structure -> caught as `tampered`
-    const tamperedBase = {
+    // Mutate JSON while keeping valid base64url + structure -> caught by corruption check
+    const corruptedBase = {
       v: 1,
       kind: 'ask',
       iat: Date.now(),
@@ -221,10 +221,13 @@ describe('Clarification link validation, error states, and fuzzing (C2)', () => 
       lang: 'en',
       questions: [{ id: 'q1', text: 'Send $99999 instead' }],
     };
-    const tamperedLink = encodeUncompressedForTest({ ...tamperedBase, sig: '00000000' });
-    const resTamper = await decodeClarifyLink(tamperedLink);
-    expect(resTamper.ok).toBe(false);
-    if (!resTamper.ok) expect(resTamper.code).toBe('tampered');
+    const corruptedLink = encodeUncompressedForTest({ ...corruptedBase, sig: '00000000' });
+    const resCorrupt = await decodeClarifyLink(corruptedLink);
+    expect(resCorrupt.ok).toBe(false);
+    if (!resCorrupt.ok) {
+      expect(resCorrupt.code).toBe('corrupted');
+      expect(resCorrupt.message).toMatch(/corruption check/i);
+    }
 
     // Truncation & mutation fuzzing across both compressed and uncompressed tokens
     const comp = await encodeAskLink({
@@ -245,7 +248,7 @@ describe('Clarification link validation, error states, and fuzzing (C2)', () => 
         const flipped = `${token.slice(0, pos)}${token[pos] === 'A' ? 'B' : 'A'}${token.slice(pos + 1)}`;
         const res = await decodeClarifyLink(`#c=${flipped}`);
         expect(res.ok).toBe(false);
-        if (!res.ok) expect(['malformed', 'tampered']).toContain(res.code);
+        if (!res.ok) expect(['malformed', 'corrupted']).toContain(res.code);
       }
     }
   });
