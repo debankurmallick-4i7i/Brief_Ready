@@ -92,7 +92,13 @@ export function RealityCheckPanel({
     [state, view, rateNum, hoursNum],
   );
 
-  const currencyLabel = report.budget.currency ?? 'your currency';
+  const currencyLabel = report.budget.currency ?? '₹ / INR';
+  const ratePlaceholder =
+    report.budget.currency === 'USD'
+      ? 'e.g. $40 (optional)'
+      : report.budget.currency === 'EUR'
+        ? 'e.g. €35 (optional)'
+        : 'e.g. ₹1,500 (optional)';
 
   return (
     <section
@@ -133,7 +139,7 @@ export function RealityCheckPanel({
             inputMode="decimal"
             value={hourlyRate}
             onChange={(e) => onChangeHourlyRate(e.target.value)}
-            placeholder="e.g. 1500 (optional)"
+            placeholder={ratePlaceholder}
             className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm text-zinc-900 focus:border-indigo-600 focus:bg-white focus:outline-2 focus:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-indigo-400 dark:focus:bg-zinc-950 dark:focus:outline-indigo-400"
           />
         </label>

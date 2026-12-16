@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { encodeAskLink, type EncodedClarifyLink } from '../../shared/clarifyLink';
 import { isNonAnswer } from '../../shared/pipeline';
+import { detectClientCurrency } from '../../shared/questionBank';
 import { questionNumberInRound } from '../../shared/prioritise';
 import type { OutputLang, ProjectType, Question } from '../../shared/types';
 import { buildWhatsAppShare } from '../../shared/writtenBrief';
@@ -297,7 +298,12 @@ export function QuestionsPanel({
                         setDictated(false);
                         setHint(null);
                       }}
-                      placeholder="Pick an answer above, or write the client's exact words here…"
+                      placeholder={
+                        (current.targetDecisionId === 'budget' || /budget|বাজেট|बजट/iu.test(current.text)) &&
+                        (detectClientCurrency(originalText ?? '') === null || detectClientCurrency(originalText ?? '') === 'INR')
+                          ? 'Pick an answer above, or enter an amount in ₹ (e.g. ₹25,000 – ₹75,000)…'
+                          : "Pick an answer above, or write the client's exact words here…"
+                      }
                       className="block w-full resize-y bg-transparent px-3 pt-2.5 pb-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
                     />
                     <div className="border-t border-zinc-100 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/80">

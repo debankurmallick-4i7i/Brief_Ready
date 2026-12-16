@@ -34,12 +34,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (useAi) {
     try {
       const raw = await generateQuestionOptions(text, questions);
-      const options = normaliseQuestionOptions(raw, questions);
+      const options = normaliseQuestionOptions(raw, questions, text);
       if (options.length > 0) {
         res.setHeader('Cache-Control', 'no-store');
         res.setHeader('X-AI-Providers', availableProviders().join(','));
         const complete = questions.map((question) =>
-          options.find((entry) => entry.question === question) ?? localQuestionOptions([question])[0]);
+          options.find((entry) => entry.question === question) ?? localQuestionOptions([question], undefined, text)[0]);
         return res.status(200).json({ questions: complete, source: 'ai' });
       }
     } catch {
@@ -49,5 +49,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-AI-Providers', availableProviders().join(',') || 'none');
-  return res.status(200).json({ questions: localQuestionOptions(questions), source: useAi ? 'rules' : 'local' });
+  return res.status(200).json({ questions: localQuestionOptions(questions, undefined, text), source: useAi ? 'rules' : 'local' });
 }

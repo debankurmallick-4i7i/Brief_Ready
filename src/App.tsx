@@ -232,7 +232,7 @@ export default function App() {
         if (cancelled) return;
         const map = Object.fromEntries(
           resultsHelpers
-            .localQuestionOptions(questions, outputLang)
+            .localQuestionOptions(questions, outputLang, originalText)
             .map((entry) => [cacheKey(entry.question), entry.options]),
         );
         for (const entry of res.questions) map[cacheKey(entry.question)] = entry.options;
@@ -313,7 +313,7 @@ export default function App() {
   function answerOptionsFor(question: Question): string[] {
     if (!resultsHelpers) return [];
     const key = `${outputLang}:${resultsHelpers.questionKey(question.text)}`;
-    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text], outputLang)[0]?.options ?? [];
+    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text], outputLang, originalText)[0]?.options ?? [];
   }
 
   function openTab(next: ResultTab) {

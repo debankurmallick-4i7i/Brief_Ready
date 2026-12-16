@@ -325,7 +325,7 @@ export function parseBudget(text: string, options?: ParseBudgetOptions): ParsedB
       quote: hit.quote,
       start: hit.start,
       end: hit.end,
-      reason: `"${hit.quote}" has no currency or unit (e.g. ₹15,000 or $150), so we did not guess.`,
+      reason: `"${hit.quote}" has no currency or unit (e.g. ₹25,000 or ₹1,50,000), so we did not guess.`,
     };
   }
 

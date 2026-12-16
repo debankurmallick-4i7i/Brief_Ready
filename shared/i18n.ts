@@ -830,11 +830,19 @@ export const LOCAL_QUESTION_BANKS: TopicOptionsEntry[] = [
     },
   },
   {
+    test: /firm|flexible|range fixed|বাজেট.*(?:নির্দিষ্ট|কমবেশি)|बजट.*(?:तय|फिक्स)/iu,
+    options: {
+      en: ['Strict maximum', 'Slightly flexible (10–20%)', 'Flexible depending on scope', 'Open to phasing features', 'Not sure yet'],
+      bn: ['সর্বোচ্চ সীমা নির্দিষ্ট', 'সামান্য নমনীয় (১০–২০%)', 'কাজের পরিধি অনুযায়ী নমনীয়', 'ধাপে ধাপে করতে রাজি', 'এখনও ঠিক করিনি'],
+      hi: ['अधिकतम सीमा तय है', 'थोड़ा लचीला (१०–२०%)', 'काम के हिसाब से लचीला', 'चरणों में बनाने के लिए तैयार', 'अभी तय नहीं है'],
+    },
+  },
+  {
     test: /budget|cost|price|money|বাজেট|খরচ|দাম|টাকা|बजट|खर्च|कीमत|पैसा/iu,
     options: {
-      en: ['Under ₹20,000', '₹20,000 – ₹50,000', '₹50,000 – ₹1,00,000', 'Above ₹1,00,000', 'Not sure yet'],
-      bn: ['₹২০,০০০-এর নিচে', '₹২০,০০০ – ₹৫০,০০০', '₹৫০,০০০ – ₹১,০০,০০০', '₹১,০০,০০০-এর বেশি', 'এখনও ঠিক করিনি'],
-      hi: ['₹२०,००० से कम', '₹२०,००० – ₹५०,०००', '₹५०,००० – ₹१,००,०००', '₹१,००,००० से अधिक', 'अभी तय नहीं है'],
+      en: ['Under ₹25,000', '₹25,000 – ₹75,000', '₹75,000 – ₹1,50,000', 'Above ₹1,50,000', 'Not sure yet'],
+      bn: ['₹২৫,০০০-এর নিচে', '₹২৫,০০০ – ₹৭৫,০০০', '₹৭৫,০০০ – ₹১,৫০,০০০', '₹১,৫০,০০০-এর বেশি', 'এখনও ঠিক করিনি'],
+      hi: ['₹२५,००० से कम', '₹२५,००० – ₹७५,०००', '₹७५,००० – ₹१,५०,०००', '₹१,५०,००० से अधिक', 'अभी तय नहीं है'],
     },
   },
   {
@@ -934,3 +942,10 @@ export const LOCAL_QUESTION_BANKS: TopicOptionsEntry[] = [
     },
   },
 ];
+
+/** Currency-safe options when the client already stated a non-INR currency (never convert or replace with ₹). */
+export const BUDGET_PRESERVED_OPTIONS: Record<OutputLang, string[]> = {
+  en: ['Keep the exact budget I wrote', 'Flexible by 10–20%', 'Open to phasing features', 'Flexible depending on scope', 'Not sure yet'],
+  bn: ['আমি যে বাজেট লিখেছি সেটাই থাকবে', '১০–২০% নমনীয় হতে পারে', 'ধাপে ধাপে করতে রাজি', 'কাজের পরিধি অনুযায়ী নমনীয়', 'এখনও ঠিক করিনি'],
+  hi: ['जो बजट मैंने लिखा है वही रहेगा', '१०–२०% लचीला हो सकता है', 'चरणों में बनाने के लिए तैयार', 'काम के हिसाब से लचीला', 'अभी तय नहीं है'],
+};
