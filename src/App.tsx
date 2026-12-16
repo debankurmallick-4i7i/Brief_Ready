@@ -21,6 +21,7 @@ const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ 
 const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
 const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
 const loadRealityCheckPanel = () => import('./components/RealityCheckPanel').then((m) => ({ default: m.RealityCheckPanel }));
+const loadClarifyClientPage = () => import('./components/ClarifyClientPage').then((m) => ({ default: m.ClarifyClientPage }));
 const loadMicButton = () => import('./components/MicButton');
 const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.resultsHelpers);
 
@@ -32,6 +33,7 @@ const ReviewPanel = lazy(loadReviewPanel);
 const OriginalPanel = lazy(loadOriginalPanel);
 const BriefEditor = lazy(loadBriefEditor);
 const RealityCheckPanel = lazy(loadRealityCheckPanel);
+const ClarifyClientPage = lazy(loadClarifyClientPage);
 
 function StageFallback() {
   return (
@@ -124,6 +126,22 @@ export default function App() {
   const [hoursPerWeek, setHoursPerWeek] = useState('');
   const [includeRealityInBrief, setIncludeRealityInBrief] = useState(false);
   const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null);
+  const [clarifyHash, setClarifyHash] = useState<string | null>(() =>
+    typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? window.location.hash : null,
+  );
+
+  useEffect(() => {
+    const syncHash = () => {
+      if (typeof window === 'undefined') return;
+      if (/(?:^|[#?&])c=/.test(window.location.hash)) {
+        setClarifyHash(window.location.hash);
+      } else {
+        setClarifyHash(null);
+      }
+    };
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   const live = useLiveFx();
   usePageScrollFx();
@@ -474,7 +492,7 @@ export default function App() {
 
   const reviewCount = view ? view.confirmed.length + view.unclear.length + view.missing.length : 0;
 
-  const scene = state && view ? 'results' : intake;
+  const scene = clarifyHash && !state ? 'clarify' : state && view ? 'results' : intake;
   useEffect(() => { window.scrollTo(0, 0); }, [scene, activeTab]);
 
   const tabs: { id: ResultTab; label: string; count: number }[] = view
@@ -545,7 +563,18 @@ export default function App() {
       <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <Suspense fallback={<StageFallback />}>
         <div key={`scene-${scene}`} className="fx-scene">
-        {scene === 'intro' ? (
+        {scene === 'clarify' && clarifyHash ? (
+          <ClarifyClientPage
+            hash={clarifyHash}
+            onExitToApp={() => {
+              if (typeof window !== 'undefined' && window.location.hash) {
+                window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+              }
+              setClarifyHash(null);
+              setIntake('request');
+            }}
+          />
+        ) : scene === 'intro' ? (
           <section className="brand-intro relative" aria-label="BriefReady">
             <img src="/favicon.svg" alt="" /><h1 aria-label="BriefReady"><span>Brief</span><span>Ready</span></h1>
             <button type="button" aria-label="Next" className="absolute inset-0 cursor-pointer" onClick={() => revealIntake()} />

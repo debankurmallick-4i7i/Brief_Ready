@@ -132,10 +132,13 @@ function encodeUncompressedForTest(obj: Record<string, unknown>): string {
 describe('Clarification link validation, error states, and fuzzing (C2)', () => {
   const askId = computeBriefAskId('Bakery site', 'website');
 
-  it('never imports zod in clarifyLink.ts', () => {
-    const src = readFileSync(resolve(process.cwd(), 'shared/clarifyLink.ts'), 'utf8');
-    expect(src).not.toMatch(/zod/);
-    expect(src).not.toMatch(/dangerouslySetInnerHTML/);
+  it('never imports zod in clarifyLink.ts or uses dangerouslySetInnerHTML/fetch in ClarifyClientPage', () => {
+    const codecSrc = readFileSync(resolve(process.cwd(), 'shared/clarifyLink.ts'), 'utf8');
+    const pageSrc = readFileSync(resolve(process.cwd(), 'src/components/ClarifyClientPage.tsx'), 'utf8');
+    expect(codecSrc).not.toMatch(/zod/);
+    expect(codecSrc).not.toMatch(/dangerouslySetInnerHTML/);
+    expect(pageSrc).not.toMatch(/dangerouslySetInnerHTML/);
+    expect(pageSrc).not.toMatch(/\bfetch\s*\(/);
   });
 
   it('returns distinct actionable errors for unknown version, wrong brief, empty answers, and oversized caps', async () => {
