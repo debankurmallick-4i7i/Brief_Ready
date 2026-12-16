@@ -60,12 +60,12 @@ export function fallbackItems(original: string): Item[] {
     }
 
     const isHedged = Boolean(FUZZY_DEADLINE.test(nfcBody) || findHedgeWord(nfcBody));
-    const isRequest =
+    const hasDeliveryStatement =
       REQUEST_START.test(nfcBody) ||
       HINGLISH_REQUEST.test(nfcBody) ||
       INDIC_REQUEST.test(nfcBody) ||
-      CAPABILITY_STATEMENT.test(nfcBody) ||
-      (!isHedged && CONCRETE_STATEMENT.test(nfcBody));
+      CAPABILITY_STATEMENT.test(nfcBody);
+    const isRequest = hasDeliveryStatement || (!isHedged && CONCRETE_STATEMENT.test(nfcBody));
     if (!isRequest) continue;
 
     const rawQuote = s.text.replace(/[.!?\u0964\u0965]+$/, '');
@@ -76,9 +76,9 @@ export function fallbackItems(original: string): Item[] {
     const normalizedQuote = quote.normalize('NFC');
     const category: Category = FEATURE_CUE_RE.test(normalizedQuote)
       ? 'feature'
-      : /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€|\brs\.?/iu.test(normalizedQuote)
+      : !hasDeliveryStatement && /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€|\brs\.?/iu.test(normalizedQuote)
         ? 'budget'
-        : /deadline|within\s+\d+|in\s+\d+\s*(?:day|week|month)s?|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
+        : !hasDeliveryStatement && /deadline|within\s+\d+|in\s+\d+\s*(?:day|week|month)s?|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
           ? 'deadline'
           : 'deliverable';
     items.push({
