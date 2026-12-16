@@ -83,8 +83,23 @@ export function computeBriefAskId(original: string, projectType: ProjectType): s
   return fnv1aHex(`${projectType}\n${original.trim()}`);
 }
 
+function canonicalJson(val: unknown): string {
+  if (val === null || typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) return `[${val.map(canonicalJson).join(',')}]`;
+  const rec = val as Record<string, unknown>;
+  const keys = Object.keys(rec)
+    .filter((k) => rec[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(rec[k])}`).join(',')}}`;
+}
+
+function sanitizePlainText(s: string): string {
+  // Strip ASCII control characters except tab and newline; JSX escapes HTML automatically on render.
+  return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+}
+
 export function payloadSignature(payloadWithoutSig: Record<string, unknown>): string {
-  const canonical = JSON.stringify(payloadWithoutSig);
+  const canonical = canonicalJson(payloadWithoutSig);
   return fnv1aHex(`briefready:clarify:v1:${canonical}`);
 }
 
@@ -477,12 +492,12 @@ export async function decodeClarifyLink(
           if (opt.trim()) options.push(opt.trim());
         }
       }
-      questions.push({
-        id: q.id,
-        ...(q.targetItemId ? { targetItemId: q.targetItemId } : {}),
-        ...(q.targetDecisionId ? { targetDecisionId: q.targetDecisionId } : {}),
-        text: q.text,
-        ...(options && options.length > 0 ? { options } : {}),
+        questions.push({
+        id: sanitizePlainText(q.id),
+        ...(q.targetItemId ? { targetItemId: sanitizePlainText(q.targetItemId) } : {}),
+        ...(q.targetDecisionId ? { targetDecisionId: sanitizePlainText(q.targetDecisionId) } : {}),
+        text: sanitizePlainText(q.text),
+        ...(options && options.length > 0 ? { options: options.map(sanitizePlainText) } : {}),
       });
     }
 
@@ -496,10 +511,10 @@ export async function decodeClarifyLink(
       iat: parsed.iat,
       askId: parsed.askId,
       projectType: parsed.projectType as ProjectType,
-      projectTitle: parsed.projectTitle,
+      projectTitle: sanitizePlainText(parsed.projectTitle),
       lang: parsed.lang as OutputLang,
       questions,
-      ...(typeof parsed.original === 'string' ? { original: parsed.original } : {}),
+      ...(typeof parsed.original === 'string' ? { original: sanitizePlainText(parsed.original) } : {}),
       ...(typeof parsed.omittedCount === 'number' ? { omittedCount: parsed.omittedCount } : {}),
       sig,
     };
@@ -525,13 +540,13 @@ export async function decodeClarifyLink(
       if (a.targetDecisionId !== undefined && (typeof a.targetDecisionId !== 'string' || a.targetDecisionId.length > 60)) {
         return { ok: false, code: 'malformed', message: 'Reply target metadata is invalid.' };
       }
-      const trimmedAnswer = a.answer.trim();
+      const trimmedAnswer = sanitizePlainText(a.answer).trim();
       if (trimmedAnswer) {
         answers.push({
-          questionId: a.questionId,
-          ...(a.targetItemId ? { targetItemId: a.targetItemId } : {}),
-          ...(a.targetDecisionId ? { targetDecisionId: a.targetDecisionId } : {}),
-          ...(typeof a.questionText === 'string' ? { questionText: a.questionText.slice(0, 200) } : {}),
+          questionId: sanitizePlainText(a.questionId),
+          ...(a.targetItemId ? { targetItemId: sanitizePlainText(a.targetItemId) } : {}),
+          ...(a.targetDecisionId ? { targetDecisionId: sanitizePlainText(a.targetDecisionId) } : {}),
+          ...(typeof a.questionText === 'string' ? { questionText: sanitizePlainText(a.questionText).slice(0, 200) } : {}),
           answer: trimmedAnswer,
         });
       }
