@@ -20,7 +20,7 @@
 
 ## Reviewer Rating Checklist (Improvement B — Manual Team Rating)
 
-Rate each gold-set request by hand after reviewing `docs/reality-results.md`:
+Rate each gold-set request by hand after reviewing `docs/reality-results.md` (do not pre-fill or claim usefulness scores until scored by the team):
 
 | ID | Budget Match Accurate? (Y/N) | Deadline Match Accurate? (Y/N) | Effort Range Reasonable? (1–5) | Suggestions Useful? (1–5) | Reviewer Notes |
 |---|---|---|---|---|---|
@@ -44,3 +44,9 @@ Rate each gold-set request by hand after reviewing `docs/reality-results.md`:
 | g18 | | | | | |
 | g19 | | | | | |
 | g20 | | | | | |
+| g21 | | | | | |
+| g22 | | | | | |
+| g23 | | | | | |
+| g24 | | | | | |
+| g25 | | | | | |
+| g26 | | | | | |
