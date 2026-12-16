@@ -119,6 +119,79 @@ export function projectSummaryToMarkdown(sections: BriefSection[]): string {
   return briefToMarkdown({ sections: selected });
 }
 
+export type StructuredLineBlock =
+  | { kind: 'heading'; text: string }
+  | { kind: 'bullet'; text: string }
+  | { kind: 'numbered'; index: string; text: string }
+  | { kind: 'text'; text: string };
+
+/** Parse raw or markdown-prefixed lines into clean display blocks with no visible # or - symbols. */
+export function parseStructuredLines(lines: readonly string[]): StructuredLineBlock[] {
+  const out: StructuredLineBlock[] = [];
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const headingMatch = trimmed.match(/^#{1,6}\s+(.+)$/);
+    if (headingMatch) {
+      out.push({ kind: 'heading', text: headingMatch[1].trim() });
+      continue;
+    }
+    const bulletMatch = trimmed.match(/^(?:[-*+•]|\[\s?\])\s+(.+)$/);
+    if (bulletMatch) {
+      out.push({ kind: 'bullet', text: bulletMatch[1].trim() });
+      continue;
+    }
+    const numMatch = trimmed.match(/^(\d+)\.\s+(.+)$/);
+    if (numMatch) {
+      out.push({ kind: 'numbered', index: numMatch[1], text: numMatch[2].trim() });
+      continue;
+    }
+    out.push({ kind: 'text', text: trimmed });
+  }
+  return out;
+}
+
+/** Convert markdown headings/bullets/emphasis into clean plain text suitable for Gmail and WhatsApp. */
+export function stripMarkdownForPlainText(text: string): string {
+  return text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => {
+      const heading = line.match(/^\s*#{1,6}\s+(.+)$/);
+      if (heading) return heading[1].trim();
+      if (/^\s*(?:---|___|\*\*\*)\s*$/.test(line)) return '';
+      const bullet = line.match(/^\s*(?:[-*+]\s+|\[\s?\]\s+)(.+)$/);
+      if (bullet) return `• ${bullet[1].trim()}`;
+      return line;
+    })
+    .join('\n')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/__([^_\n]+)__/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Clean plain-text summary for Gmail and WhatsApp without markdown # or - syntax. */
+export function projectSummaryToPlainText(sections: BriefSection[]): string {
+  const summary = sections.find((section) => section.id === 'summary');
+  const style = sections.find((section) => section.id === 'style');
+  const blocks: string[] = [];
+  if (summary) {
+    const items = parseStructuredLines(summary.lines).map((b) =>
+      b.kind === 'heading' ? b.text : b.kind === 'numbered' ? `${b.index}. ${b.text}` : `• ${b.text}`,
+    );
+    if (items.length) blocks.push(`${summary.title}\n${items.join('\n')}`);
+  }
+  if (style) {
+    const items = parseStructuredLines(style.lines).map((b) =>
+      b.kind === 'heading' ? b.text : b.kind === 'numbered' ? `${b.index}. ${b.text}` : `• ${b.text}`,
+    );
+    if (items.length) blocks.push(`${style.title}\n${items.join('\n')}`);
+  }
+  return blocks.join('\n\n');
+}
+
 /** Keep user-edited sections when the brief is regenerated after answering questions. */
 export function mergeBriefSections(
   generated: BriefSection[],

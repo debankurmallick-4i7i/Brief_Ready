@@ -1,5 +1,9 @@
 import { useRef, useState } from 'react';
-import { projectSummaryToMarkdown } from '../../shared/render';
+import {
+  parseStructuredLines,
+  projectSummaryToPlainText,
+  stripMarkdownForPlainText,
+} from '../../shared/render';
 import type { BriefSection } from '../../shared/types';
 import {
   buildGmailCompose,
@@ -68,7 +72,7 @@ export function BriefEditor({
   const writtenRef = useRef<HTMLTextAreaElement>(null);
   const sectionRef = useRef<HTMLTextAreaElement>(null);
 
-  const summaryText = projectSummaryToMarkdown(sections);
+  const summaryText = projectSummaryToPlainText(sections);
 
   const summaryLines = sections.find((s) => s.id === 'summary')?.lines ?? [];
   const confirmedLines = (sections.find((s) => s.id === 'confirmed')?.lines ?? []).filter(
@@ -78,10 +82,11 @@ export function BriefEditor({
     (line) => line !== 'No open questions.',
   );
 
-  const shareBriefText =
+  const rawShareText =
     includeRealityCheck && realityCheckAppendix
-      ? `${writtenBriefText.trimEnd()}\n\n---\n${realityCheckAppendix}`
+      ? `${writtenBriefText.trimEnd()}\n\n${realityCheckAppendix}`
       : writtenBriefText;
+  const shareBriefText = stripMarkdownForPlainText(rawShareText);
 
   const mailtoHref = buildMailtoHref(shareBriefText, writtenBrief?.subject ?? 'Project brief');
 
@@ -325,9 +330,11 @@ export function BriefEditor({
             <h4 className="ui-header-divider text-sm font-semibold text-zinc-900 dark:text-zinc-100">Brief at a glance</h4>
             <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
               <div>
-                <ul className="space-y-1 text-sm text-zinc-800 dark:text-zinc-200">
-                  {summaryLines.map((line, i) => (
-                    <li key={i}>{line}</li>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-800 dark:text-zinc-200">
+                  {parseStructuredLines(summaryLines).map((block, i) => (
+                    <li key={i} className={block.kind === 'heading' ? 'list-none -ml-5 font-semibold text-zinc-900 dark:text-zinc-100' : undefined}>
+                      {block.text}
+                    </li>
                   ))}
                 </ul>
                 <p className="mt-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">
@@ -335,11 +342,15 @@ export function BriefEditor({
                   question{openQuestions.length === 1 ? '' : 's'}
                 </p>
                 {confirmedLines.length > 0 && (
-                  <ul className="mt-2 space-y-1 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
-                    {confirmedLines.slice(0, 6).map((line, i) => (
-                      <li key={i}>• {line}</li>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
+                    {parseStructuredLines(confirmedLines.slice(0, 6)).map((block, i) => (
+                      <li key={i}>{block.text}</li>
                     ))}
-                    {confirmedLines.length > 6 && <li>• and {confirmedLines.length - 6} more in the sections below</li>}
+                    {confirmedLines.length > 6 && (
+                      <li className="list-none -ml-5 text-zinc-500 dark:text-zinc-400">
+                        and {confirmedLines.length - 6} more in the sections below
+                      </li>
+                    )}
                   </ul>
                 )}
               </div>
@@ -513,13 +524,77 @@ export function BriefEditor({
                         </button>
                       </div>
                     </div>
+                  ) : s.id === 'original' ? (
+                    <div className="mt-3 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                      <p className="whitespace-pre-wrap rounded-lg border border-[#D4D4D8] bg-white p-3 font-mono text-xs dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-200">
+                        {s.lines.join('\n')}
+                      </p>
+                    </div>
                   ) : (
-                    <div className="mt-2 space-y-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-                      {s.lines.map((line, i) => (
-                        <p key={i} className={s.id === 'original' ? 'whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200' : ''}>
-                          {line}
-                        </p>
-                      ))}
+                    <div className="mt-3 space-y-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                      {(() => {
+                        const blocks = parseStructuredLines(s.lines);
+                        const nodes: React.ReactNode[] = [];
+                        let idx = 0;
+                        while (idx < blocks.length) {
+                          const cur = blocks[idx];
+                          if (cur.kind === 'heading') {
+                            nodes.push(
+                              <h5 key={`h-${idx}`} className="pt-1 text-xs font-semibold uppercase tracking-wide text-zinc-800 dark:text-zinc-200">
+                                {cur.text}
+                              </h5>,
+                            );
+                            idx++;
+                          } else if (cur.kind === 'bullet') {
+                            const listItems: string[] = [];
+                            const startIdx = idx;
+                            while (idx < blocks.length && blocks[idx].kind === 'bullet') {
+                              listItems.push(blocks[idx].text);
+                              idx++;
+                            }
+                            nodes.push(
+                              <ul key={`ul-${startIdx}`} className="list-disc space-y-1 pl-5">
+                                {listItems.map((txt, li) => (
+                                  <li key={li}>{txt}</li>
+                                ))}
+                              </ul>,
+                            );
+                          } else if (cur.kind === 'numbered') {
+                            const listItems: string[] = [];
+                            const startIdx = idx;
+                            while (idx < blocks.length && blocks[idx].kind === 'numbered') {
+                              listItems.push(blocks[idx].text);
+                              idx++;
+                            }
+                            nodes.push(
+                              <ol key={`ol-${startIdx}`} className="list-decimal space-y-1 pl-5">
+                                {listItems.map((txt, li) => (
+                                  <li key={li}>{txt}</li>
+                                ))}
+                              </ol>,
+                            );
+                          } else {
+                            const textItems: string[] = [];
+                            const startIdx = idx;
+                            while (idx < blocks.length && blocks[idx].kind === 'text') {
+                              textItems.push(blocks[idx].text);
+                              idx++;
+                            }
+                            if (textItems.length > 1 || ['summary', 'confirmed', 'unclear', 'missing', 'style'].includes(s.id)) {
+                              nodes.push(
+                                <ul key={`tl-${startIdx}`} className="list-disc space-y-1 pl-5">
+                                  {textItems.map((txt, li) => (
+                                    <li key={li}>{txt}</li>
+                                  ))}
+                                </ul>,
+                              );
+                            } else {
+                              nodes.push(<p key={`p-${startIdx}`}>{textItems[0]}</p>);
+                            }
+                          }
+                        }
+                        return nodes;
+                      })()}
                       {s.id === 'references' && designReferenceImages.length > 0 && (
                         <ul className="mt-3 grid gap-2 sm:grid-cols-3">
                           {designReferenceImages.map((img) => (
