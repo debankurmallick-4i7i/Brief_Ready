@@ -1,5 +1,5 @@
 import { getI18n, type OutputLang } from './i18n.js';
-import type { Decision, Item, Question } from './types.js';
+import type { Decision, Item, MissingDecision, Question } from './types.js';
 
 const MAX_QUESTIONS = 7;
 const ASK_FIRST = 3;
@@ -62,8 +62,13 @@ function localizeRuleQuestion(item: Item, checklist: Decision[], lang: OutputLan
   return base || getI18n(lang).defaultUnclearQuestion(item.quote ?? item.claim);
 }
 
-/** Rank follow-ups grounded in the request. The general checklist remains in Review. */
-export function prioritise(unclear: Item[], checklist: Decision[], lang: OutputLang = 'en'): Question[] {
+/** Rank follow-ups grounded in the request, plus Missing checklist questions when rule mode ran. */
+export function prioritise(
+  unclear: Item[],
+  checklist: Decision[],
+  lang: OutputLang = 'en',
+  missing: MissingDecision[] = [],
+): Question[] {
   const t = getI18n(lang);
   const weightOf = (id?: string) => checklist.find((d) => d.id === id)?.weight ?? 2;
   const raw: Omit<Question, 'tier' | 'id'>[] = [];
@@ -81,6 +86,13 @@ export function prioritise(unclear: Item[], checklist: Decision[], lang: OutputL
     seen.add(text);
     if (i.decisionId) seenDecisions.add(i.decisionId);
     raw.push({ text, weight: weightOf(i.decisionId), targetItemId: i.id });
+  }
+
+  for (const m of missing) {
+    if (seen.has(m.question) || seenDecisions.has(m.decisionId)) continue;
+    seen.add(m.question);
+    seenDecisions.add(m.decisionId);
+    raw.push({ text: m.question, weight: m.weight, targetDecisionId: m.decisionId });
   }
 
   return raw

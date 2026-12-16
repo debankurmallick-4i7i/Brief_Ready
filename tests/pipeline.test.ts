@@ -32,6 +32,18 @@ describe('pipeline with no AI (fallback)', () => {
     expect(view.questions.length).toBeLessThanOrEqual(7);
     expect(view.questions[0].text).toMatch(/date/i);
   });
+  it('asks about missing decisions in rule mode when no vague terms appear, and settles Budget and timeframe', async () => {
+    const req = 'I need a website for my bakery. cakes at Rs 500 each, budget is Rs 20,000. Need it in 3 weeks.';
+    const state = await analyze(req);
+    expect(state.mode).toBe('fallback');
+    const view = buildView(state);
+    expect(view.missing.some((m) => m.decisionId === 'budget')).toBe(false);
+    expect(view.missing.some((m) => m.decisionId === 'deadline')).toBe(false);
+    expect(view.confirmed.some((i) => i.quote?.includes('budget is Rs 20,000'))).toBe(true);
+    expect(view.missing.length).toBeGreaterThan(0);
+    expect(view.questions.length).toBeGreaterThan(0);
+    expect(view.questions.some((q) => q.targetDecisionId === view.missing[0].decisionId)).toBe(true);
+  });
 });
 
 describe('pipeline with a model', () => {
@@ -58,7 +70,6 @@ describe('pipeline with a model', () => {
       items: [{ kind: 'confirmed', category: 'deliverable', quote, claim: quote }],
     }));
     expect(buildView(state).questions).toEqual([]);
-    expect(buildView(await analyze(quote)).questions).toEqual([]);
   });
 
   it('survives a model that returns garbage', async () => {

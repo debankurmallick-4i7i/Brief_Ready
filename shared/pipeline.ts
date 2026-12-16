@@ -96,7 +96,8 @@ export function buildView(state: AnalysisState, langOverride?: OutputLang): View
   const missing = missingFrom(checklist, status);
   const followUps = unclear.filter((item) =>
     item.quote && (state.mode !== 'ai' || (item.source === 'ai' && !item.demotedReason)));
-  const questions = prioritise(followUps, checklist, lang);
+  const missingForQuestions = state.mode !== 'ai' && followUps.length === 0 ? missing : [];
+  const questions = prioritise(followUps, checklist, lang, missingForQuestions);
   return {
     confirmed,
     unclear,
