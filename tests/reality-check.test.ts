@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBudget } from '../shared/realityCheck.js';
+import { parseBudget, parseDeadline } from '../shared/realityCheck.js';
 
 describe('Budget parser (B1)', () => {
   const cases: {
@@ -107,4 +107,56 @@ describe('Budget parser (B1)', () => {
       }
     });
   }
+});
+
+describe('Deadline parser with injectable today (B2)', () => {
+  const TODAY = new Date(2026, 11, 1); // 2026-12-01
+
+  it('parses absolute calendar dates ("by 20 Dec", "20/12/2026", ISO, Indic)', () => {
+    const r1 = parseDeadline('Need the site ready by 20 Dec.', TODAY);
+    expect(r1).toMatchObject({ status: 'explicit', dateIso: '2026-12-20', daysAvailable: 19, soft: false });
+    expect('Need the site ready by 20 Dec.'.slice(r1.start!, r1.end!)).toBe(r1.quote);
+
+    const r2 = parseDeadline('Launch deadline: 20/12/2026.', TODAY);
+    expect(r2).toMatchObject({ status: 'explicit', dateIso: '2026-12-20', daysAvailable: 19, soft: false });
+
+    const r3 = parseDeadline('डेडलाइन २० दिसंबर है।', TODAY);
+    expect(r3).toMatchObject({ status: 'explicit', dateIso: '2026-12-20', daysAvailable: 19, soft: false });
+
+    // Wraps to next year if month/day without year is already past relative to TODAY
+    const r4 = parseDeadline('Ready by 15 Jan.', TODAY);
+    expect(r4).toMatchObject({ status: 'explicit', dateIso: '2027-01-15', daysAvailable: 45, soft: false });
+  });
+
+  it('parses relative deadlines against fixed today', () => {
+    const r1 = parseDeadline('Launch in 2 weeks.', TODAY);
+    expect(r1).toMatchObject({ status: 'relative', dateIso: '2026-12-15', daysAvailable: 14, soft: false });
+
+    const r2 = parseDeadline('Maybe ready by next month.', TODAY);
+    expect(r2).toMatchObject({ status: 'soft', dateIso: '2027-01-01', daysAvailable: 31, soft: true });
+
+    const r3 = parseDeadline('काम १० दिनों में चाहिए।', TODAY);
+    expect(r3).toMatchObject({ status: 'relative', dateIso: '2026-12-11', daysAvailable: 10, soft: false });
+  });
+
+  it('reports hedged dates as soft and fuzzy/ASAP deadlines as vague without inventing dates', () => {
+    const soft = parseDeadline('Target launch ideally by 20 Dec.', TODAY);
+    expect(soft.status).toBe('soft');
+    expect(soft.soft).toBe(true);
+    expect(soft.dateIso).toBe('2026-12-20');
+    expect(soft.quote).toContain('ideally by 20 Dec');
+
+    const fuzzy = parseDeadline('Need it before Diwali.', TODAY);
+    expect(fuzzy.status).toBe('vague');
+    expect(fuzzy.soft).toBe(true);
+    expect(fuzzy.dateIso).toBeUndefined();
+    expect(fuzzy.quote).toBe('before Diwali');
+
+    const asap = parseDeadline('Build it as soon as possible.', TODAY);
+    expect(asap.status).toBe('vague');
+    expect(asap.dateIso).toBeUndefined();
+
+    const none = parseDeadline('Build a website for my bakery.', TODAY);
+    expect(none).toEqual({ status: 'none', soft: false, quote: null, start: null, end: null });
+  });
 });

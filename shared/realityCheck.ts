@@ -1,4 +1,4 @@
-import { VAGUE_TERMS } from './rules.js';
+import { FUZZY_DEADLINE, VAGUE_TERMS, findHedgeWord } from './rules.js';
 import { digitsToAscii } from './verify.js';
 
 export type CurrencyCode = 'INR' | 'USD' | 'EUR';
@@ -200,4 +200,289 @@ export function parseBudget(text: string): ParsedBudget {
   }
 
   return { status: 'none', quote: null, start: null, end: null };
+}
+
+export interface ParsedDeadline {
+  status: 'explicit' | 'relative' | 'soft' | 'vague' | 'none';
+  dateIso?: string;
+  daysAvailable?: number;
+  soft: boolean;
+  quote: string | null;
+  start: number | null;
+  end: number | null;
+  reason?: string;
+}
+
+const MONTHS: Record<string, number> = {
+  jan: 0, january: 0, 'জানুয়ারি': 0, 'जनवरी': 0,
+  feb: 1, february: 1, 'ফেব্রুয়ারি': 1, 'फरवरी': 1, 'फ़रवरी': 1,
+  mar: 2, march: 2, 'মার্চ': 2, 'मार्च': 2,
+  apr: 3, april: 3, 'এপ্রিল': 3, 'अप्रैल': 3,
+  may: 4, 'মে': 4, 'मई': 4,
+  jun: 5, june: 5, 'জুন': 5, 'जून': 5,
+  jul: 6, july: 6, 'জুলাই': 6, 'जुलाई': 6,
+  aug: 7, august: 7, 'আগস্ট': 7, 'अगस्त': 7,
+  sep: 8, sept: 8, september: 8, 'সেপ্টেম্বর': 8, 'सितंबर': 8,
+  oct: 9, october: 9, 'অক্টোবর': 9, 'अक्टूबर': 9,
+  nov: 10, november: 10, 'নভেম্বর': 10, 'नवंबर': 10,
+  dec: 11, december: 11, 'ডিসেম্বর': 11, 'दिसंबर': 11,
+};
+
+const WEEKDAYS: Record<string, number> = {
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
+};
+
+function startOfLocalDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function toIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function diffDays(from: Date, to: Date): number {
+  const msPerDay = 86_400_000;
+  return Math.round((startOfLocalDay(to).getTime() - startOfLocalDay(from).getTime()) / msPerDay);
+}
+
+function resolveCalendarDate(year: number | undefined, monthIdx: number, day: number, today: Date): Date | null {
+  if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return null;
+  const baseYear = year ?? today.getFullYear();
+  let candidate = new Date(baseYear, monthIdx, day);
+  if (candidate.getMonth() !== monthIdx || candidate.getDate() !== day) return null;
+  if (year === undefined && candidate < startOfLocalDay(today)) {
+    candidate = new Date(baseYear + 1, monthIdx, day);
+    if (candidate.getMonth() !== monthIdx || candidate.getDate() !== day) return null;
+  }
+  return candidate;
+}
+
+const MONTH_NAME_LIST = Object.keys(MONTHS)
+  .sort((a, b) => b.length - a.length)
+  .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .join('|');
+
+const LB = '(?<![\\p{L}\\p{M}\\p{N}])';
+const RB = '(?![\\p{L}\\p{M}\\p{N}])';
+const HEDGE_PRE_RE =
+  /(?:(?:ideally|preferably|around|roughly|hopefully|maybe|perhaps|possibly|সম্ভবত|হয়তো|আনুমানিক|প্রায়|शायद|लगभग|तकरीबन|करीब)\s+(?:(?:ready|needed|finished|launched|done|live)\s+)?(?:by|before|within|in|on|until|around)?\s*)$/iu;
+const HEDGE_POST_RE =
+  /^(?:\s*,?\s*(?:ideally|preferably|hopefully|if possible|maybe|perhaps|হয়তো|যদি সম্ভব হয়|शायद|अगर हो सके))(?![\p{L}\p{M}\p{N}])/iu;
+const SENTENCE_SOFT_RE =
+  /\b(?:maybe|perhaps|possibly)\b|(?<![\p{L}\p{M}\p{N}])(?:হয়তো|সম্ভবত|শायद|शायद|संभवतः)(?![\p{L}\p{M}\p{N}])/iu;
+
+/**
+ * Extract the client's stated deadline (absolute, relative, hedged/soft, or vague)
+ * relative to an injectable `today` date (defaults to current date).
+ */
+export function parseDeadline(text: string, today: Date = new Date()): ParsedDeadline {
+  const baseToday = startOfLocalDay(today);
+  const nfc = text.normalize('NFC');
+  const ascii = digitsToAscii(nfc);
+  const canSliceOrig = nfc === text;
+
+  const makeHit = (rawStart: number, rawEnd: number) => {
+    let start = rawStart;
+    let end = rawEnd;
+    const preWindow = ascii.slice(Math.max(0, start - 32), start);
+    const preHedge = preWindow.match(HEDGE_PRE_RE);
+    let soft = false;
+    if (preHedge) {
+      start -= preHedge[0].length;
+      soft = true;
+    }
+    const postWindow = ascii.slice(end, Math.min(ascii.length, end + 24));
+    const postHedge = postWindow.match(HEDGE_POST_RE);
+    if (postHedge) {
+      end += postHedge[0].length;
+      soft = true;
+    }
+    // Check wider sentence hedge word if not already caught immediately around date.
+    if (!soft) {
+      const sentenceStart = Math.max(0, ascii.lastIndexOf('.', rawStart) + 1, ascii.lastIndexOf('\n', rawStart) + 1);
+      const nextDot = ascii.indexOf('.', rawEnd);
+      const nextNl = ascii.indexOf('\n', rawEnd);
+      const ends = [nextDot, nextNl].filter((v) => v >= 0);
+      const sentenceEnd = ends.length ? Math.min(...ends) : ascii.length;
+      const sentence = nfc.slice(sentenceStart, sentenceEnd);
+      if (findHedgeWord(sentence) || SENTENCE_SOFT_RE.test(sentence)) soft = true;
+    }
+    const rawSeg = canSliceOrig ? text.slice(start, end) : nfc.slice(start, end);
+    const quote = rawSeg;
+    const actualStart = canSliceOrig ? start : Math.max(0, text.normalize('NFC').indexOf(rawSeg));
+    return { quote, start: actualStart, end: actualStart + quote.length, soft };
+  };
+
+  // 1a. ISO date YYYY-MM-DD
+  const isoRe = new RegExp(`${LB}(?:by\\s+|before\\s+|on\\s+)?(20\\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])${RB}`, 'iu');
+  const isoM = isoRe.exec(ascii);
+  if (isoM) {
+    const target = resolveCalendarDate(Number(isoM[1]), Number(isoM[2]) - 1, Number(isoM[3]), baseToday);
+    if (target) {
+      const hit = makeHit(isoM.index, isoM.index + isoM[0].length);
+      return {
+        status: hit.soft ? 'soft' : 'explicit',
+        dateIso: toIsoDate(target),
+        daysAvailable: diffDays(baseToday, target),
+        ...hit,
+      };
+    }
+  }
+
+  // 1b. Numeric DD/MM(/YYYY) or DD-MM(-YYYY)
+  const dmyRe = new RegExp(
+    `${LB}(?:by\\s+|before\\s+|on\\s+)?(0?[1-9]|[12]\\d|3[01])[\\/-](0?[1-9]|1[0-2])(?:[\\/-](\\d{2,4}))?${RB}`,
+    'iu',
+  );
+  const dmyM = dmyRe.exec(ascii);
+  if (dmyM) {
+    const rawYear = dmyM[3];
+    const year = rawYear ? (rawYear.length === 2 ? 2000 + Number(rawYear) : Number(rawYear)) : undefined;
+    const target = resolveCalendarDate(year, Number(dmyM[2]) - 1, Number(dmyM[1]), baseToday);
+    if (target) {
+      const hit = makeHit(dmyM.index, dmyM.index + dmyM[0].length);
+      return {
+        status: hit.soft ? 'soft' : 'explicit',
+        dateIso: toIsoDate(target),
+        daysAvailable: diffDays(baseToday, target),
+        ...hit,
+      };
+    }
+  }
+
+  // 1c. Day Month (Year) or Month Day (, Year) — Latin + Bengali + Hindi month names
+  const dayMonthRe = new RegExp(
+    `${LB}(?:(?:by|before|on|until)\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_NAME_LIST})(?:[\\s,]+(20\\d{2}))?${RB}`,
+    'iu',
+  );
+  const dmM = dayMonthRe.exec(ascii);
+  if (dmM) {
+    const monthIdx = MONTHS[dmM[2].toLowerCase()];
+    const year = dmM[3] ? Number(dmM[3]) : undefined;
+    const target = resolveCalendarDate(year, monthIdx, Number(dmM[1]), baseToday);
+    if (target) {
+      const hit = makeHit(dmM.index, dmM.index + dmM[0].length);
+      return {
+        status: hit.soft ? 'soft' : 'explicit',
+        dateIso: toIsoDate(target),
+        daysAvailable: diffDays(baseToday, target),
+        ...hit,
+      };
+    }
+  }
+
+  const monthDayRe = new RegExp(
+    `${LB}(?:(?:by|before|on|until)\\s+)?(${MONTH_NAME_LIST})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:[\\s,]+(20\\d{2}))?${RB}`,
+    'iu',
+  );
+  const mdM = monthDayRe.exec(ascii);
+  if (mdM) {
+    const monthIdx = MONTHS[mdM[1].toLowerCase()];
+    const year = mdM[3] ? Number(mdM[3]) : undefined;
+    const target = resolveCalendarDate(year, monthIdx, Number(mdM[2]), baseToday);
+    if (target) {
+      const hit = makeHit(mdM.index, mdM.index + mdM[0].length);
+      return {
+        status: hit.soft ? 'soft' : 'explicit',
+        dateIso: toIsoDate(target),
+        daysAvailable: diffDays(baseToday, target),
+        ...hit,
+      };
+    }
+  }
+
+  // 2a. Numeric relative durations ("in 2 weeks", "within 10 days", "১০ दिनों में", "২ সপ্তাহের মধ্যে")
+  const relNumRe = new RegExp(
+    `${LB}(?:(?:in|within)\\s+)?(\\d+)\\s*(days?|weeks?|months?|দিনে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|সপ্তাহে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|মাসে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|दिनों?|दिन|सप्ताह|हफ्ते|हफ़्ते|हफ्तों|महीने|महीनों)(?:\\s+(?:में|के\\s+अंदर))?${RB}`,
+    'iu',
+  );
+  const relNumM = relNumRe.exec(ascii);
+  if (relNumM) {
+    const count = Number(relNumM[1]);
+    const unit = relNumM[2].toLowerCase();
+    const target = new Date(baseToday);
+    if (unit.startsWith('day') || unit.startsWith('দিন') || unit.startsWith('दिन')) {
+      target.setDate(target.getDate() + count);
+    } else if (unit.startsWith('week') || unit.startsWith('সপ্তাহ') || unit.startsWith('सप्ताह') || unit.startsWith('हफ')) {
+      target.setDate(target.getDate() + count * 7);
+    } else {
+      target.setMonth(target.getMonth() + count);
+    }
+    const hit = makeHit(relNumM.index, relNumM.index + relNumM[0].length);
+    return {
+      status: hit.soft ? 'soft' : 'relative',
+      dateIso: toIsoDate(target),
+      daysAvailable: diffDays(baseToday, target),
+      ...hit,
+    };
+  }
+
+  // 2b. Relative named periods ("tomorrow", "next week", "next month", "end of month", weekday)
+  const relNamedRe = new RegExp(
+    `${LB}(?:(?:by|before|within)\\s+)?(tomorrow|next week|next month|end of (?:this )?month|this (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|আগামীকাল|আগামী\\s+সপ্তাহে|পরের\\s+মাসে|कल|अगले\\s+हफ्ते|अगले\\s+महीने)${RB}`,
+    'iu',
+  );
+  const relNamedM = relNamedRe.exec(ascii);
+  if (relNamedM) {
+    const phrase = relNamedM[1].toLowerCase();
+    const target = new Date(baseToday);
+    if (phrase === 'tomorrow' || phrase === 'আগামীকাল' || phrase === 'कल') {
+      target.setDate(target.getDate() + 1);
+    } else if (phrase.includes('next week') || phrase.includes('সপ্তাহ') || phrase.includes('हफ्ते')) {
+      target.setDate(target.getDate() + 7);
+    } else if (phrase.includes('next month') || phrase.includes('পরের মাসে') || phrase.includes('महीने')) {
+      target.setMonth(target.getMonth() + 1);
+    } else if (phrase.includes('end of')) {
+      target.setMonth(target.getMonth() + 1, 0);
+    } else {
+      const cleanDay = phrase.replace(/^this\s+/, '');
+      const targetDow = WEEKDAYS[cleanDay] ?? baseToday.getDay();
+      const delta = (targetDow - baseToday.getDay() + 7) % 7 || 7;
+      target.setDate(target.getDate() + delta);
+    }
+    const hit = makeHit(relNamedM.index, relNamedM.index + relNamedM[0].length);
+    return {
+      status: hit.soft ? 'soft' : 'relative',
+      dateIso: toIsoDate(target),
+      daysAvailable: diffDays(baseToday, target),
+      ...hit,
+    };
+  }
+
+  // 3. Fuzzy event deadlines ("before Diwali", "পুজোর আগে") or vague urgency ("ASAP", "jaldi")
+  const fuzzyRe = new RegExp(FUZZY_DEADLINE.source, 'iu');
+  const fuzzyM = fuzzyRe.exec(nfc);
+  if (fuzzyM) {
+    const hit = makeHit(fuzzyM.index, fuzzyM.index + fuzzyM[0].length);
+    return {
+      status: 'vague',
+      soft: true,
+      quote: hit.quote,
+      start: hit.start,
+      end: hit.end,
+      reason: `"${hit.quote}" has no fixed calendar date.`,
+    };
+  }
+
+  const deadlineVague = VAGUE_TERMS.filter((v) => v.decisionId === 'deadline' || v.category === 'deadline');
+  for (const rule of deadlineVague) {
+    const re = new RegExp(rule.pattern.source, 'iu');
+    const vm = re.exec(nfc);
+    if (vm) {
+      const rawSeg = canSliceOrig ? text.slice(vm.index, vm.index + vm[0].length) : vm[0];
+      return {
+        status: 'vague',
+        soft: true,
+        quote: rawSeg,
+        start: vm.index,
+        end: vm.index + rawSeg.length,
+        reason: `"${rawSeg}" does not give a calendar date.`,
+      };
+    }
+  }
+
+  return { status: 'none', soft: false, quote: null, start: null, end: null };
 }
