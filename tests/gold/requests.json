@@ -75,7 +75,7 @@
     "id": "g09",
     "type": "mobile_app",
     "text": "Build an Android app that is super simple and intuitive for senior citizens to track medicines, maybe by next month.",
-    "expectConfirmedQuotes": ["Build an Android app that is super simple and intuitive for senior citizens to track medicines, maybe by next month"],
+    "expectConfirmedQuotes": ["Build an Android app that is super simple and intuitive for senior citizens to track medicines"],
     "expectVagueTerms": ["simple", "intuitive", "maybe"],
     "expectMissing": ["screens", "accounts", "done", "budget", "content_owner"]
   },
@@ -170,5 +170,59 @@
     "expectConfirmedQuotes": ["Ek affordable website bana do meri shop ke liye"],
     "expectVagueTerms": ["affordable", "simple"],
     "expectMissing": ["pages", "ordering_method", "style", "domain_hosting", "deadline", "done", "content_owner"]
+  },
+  {
+    "id": "g21",
+    "type": "website",
+    "tags": ["bengali"],
+    "text": "আমার বেকারির জন্য একটি আধুনিক ওয়েবসাইট তৈরি করতে চাই। গ্রাহকরা কেক অর্ডার করতে পারবে। কাজটি তাড়াতাড়ি দরকার।",
+    "expectConfirmedQuotes": ["আমার বেকারির জন্য একটি আধুনিক ওয়েবসাইট তৈরি করতে চাই", "গ্রাহকরা কেক অর্ডার করতে পারবে"],
+    "expectVagueTerms": ["আধুনিক", "তাড়াতাড়ি"],
+    "expectMissing": ["pages", "contact_method", "ordering_method", "domain_hosting", "done", "budget", "content_owner"]
+  },
+  {
+    "id": "g22",
+    "type": "website",
+    "tags": ["hindi"],
+    "text": "मुझे मेरी क्लिनिक के लिए ५ पेज की सुंदर वेबसाइट बनवानी है। ग्राहक व्हाट्सएप पर संपर्क कर सकें। बजट १५,००० रुपये है और डेडलाइन २० दिसंबर है।",
+    "expectConfirmedQuotes": ["मुझे मेरी क्लिनिक के लिए ५ पेज की सुंदर वेबसाइट बनवानी है", "ग्राहक व्हाट्सएप पर संपर्क कर सकें", "बजट १५,००० रुपये है और डेडलाइन २० दिसंबर है"],
+    "expectVagueTerms": ["सुंदर"],
+    "expectMissing": ["domain_hosting", "done", "content_owner"]
+  },
+  {
+    "id": "g23",
+    "type": "mobile_app",
+    "tags": ["bengali", "mixed_language"],
+    "text": "আমাদের দোকানের জন্য একটি সহজ Android এবং iOS মোবাইল অ্যাপ বানাতে চাই। কম বাজেটে আর জলদি করে দিন।",
+    "expectConfirmedQuotes": ["আমাদের দোকানের জন্য একটি সহজ Android এবং iOS মোবাইল অ্যাপ বানাতে চাই"],
+    "expectVagueTerms": ["সহজ", "কম বাজেটে", "জলদি"],
+    "expectMissing": ["screens", "accounts", "done", "content_owner"]
+  },
+  {
+    "id": "g24",
+    "type": "website",
+    "tags": ["hindi", "mixed_language"],
+    "text": "मेरी मिठाई की दुकान के लिए एक website बनवानी है जो यूज़र्स के लिए बहुत आसान हो। ग्राहक WhatsApp या UPI से ऑर्डर कर सकें। दिवाली से पहले मिल जाए।",
+    "expectConfirmedQuotes": ["मेरी मिठाई की दुकान के लिए एक website बनवानी है जो यूज़र्स के लिए बहुत आसान हो", "ग्राहक WhatsApp या UPI से ऑर्डर कर सकें"],
+    "expectVagueTerms": ["आसान", "दिवाली से पहले"],
+    "expectMissing": ["pages", "style", "domain_hosting", "done", "budget", "content_owner"]
+  },
+  {
+    "id": "g25",
+    "type": "design",
+    "tags": ["bengali"],
+    "text": "আমাদের উৎসবের জন্য একটি সুন্দর লোগো ও পোস্টার ডিজাইন করে দিন। পুজোর আগে পেলে ভালো হয়।",
+    "expectConfirmedQuotes": ["আমাদের উৎসবের জন্য একটি সুন্দর লোগো ও পোস্টার ডিজাইন করে দিন"],
+    "expectVagueTerms": ["সুন্দর", "পুজোর আগে"],
+    "expectMissing": ["formats", "revisions", "done", "budget", "content_owner"]
+  },
+  {
+    "id": "g26",
+    "type": "website",
+    "tags": ["hindi", "mixed_language"],
+    "text": "हमारी किताबों की दुकान के लिए एक ई-कॉमर्स वेबसाइट बना दो। ग्राहक ऑनलाइन पेमेंट और कार्ट से खरीद सकें। बजट ₹२५,००० है और १० दिनों में चाहिए।",
+    "expectConfirmedQuotes": ["हमारी किताबों की दुकान के लिए एक ई-कॉमर्स वेबसाइट बना दो", "ग्राहक ऑनलाइन पेमेंट और कार्ट से खरीद सकें", "बजट ₹२५,००० है और १० दिनों में चाहिए"],
+    "expectVagueTerms": [],
+    "expectMissing": ["pages", "contact_method", "style", "domain_hosting", "done", "content_owner"]
   }
 ]

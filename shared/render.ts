@@ -1,19 +1,6 @@
+import { getI18n, type OutputLang } from './i18n.js';
 import type { AnalysisState, Brief, BriefSection, Decision, Item, MissingDecision, Question } from './types.js';
 import { segment } from './segment.js';
-
-const TYPE_NAMES: Record<string, string> = {
-  website: 'Website',
-  mobile_app: 'Mobile app',
-  software_api: 'Software or API',
-  design: 'Design',
-  marketing: 'Marketing',
-  generic: 'General project',
-};
-const TBC = 'To be confirmed';
-const DETAIL_LABELS: Record<Item['category'], string> = {
-  deliverable: 'Deliverable', feature: 'Feature', constraint: 'Constraint', deadline: 'Deadline',
-  budget: 'Budget', responsibility: 'Responsibility', style: 'Requested look', other: 'Requirement',
-};
 
 /** Stage 7. A template builds the brief from verified items only. The AI writes nothing here. */
 export function renderBrief(
@@ -23,21 +10,26 @@ export function renderBrief(
   missing: MissingDecision[],
   questions: Question[],
   checklist: Decision[],
+  lang: OutputLang = 'en',
 ): Brief {
+  const { render: msg } = getI18n(lang);
   const sections: BriefSection[] = [];
   const quoted = (i: Item) =>
-    i.source === 'client_answer' ? 'client answer, entered by you' : i.quote ? `"${i.quote}"` : 'no direct quote';
+    i.source === 'client_answer' ? msg.clientAnswerLabel : i.quote ? `"${i.quote}"` : msg.noDirectQuote;
 
   const details = confirmed.filter((item) => item.decisionId !== 'done');
-  const main = details.find((item) => item.category === 'deliverable' && item.source !== 'client_answer')
-    ?? details.find((item) => item.category === 'feature' && item.source !== 'client_answer');
+  const main =
+    details.find((item) => item.category === 'deliverable' && item.source !== 'client_answer') ??
+    details.find((item) => item.category === 'feature' && item.source !== 'client_answer');
   const originalLines = segment(state.original);
   const mainRequest = main?.claim ?? originalLines[0]?.text;
-  const summary = new Set([`Project type: ${TYPE_NAMES[state.projectType] ?? 'General project'}`]);
-  if (mainRequest) summary.add(`Main request: ${mainRequest}`);
+  const summary = new Set([
+    `${msg.projectTypeLabel}: ${msg.projectTypeNames[state.projectType] ?? msg.projectTypeNames.generic}`,
+  ]);
+  if (mainRequest) summary.add(`${msg.mainRequestLabel}: ${mainRequest}`);
   for (const item of details) {
     if (item === main || item.claim === mainRequest) continue;
-    const label = checklist.find((decision) => decision.id === item.decisionId)?.label ?? DETAIL_LABELS[item.category];
+    const label = checklist.find((decision) => decision.id === item.decisionId)?.label ?? msg.detailLabels[item.category];
     summary.add(item.claim.toLowerCase().startsWith(label.toLowerCase() + ':') ? item.claim : `${label}: ${item.claim}`);
   }
   // Rules-only analysis can leave an explicitly labelled date outside the confirmed items.
@@ -50,56 +42,56 @@ export function renderBrief(
   }
   sections.push({
     id: 'summary',
-    title: 'Project summary',
+    title: msg.sections.summary,
     lines: [...summary],
   });
-  sections.push({ id: 'original', title: "Client's original request", lines: [state.original] });
+  sections.push({ id: 'original', title: msg.sections.original, lines: [state.original] });
   sections.push({
     id: 'confirmed',
-    title: 'Confirmed requirements',
-    lines: confirmed.length ? confirmed.map((i) => `${i.claim} (${quoted(i)})`) : [`None yet. ${TBC}.`],
+    title: msg.sections.confirmed,
+    lines: confirmed.length ? confirmed.map((i) => `${i.claim} (${quoted(i)})`) : [msg.noneYet],
   });
   sections.push({
     id: 'unclear',
-    title: 'Unclear wording',
+    title: msg.sections.unclear,
     lines: unclear.length
-      ? unclear.map((i) => `${i.quote ? `"${i.quote}"` : i.claim}: ${i.question ?? 'needs a clearer answer'}`)
-      : ['Nothing vague was found.'],
+      ? unclear.map((i) => `${i.quote ? `"${i.quote}"` : i.claim}: ${i.question ?? msg.needsClearerAnswer}`)
+      : [msg.nothingVague],
   });
   sections.push({
     id: 'missing',
-    title: 'Decisions still missing',
-    lines: missing.length ? missing.map((m) => m.label) : ['Every checklist decision is covered.'],
+    title: msg.sections.missing,
+    lines: missing.length ? missing.map((m) => m.label) : [msg.everyDecisionCovered],
   });
 
   const deliverableIds = new Set(checklist.filter((d) => d.deliverable).map((d) => d.id));
   const checklistLines = [
     ...confirmed.filter((i) => i.category === 'deliverable' || i.category === 'feature').map((i) => `[ ] ${i.claim}`),
-    ...missing.filter((m) => deliverableIds.has(m.decisionId)).map((m) => `[ ] ${m.label}: ${TBC}`),
+    ...missing.filter((m) => deliverableIds.has(m.decisionId)).map((m) => `[ ] ${m.label}: ${msg.tbc}`),
   ];
   sections.push({
     id: 'checklist',
-    title: 'Deliverables checklist',
-    lines: checklistLines.length ? checklistLines : [`[ ] ${TBC}`],
+    title: msg.sections.checklist,
+    lines: checklistLines.length ? checklistLines : [`[ ] ${msg.tbc}`],
   });
 
   const done = confirmed.find((i) => i.decisionId === 'done');
-  sections.push({ id: 'done', title: 'Definition of done', lines: [done ? done.claim : TBC] });
+  sections.push({ id: 'done', title: msg.sections.done, lines: [done ? done.claim : msg.tbc] });
 
   sections.push({
     id: 'questions',
-    title: 'Questions for the client',
-    lines: questions.length ? questions.map((q, n) => `${n + 1}. ${q.text}`) : ['No open questions.'],
+    title: msg.sections.questions,
+    lines: questions.length ? questions.map((q, n) => `${n + 1}. ${q.text}`) : [msg.noOpenQuestions],
   });
 
   const refs = state.designReferences ?? [];
   if (refs.length > 0) {
     sections.push({
       id: 'references',
-      title: 'Visual references',
+      title: msg.sections.references,
       lines: [
         ...refs.map((name) => `- ${name}`),
-        'Reminder: attach these reference image files when sharing this brief.',
+        msg.refReminder,
       ],
     });
   }
@@ -116,8 +108,12 @@ export function projectSummaryToMarkdown(sections: BriefSection[]): string {
   const style = sections.find((section) => section.id === 'style');
   const selected: BriefSection[] = [];
   if (summary) {
-    selected.push({ ...summary, lines: summary.lines.filter((line) => line.trim()).map((line) =>
-      /^\s*(?:[-*+]|\d+\.)\s/.test(line) ? line : `- ${line}`) });
+    selected.push({
+      ...summary,
+      lines: summary.lines
+        .filter((line) => line.trim())
+        .map((line) => (/^\s*(?:[-*+]|\d+\.)\s/.test(line) ? line : `- ${line}`)),
+    });
   }
   if (style) selected.push(style);
   return briefToMarkdown({ sections: selected });

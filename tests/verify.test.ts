@@ -54,4 +54,35 @@ describe('verifier', () => {
     expect(items[0].label).toBe('confirmed');
     expect(items[1].label).toBe('confirmed');
   });
+
+  it('keeps faithful translated claims with Bengali/Devanagari digits and transliterated tools Confirmed', () => {
+    const req = 'আমাদের ৫ পাতার ওয়েবসাইট ও পেমেন্ট দরকার, বাজেট ১৫,০০০ টাকা। मुझे ५ पेज की वेबसाइट और व्हाट्सएप ऑर्डरिंग चाहिए।';
+    const items = verifyItems(req, [
+      { kind: 'confirmed', category: 'deliverable', quote: 'আমাদের ৫ পাতার ওয়েবসাইট ও পেমেন্ট দরকার', claim: '5 page website with payment' },
+      { kind: 'confirmed', category: 'budget', quote: 'বাজেট ১৫,০০০ টাকা', claim: 'Budget is 15000 rupees' },
+      { kind: 'confirmed', category: 'feature', quote: 'मुझे ५ पेज की वेबसाइट और व्हाट्सएप ऑर्डरिंग चाहिए', claim: 'Website with 5 pages and WhatsApp ordering' },
+    ]);
+    expect(items[0].label).toBe('confirmed');
+    expect(items[1].label).toBe('confirmed');
+    expect(items[2].label).toBe('confirmed');
+  });
+
+  it('demotes translated claims that invent a number, named tool, or contain Bengali/Hindi hedges', () => {
+    const req = 'আমার বেকারির জন্য ওয়েবসাইট চাই। বাজেট আনুমানিক ১৫,০০০ টাকা। मुझे शायद अगले महीने तक वेबसाइट चाहिए और लगभग १०,००० बजट है। अगर हो सके तो जल्दी।';
+    const items = verifyItems(req, [
+      { kind: 'confirmed', category: 'deliverable', quote: 'আমার বেকারির জন্য ওয়েবসাইট চাই', claim: 'Build a 6 page website' },
+      { kind: 'confirmed', category: 'deliverable', quote: 'আমার বেকারির জন্য ওয়েবসাইট চাই', claim: 'Build a Shopify website' },
+      { kind: 'confirmed', category: 'budget', quote: 'বাজেট আনুমানিক ১৫,০০০ টাকা', claim: 'Budget is 15000 rupees' },
+      { kind: 'confirmed', category: 'deadline', quote: 'मुझे शायद अगले महीने तक वेबसाइट चाहिए', claim: 'Ready next month' },
+      { kind: 'confirmed', category: 'budget', quote: 'लगभग १०,००० बजट है', claim: 'Budget is 10000' },
+      { kind: 'confirmed', category: 'constraint', quote: 'अगर हो सके तो जल्दी', claim: 'Fast delivery' },
+    ]);
+    expect(items.every((i) => i.label === 'unclear')).toBe(true);
+    expect(items[0].demotedReason).toMatch(/number 6/);
+    expect(items[1].demotedReason).toMatch(/shopify/);
+    expect(items[2].demotedReason).toContain('আনুমানিক');
+    expect(items[3].demotedReason).toContain('शायद');
+    expect(items[4].demotedReason).toContain('लगभग');
+    expect(items[5].demotedReason).toContain('अगर हो सके');
+  });
 });

@@ -8,15 +8,34 @@ import {
 } from '../lib/images';
 import { transcribeImages } from '../lib/api';
 import { AlertIcon, CloseIcon, ImageUploadIcon } from './Icons';
-export function StyleAttachments({ text, onTextChange, images, onImagesChange, busy, onWorking }: {
-  text: string; onTextChange: (text: string) => void; images: ImageAttachment[];
-  onImagesChange: (images: ImageAttachment[]) => void; busy: boolean; onWorking: (value: boolean) => void;
+import { MicButton } from './MicButton';
+
+export function StyleAttachments({
+  text,
+  onTextChange,
+  images,
+  onImagesChange,
+  styleNotes = '',
+  onStyleNotesChange,
+  busy,
+  onWorking,
+}: {
+  text: string;
+  onTextChange: (text: string) => void;
+  images: ImageAttachment[];
+  onImagesChange: (images: ImageAttachment[]) => void;
+  styleNotes?: string;
+  onStyleNotesChange?: (notes: string) => void;
+  busy: boolean;
+  onWorking: (value: boolean) => void;
 }) {
   const [dragging, setDragging] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [transcribeNote, setTranscribeNote] = useState<string | null>(null);
+  const [notesDictated, setNotesDictated] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const styleNotesRef = useRef<HTMLTextAreaElement>(null);
 
   const clientMsgImages = images.filter((i) => i.role === 'client_message');
   const pendingTranscribe = clientMsgImages.filter((i) => !i.transcribed);
@@ -208,6 +227,36 @@ export function StyleAttachments({ text, onTextChange, images, onImagesChange, b
               </p>
             )}
           </div>
+
+      {onStyleNotesChange && (
+        <div className="mt-4 space-y-1.5">
+          <label htmlFor="style-notes" className="block text-xs font-semibold text-slate-800">
+            Style notes (optional)
+          </label>
+          <textarea
+            ref={styleNotesRef}
+            id="style-notes"
+            name="styleNotes"
+            rows={2}
+            value={styleNotes}
+            onChange={(e) => {
+              setNotesDictated(false);
+              onStyleNotesChange(e.target.value);
+            }}
+            placeholder="Describe any look, colours, or visual notes in your own words…"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
+          />
+          <MicButton
+            targetRef={styleNotesRef}
+            value={styleNotes}
+            onChange={onStyleNotesChange}
+            dictated={notesDictated}
+            onDictatedChange={setNotesDictated}
+            disabled={busy}
+            fieldLabel="style notes"
+          />
+        </div>
+      )}
 
     </fieldset>
   );

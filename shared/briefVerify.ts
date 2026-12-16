@@ -1,5 +1,6 @@
 import type { AboutInfo } from './about.js';
 import type { View } from './types.js';
+import { digitsToAscii } from './verify.js';
 import type { StyleChoiceSummary, WrittenBriefDraft } from './writtenBrief.js';
 
 export interface BriefVerifyContext {
@@ -16,6 +17,10 @@ const MONTH_RE =
   /(?:\b(?:January|February|March|April|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b|(?:by|before|in|on|until|from|since|around)\s+May\b)/gi;
 
 const WEEKDAY_RE = /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/gi;
+
+// NEEDS NATIVE REVIEW: Bengali and Hindi calendar month & weekday names to guard against invented dates.
+const INDIC_DATE_TOKEN_RE =
+  /(?<![\p{L}\p{M}\p{N}])(জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|সোমবার|মঙ্গলবার|বুধবার|বৃহস্পতিবার|শুক্রবার|শনিবার|রবিবার|जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार)(?![\p{L}\p{M}\p{N}])/gu;
 
 const SAFE_ADDRESSEES = new Set([
   'developer',
@@ -49,10 +54,7 @@ const SAFE_SIGN_OFF_WORDS = new Set([
 
 function normalizeDigits(token: string): string {
   // Convert Bengali/Devanagari digits to ASCII and strip grouping commas.
-  return token
-    .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
-    .replace(/[०-९]/g, (d) => String('०१२३४५৬৭৮৯'.indexOf(d)))
-    .replace(/,/g, '');
+  return digitsToAscii(token).replace(/,/g, '');
 }
 
 function buildAllowedCorpus(ctx: BriefVerifyContext): string {
@@ -132,6 +134,12 @@ export function verifyWrittenBriefDraft(
       return { ok: false, reason: `invented weekday (${day})` };
     }
   }
+  const normalizedCorpus = corpus.normalize('NFC');
+  for (const tok of fullText.normalize('NFC').match(INDIC_DATE_TOKEN_RE) ?? []) {
+    if (!normalizedCorpus.includes(tok)) {
+      return { ok: false, reason: `invented date/weekday (${tok})` };
+    }
+  }
 
   // 4. No invented person/addressee names in greetings, self-intros, or sign-off.
   const clientName = ctx.about?.name?.trim() ?? '';
@@ -156,7 +164,7 @@ export function verifyWrittenBriefDraft(
   }
 
   if (!clientName) {
-    const cleanSignOff = draft.signOff.replace(/\[Your name\]/gi, '').trim();
+    const cleanSignOff = draft.signOff.replace(/\[(?:Your name|আপনার নাম|आपका नाम)\]/gi, '').trim();
     const signOffWords = cleanSignOff.match(/\b[A-Z][a-z]{1,24}\b/g) ?? [];
     for (const word of signOffWords) {
       if (!SAFE_SIGN_OFF_WORDS.has(word.toLowerCase()) && !corpusLower.includes(word.toLowerCase())) {

@@ -1,10 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createInitialAboutInfo, inferContactFromRequest, type AboutInfo } from '../shared/about';
 import type { StyleChoiceSummary, WrittenBrief } from '../shared/writtenBrief';
-import type { AnalysisState, Question } from '../shared/types';
+import type { AnalysisState, OutputLang, Question } from '../shared/types';
 import { analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './lib/api';
 import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
+import type { MergeFeedback } from './components/QuestionsPanel';
 import { useLiveFx, usePageScrollFx } from './lib/effects';
 import { RequestInput } from './components/RequestInput';
 import { AlertIcon, CheckCircleIcon } from './components/Icons';
@@ -20,6 +21,9 @@ const loadQuestionsPanel = () => import('./components/QuestionsPanel').then((m) 
 const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ default: m.ReviewPanel }));
 const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
 const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
+const loadRealityCheckPanel = () => import('./components/RealityCheckPanel').then((m) => ({ default: m.RealityCheckPanel }));
+const loadClarifyClientPage = () => import('./components/ClarifyClientPage').then((m) => ({ default: m.ClarifyClientPage }));
+const loadMicButton = () => import('./components/MicButton');
 const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.resultsHelpers);
 
 const StyleCatalog = lazy(loadStyleCatalog);
@@ -29,6 +33,8 @@ const QuestionsPanel = lazy(loadQuestionsPanel);
 const ReviewPanel = lazy(loadReviewPanel);
 const OriginalPanel = lazy(loadOriginalPanel);
 const BriefEditor = lazy(loadBriefEditor);
+const RealityCheckPanel = lazy(loadRealityCheckPanel);
+const ClarifyClientPage = lazy(loadClarifyClientPage);
 
 function StageFallback() {
   return (
@@ -71,6 +77,7 @@ export default function App() {
   const [confirmingNew, setConfirmingNew] = useState(false);
   const [shatter, setShatter] = useState(0);
   const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(null);
+  const [styleNotes, setStyleNotes] = useState('');
   const [browsingStyles, setBrowsingStyles] = useState(true);
   const styleNext = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -98,6 +105,8 @@ export default function App() {
       void loadReviewPanel();
       void loadOriginalPanel();
       void loadBriefEditor();
+      void loadRealityCheckPanel();
+      void loadMicButton();
     }, 350);
     return () => {
       window.clearTimeout(timer);
@@ -113,9 +122,47 @@ export default function App() {
   const [writtenBriefKey, setWrittenBriefKey] = useState<string | null>(null);
   const briefGenId = useRef(0);
   const [resultsHelpers, setResultsHelpers] = useState<ResultsHelpers | null>(null);
+  const [outputLang, setOutputLang] = useState<OutputLang>('en');
+  const [hourlyRate, setHourlyRate] = useState('');
+  const [hoursPerWeek, setHoursPerWeek] = useState('');
+  const [includeRealityInBrief, setIncludeRealityInBrief] = useState(false);
+  const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null);
+  const [clarifyHash, setClarifyHash] = useState<string | null>(() =>
+    typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? window.location.hash : null,
+  );
+  const [mergeBusy, setMergeBusy] = useState(false);
+  const mergeBusyRef = useRef(false);
+  const [mergeFeedback, setMergeFeedback] = useState<MergeFeedback | null>(null);
+
+  useEffect(() => {
+    const syncHash = () => {
+      if (typeof window === 'undefined') return;
+      if (/(?:^|[#?&])c=/.test(window.location.hash)) {
+        setClarifyHash(window.location.hash);
+      } else {
+        setClarifyHash(null);
+      }
+    };
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   const live = useLiveFx();
   usePageScrollFx();
+
+  // Lazy non-blocking font load for Bengali/Devanagari only when Indic script or output language is used.
+  useEffect(() => {
+    if (outputLang === 'en' && !/[\u0900-\u09FF]/.test(draftText) && !/[\u0900-\u09FF]/.test(state?.original ?? '')) {
+      return;
+    }
+    if (typeof document === 'undefined' || document.getElementById('indic-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'indic-fonts';
+    link.rel = 'stylesheet';
+    link.href =
+      'https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap';
+    document.head.appendChild(link);
+  }, [outputLang, draftText, state?.original]);
 
   useEffect(() => {
     try {
@@ -130,43 +177,71 @@ export default function App() {
     [images],
   );
 
-  const view = useMemo(() => (state && resultsHelpers ? resultsHelpers.buildView(state) : null), [state, resultsHelpers]);
+  const effectiveState = useMemo(
+    () => (state ? { ...state, outputLang } : null),
+    [state, outputLang],
+  );
+
+  const view = useMemo(
+    () => (effectiveState && resultsHelpers ? resultsHelpers.buildView(effectiveState, outputLang) : null),
+    [effectiveState, outputLang, resultsHelpers],
+  );
   const editedIds = useMemo(() => new Set(Object.keys(manualEdits)), [manualEdits]);
   const sections = useMemo(() => {
     const generated = [...(view?.brief.sections ?? [])];
-    if (chosen) {
-      const platformName = chosen.platform === 'apk' ? 'Android app (APK)' : 'Website';
-      generated.push({
-        id: 'style',
-        title: 'Visual style chosen',
-        lines: [
+    if (chosen || styleNotes.trim()) {
+      const styleLines: string[] = [];
+      if (chosen) {
+        const platformName = chosen.platform === 'apk' ? 'Android app (APK)' : 'Website';
+        styleLines.push(
           `Style: ${chosen.style.name}`,
           `Build as: ${platformName}`,
           `Colours: ${chosen.style.palette.join(', ')}`,
           ...(chosen.style.fonts ? [`Fonts: ${chosen.style.fonts}`] : []),
-        ],
+        );
+      }
+      if (styleNotes.trim()) {
+        styleLines.push(`Notes: ${styleNotes.trim()}`);
+      }
+      generated.push({
+        id: 'style',
+        title: 'Visual style chosen',
+        lines: styleLines,
       });
     }
     return resultsHelpers ? resultsHelpers.mergeBriefSections(generated, manualEdits) : generated;
-  }, [view, manualEdits, chosen, resultsHelpers]);
+  }, [view, manualEdits, chosen, styleNotes, resultsHelpers]);
 
   const originalText = state?.original ?? '';
-  const roundQuestions = questionRound.filter((q) => view?.questions.some((open) =>
-    open.text === q.text && open.targetDecisionId === q.targetDecisionId && open.targetItemId === q.targetItemId));
-  const optionQuestions = JSON.stringify(questionRound.map((q) => q.text));
+  const openByTarget = new Map(
+    (view?.questions ?? []).map((open) => [
+      open.targetItemId ? `i:${open.targetItemId}` : `d:${open.targetDecisionId}`,
+      open,
+    ]),
+  );
+  const roundQuestions = questionRound
+    .map((q) => {
+      const key = q.targetItemId ? `i:${q.targetItemId}` : `d:${q.targetDecisionId}`;
+      return openByTarget.get(key) ?? null;
+    })
+    .filter((q): q is Question => q !== null);
+  const optionQuestions = JSON.stringify(roundQuestions.map((q) => q.text));
   useEffect(() => {
     if (!resultsHelpers) return;
     const visible: string[] = JSON.parse(optionQuestions);
-    const questions = visible.filter((q) => !Object.hasOwn(answerOptions, resultsHelpers.questionKey(q)));
+    const cacheKey = (q: string) => `${outputLang}:${resultsHelpers.questionKey(q)}`;
+    const questions = visible.filter((q) => !Object.hasOwn(answerOptions, cacheKey(q)));
     if (questions.length === 0) return;
     let cancelled = false;
     requestQuestionOptions(originalText, questions)
       .then((res) => {
         if (cancelled) return;
         const map = Object.fromEntries(
-          resultsHelpers.localQuestionOptions(questions).map((entry) => [resultsHelpers.questionKey(entry.question), entry.options]),
+          resultsHelpers
+            .localQuestionOptions(questions, outputLang)
+            .map((entry) => [cacheKey(entry.question), entry.options]),
         );
-        for (const entry of res.questions) map[resultsHelpers.questionKey(entry.question)] = entry.options;
+        for (const entry of res.questions) map[cacheKey(entry.question)] = entry.options;
         setAnswerOptions((prev) => ({ ...prev, ...map }));
       })
       .catch(() => {
@@ -175,7 +250,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [originalText, optionQuestions, answerOptions, resultsHelpers]);
+  }, [originalText, optionQuestions, outputLang, answerOptions, resultsHelpers]);
 
   const chosenSummary: StyleChoiceSummary | null = useMemo(
     () =>
@@ -192,22 +267,28 @@ export default function App() {
 
   const currentBriefSnapshot = useMemo(
     () =>
-      state
-        ? JSON.stringify({ items: state.items, about, chosen: chosenSummary, refs: state.designReferences ?? [] })
+      effectiveState
+        ? JSON.stringify({
+            items: effectiveState.items,
+            outputLang,
+            about,
+            chosen: chosenSummary,
+            refs: effectiveState.designReferences ?? [],
+          })
         : null,
-    [state, about, chosenSummary],
+    [effectiveState, outputLang, about, chosenSummary],
   );
 
   const generateWrittenBrief = useCallback(
     async (force = false) => {
-      if (!state || !view || !currentBriefSnapshot) return;
+      if (!effectiveState || !view || !currentBriefSnapshot) return;
       if (!force && writtenBriefKey === currentBriefSnapshot && writtenBrief) return;
       const reqId = ++briefGenId.current;
       setWrittenBriefBusy(true);
       try {
         const [nextBrief, { formatWrittenBriefText }] = await Promise.all([
           requestWrittenBrief({
-            state,
+            state: effectiveState,
             view,
             about,
             chosen: chosenSummary,
@@ -225,28 +306,42 @@ export default function App() {
         }
       }
     },
-    [state, view, currentBriefSnapshot, writtenBriefKey, writtenBrief, about, chosenSummary],
+    [effectiveState, view, currentBriefSnapshot, writtenBriefKey, writtenBrief, about, chosenSummary],
   );
 
   useEffect(() => {
-    if (activeTab !== 'brief' || !state || !view || !currentBriefSnapshot) return;
+    if (activeTab !== 'brief' || !effectiveState || !view || !currentBriefSnapshot) return;
     if (writtenBriefBusy) return;
     if (writtenBrief && (writtenBriefEdited || writtenBriefKey === currentBriefSnapshot)) return;
     void generateWrittenBrief(false);
-  }, [activeTab, state, view, currentBriefSnapshot, writtenBrief, writtenBriefBusy, writtenBriefEdited, writtenBriefKey, generateWrittenBrief]);
+  }, [activeTab, effectiveState, view, currentBriefSnapshot, writtenBrief, writtenBriefBusy, writtenBriefEdited, writtenBriefKey, generateWrittenBrief]);
 
   function answerOptionsFor(question: Question): string[] {
     if (!resultsHelpers) return [];
-    const key = resultsHelpers.questionKey(question.text);
-    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text])[0]?.options ?? [];
+    const key = `${outputLang}:${resultsHelpers.questionKey(question.text)}`;
+    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text], outputLang)[0]?.options ?? [];
   }
 
   const clearShatter = useCallback(() => setShatter(0), []);
 
   function openTab(next: ResultTab) {
+    if (next !== 'questions') setFocusQuestionId(null);
     if (next === activeTab) return;
     setTabDirection(tabOrder.indexOf(next) < tabOrder.indexOf(activeTab) ? 'back' : 'forward');
     setActiveTab(next);
+  }
+
+  function jumpToDecisionQuestion(decisionId: 'budget' | 'deadline') {
+    if (state && view) {
+      const targetIds = new Set(
+        state.items.filter((i) => i.decisionId === decisionId).map((i) => i.id),
+      );
+      const q = roundQuestions.find(
+        (item) => item.targetDecisionId === decisionId || (item.targetItemId && targetIds.has(item.targetItemId)),
+      );
+      setFocusQuestionId(q ? q.id : null);
+    }
+    openTab('questions');
   }
 
   function openAbout() {
@@ -271,8 +366,10 @@ export default function App() {
         analyzeRequest(draftText),
         resultsHelpers ? Promise.resolve(resultsHelpers) : loadResultsHelpers(),
       ]);
+      const detectedLang = next.outputLang ?? 'en';
+      setOutputLang(detectedLang);
       setResultsHelpers(helpers);
-      setQuestionRound(helpers.buildView(next).questions);
+      setQuestionRound(helpers.buildView(next, detectedLang).questions);
       const refs = designRefImages.map((img) => img.name);
       setState(refs.length > 0 ? { ...next, designReferences: refs } : next);
       setHistory([]);
@@ -286,6 +383,10 @@ export default function App() {
       setWrittenBrief(null);
       setWrittenBriefText('');
       setWrittenBriefBusy(false);
+      setMergeFeedback(null);
+      setHourlyRate('');
+      setHoursPerWeek('');
+      setIncludeRealityInBrief(false);
       setWrittenBriefEdited(false);
       setWrittenBriefKey(null);
     } catch (e) {
@@ -316,7 +417,98 @@ export default function App() {
     setHistory((prev) => prev.slice(0, -1));
     setState(previous);
     setStaleEditedIds(new Set());
+    setMergeFeedback(null);
   }
+
+  const askId = useMemo(
+    () => (state && resultsHelpers ? resultsHelpers.computeBriefAskId(state.original, state.projectType) : ''),
+    [state, resultsHelpers],
+  );
+
+  const handleMergeReplyLink = useCallback(
+    async (rawInput: string, allowExpired = false) => {
+      if (!state || !view || !resultsHelpers || mergeBusyRef.current) return;
+      mergeBusyRef.current = true;
+      setMergeBusy(true);
+      try {
+        const expectedAskId = resultsHelpers.computeBriefAskId(state.original, state.projectType);
+        const decoded = await resultsHelpers.decodeClarifyLink(rawInput, {
+          expectedAskId,
+          allowExpired,
+        });
+        if (!decoded.ok) {
+          setMergeFeedback({
+            kind: decoded.code === 'expired' ? 'expired' : 'error',
+            message: decoded.message,
+            ...(decoded.code === 'expired' ? { rawInput } : {}),
+          });
+          return;
+        }
+        if (decoded.payload.kind !== 'reply') {
+          setMergeFeedback({
+            kind: 'error',
+            message: 'That is a client questions link, not a reply link. Send it to your client and paste the reply link they return.',
+          });
+          return;
+        }
+
+        const merged = resultsHelpers.mergeClarifyReply(state, decoded.payload);
+        if (merged.mergedCount === 0) {
+          setMergeFeedback({
+            kind: 'info',
+            message:
+              merged.skippedNonAnswers > 0
+                ? '0 answers merged — only "not sure" replies remained, keeping those decisions open.'
+                : '0 new answers merged (already up to date).',
+          });
+          return;
+        }
+
+        const nextView = resultsHelpers.buildView(merged.nextState, outputLang);
+        const changed = resultsHelpers.findChangedEditedSections(view.brief.sections, nextView.brief.sections, editedIds);
+        if (changed.length > 0) {
+          setStaleEditedIds((prev) => new Set([...prev, ...changed]));
+        }
+
+        const changedClaims = merged.nextState.items
+          .filter((it) => merged.changedItemIds.includes(it.id))
+          .map((it) => it.claim);
+
+        setHistory((prev) => [...prev, state]);
+        setState(merged.nextState);
+        if (merged.changedItemIds[0]) setActiveId(merged.changedItemIds[0]);
+        setMergeFeedback({
+          kind: 'success',
+          message: `${merged.mergedCount} answer${merged.mergedCount === 1 ? '' : 's'} merged into Confirmed.`,
+          changedClaims,
+        });
+      } finally {
+        mergeBusyRef.current = false;
+        setMergeBusy(false);
+      }
+    },
+    [state, view, resultsHelpers, outputLang, editedIds],
+  );
+
+  // Auto-detect and merge a reply #c= link opened while a brief review session is already open.
+  useEffect(() => {
+    if (!clarifyHash || !state || !resultsHelpers) return;
+    let cancelled = false;
+    void resultsHelpers.decodeClarifyLink(clarifyHash, { allowExpired: true }).then((res) => {
+      if (cancelled) return;
+      if (res.ok && res.payload.kind === 'reply') {
+        if (typeof window !== 'undefined' && window.location.hash) {
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+        }
+        setClarifyHash(null);
+        setActiveTab('questions');
+        void handleMergeReplyLink(clarifyHash);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [clarifyHash, state, resultsHelpers, handleMergeReplyLink]);
 
   function onEditSection(id: string, text: string) {
     setManualEdits((prev) => ({ ...prev, [id]: text.split('\n') }));
@@ -363,8 +555,15 @@ export default function App() {
     setStaleEditedIds(new Set());
     setConfirmingNew(false);
     setChosen(null);
+    setStyleNotes('');
     setAbout(createInitialAboutInfo(''));
     setAboutTouched(false);
+    setOutputLang('en');
+    setHourlyRate('');
+    setHoursPerWeek('');
+    setIncludeRealityInBrief(false);
+    setMergeFeedback(null);
+    setClarifyHash(null);
     briefGenId.current += 1;
     setWrittenBrief(null);
     setWrittenBriefText('');
@@ -379,9 +578,22 @@ export default function App() {
     setBrowsingStyles(false);
   }
 
+  const realityAppendix = useMemo(() => {
+    if (!effectiveState || !view || !resultsHelpers) return '';
+    const r = Number(hourlyRate);
+    const h = Number(hoursPerWeek);
+    const report = resultsHelpers.evaluateRealityCheck({
+      state: effectiveState,
+      view,
+      hourlyRate: Number.isFinite(r) && r > 0 ? r : null,
+      hoursPerWeek: Number.isFinite(h) && h > 0 ? h : null,
+    });
+    return resultsHelpers.formatRealityCheckForBrief(report);
+  }, [effectiveState, view, resultsHelpers, hourlyRate, hoursPerWeek]);
+
   const reviewCount = view ? view.confirmed.length + view.unclear.length + view.missing.length : 0;
 
-  const scene = state && view ? 'results' : intake;
+  const scene = clarifyHash && !state ? 'clarify' : state && view ? 'results' : intake;
   useEffect(() => { window.scrollTo(0, 0); }, [scene, activeTab]);
 
   const tabs: { id: ResultTab; label: string; count: number }[] = view
@@ -452,7 +664,18 @@ export default function App() {
       <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <Suspense fallback={<StageFallback />}>
         <div key={`scene-${scene}`} className="fx-scene">
-        {scene === 'intro' ? (
+        {scene === 'clarify' && clarifyHash ? (
+          <ClarifyClientPage
+            hash={clarifyHash}
+            onExitToApp={() => {
+              if (typeof window !== 'undefined' && window.location.hash) {
+                window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+              }
+              setClarifyHash(null);
+              setIntake('request');
+            }}
+          />
+        ) : scene === 'intro' ? (
           <section className="brand-intro relative" aria-label="BriefReady">
             <img src="/favicon.svg" alt="" /><h1 aria-label="BriefReady"><span>Brief</span><span>Ready</span></h1>
             <button type="button" aria-label="Next" className="absolute inset-0 cursor-pointer" onClick={() => revealIntake()} />
@@ -477,8 +700,16 @@ export default function App() {
                   {chosen || images.length ? 'Next' : 'Skip'}
                 </button>
               </div>
-              <StyleAttachments images={images} onImagesChange={setImages} text={draftText} onTextChange={setDraftText}
-                busy={busy || imageWorking} onWorking={setImageWorking} />
+              <StyleAttachments
+                images={images}
+                onImagesChange={setImages}
+                text={draftText}
+                onTextChange={setDraftText}
+                styleNotes={styleNotes}
+                onStyleNotesChange={setStyleNotes}
+                busy={busy || imageWorking}
+                onWorking={setImageWorking}
+              />
             </section>
           ) : (
             <AboutYou
@@ -566,6 +797,19 @@ export default function App() {
                     </button>
                   );
                 })}
+                <label className="mt-2 block space-y-1 text-xs font-medium text-slate-700">
+                  <span>Output language</span>
+                  <select
+                    aria-label="Output language"
+                    value={outputLang}
+                    onChange={(e) => setOutputLang(e.target.value as OutputLang)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  >
+                    <option value="en">English</option>
+                    <option value="bn">বাংলা (Bengali)</option>
+                    <option value="hi">हिन्दी (Hindi)</option>
+                  </select>
+                </label>
                 <p className="hidden pt-2 text-xs leading-5 text-slate-500 canvas-text-dim lg:block">
                   AI can miss items or misread context. Review the brief before relying on it.
                 </p>
@@ -582,6 +826,14 @@ export default function App() {
                       onAnswerItem={(id, t) => applyClientAnswer({ itemId: id }, t)}
                       onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                       optionsFor={answerOptionsFor}
+                      focusQuestionId={focusQuestionId}
+                      askId={askId}
+                      projectType={state.projectType}
+                      outputLang={outputLang}
+                      originalText={state.original}
+                      mergeBusy={mergeBusy}
+                      mergeFeedback={mergeFeedback}
+                      onMergeReplyLink={handleMergeReplyLink}
                       onFinish={() => openTab('review')}
                     />
                   </div>
@@ -599,6 +851,15 @@ export default function App() {
                         onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                         onFinish={() => openTab('brief')}
                       />
+                    <RealityCheckPanel
+                      state={effectiveState!}
+                      view={view}
+                      hourlyRate={hourlyRate}
+                      hoursPerWeek={hoursPerWeek}
+                      onChangeHourlyRate={setHourlyRate}
+                      onChangeHoursPerWeek={setHoursPerWeek}
+                      onJumpToDecision={jumpToDecisionQuestion}
+                    />
                     <OriginalPanel original={draftText.trim() || state.original} items={state.items} activeId={activeId} />
                   </div>
                 )}
@@ -626,6 +887,9 @@ export default function App() {
                       onEditSection={onEditSection}
                       onResetSection={onResetSection}
                       onKeepManualEdit={onKeepManualEdit}
+                      realityCheckAppendix={realityAppendix}
+                      includeRealityCheck={includeRealityInBrief}
+                      onToggleIncludeRealityCheck={setIncludeRealityInBrief}
                     />
                   </div>
                 )}

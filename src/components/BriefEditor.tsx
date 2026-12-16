@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { projectSummaryToMarkdown } from '../../shared/render';
 import type { BriefSection } from '../../shared/types';
 import {
@@ -11,6 +11,7 @@ import type { ImageAttachment } from '../lib/images';
 import type { StylePick } from '../lib/styleCatalog';
 import { CopyButton, copyToClipboard } from './CopyButton';
 import { AlertIcon, CheckCircleIcon, PencilIcon, QuestionCircleIcon } from './Icons';
+import { MicButton } from './MicButton';
 import { StyleMock } from './StyleMock';
 import type { StylePlatform } from './StyleCatalog';
 
@@ -31,6 +32,9 @@ export interface BriefEditorProps {
   onEditSection: (id: string, text: string) => void;
   onResetSection: (id: string) => void;
   onKeepManualEdit: (id: string) => void;
+  realityCheckAppendix?: string;
+  includeRealityCheck?: boolean;
+  onToggleIncludeRealityCheck?: (next: boolean) => void;
 }
 
 /** Result view: editable first-person written brief on top, structured evidence summary underneath. */
@@ -51,11 +55,18 @@ export function BriefEditor({
   onEditSection,
   onResetSection,
   onKeepManualEdit,
+  realityCheckAppendix,
+  includeRealityCheck = false,
+  onToggleIncludeRealityCheck,
 }: BriefEditorProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [writtenDictated, setWrittenDictated] = useState(false);
+  const [sectionDictated, setSectionDictated] = useState(false);
   const [shareError, setShareError] = useState('');
   const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const writtenRef = useRef<HTMLTextAreaElement>(null);
+  const sectionRef = useRef<HTMLTextAreaElement>(null);
 
   const summaryText = projectSummaryToMarkdown(sections);
 
@@ -67,11 +78,16 @@ export function BriefEditor({
     (line) => line !== 'No open questions.',
   );
 
-  const mailtoHref = buildMailtoHref(writtenBriefText, writtenBrief?.subject ?? 'Project brief');
+  const shareBriefText =
+    includeRealityCheck && realityCheckAppendix
+      ? `${writtenBriefText.trimEnd()}\n\n---\n${realityCheckAppendix}`
+      : writtenBriefText;
+
+  const mailtoHref = buildMailtoHref(shareBriefText, writtenBrief?.subject ?? 'Project brief');
 
   function handleWhatsApp() {
     setShareNotice(null);
-    const { url, truncated } = buildWhatsAppShare(writtenBriefText);
+    const { url, truncated } = buildWhatsAppShare(shareBriefText);
     if (truncated) {
       setShareNotice('This brief is long for a WhatsApp link, so a shortened version was opened. Use Copy for the full text.');
     }
@@ -83,9 +99,9 @@ export function BriefEditor({
 
   async function handleOpenGmail() {
     setShareNotice(null);
-    const { url, truncated } = buildGmailCompose(writtenBriefText, writtenBrief?.subject ?? 'Project brief');
+    const { url, truncated } = buildGmailCompose(shareBriefText, writtenBrief?.subject ?? 'Project brief');
     if (truncated) {
-      const copied = await copyToClipboard(writtenBriefText);
+      const copied = await copyToClipboard(shareBriefText);
       setShareNotice(
         copied
           ? 'Brief is long for a Gmail link — full text was copied to your clipboard so you can paste it in Gmail.'
@@ -101,11 +117,13 @@ export function BriefEditor({
   function startEdit(s: BriefSection) {
     setEditingId(s.id);
     setDraft(s.lines.join('\n'));
+    setSectionDictated(false);
   }
 
   function saveEdit(id: string) {
     onEditSection(id, draft);
     setEditingId(null);
+    setSectionDictated(false);
   }
 
   return (
@@ -133,7 +151,7 @@ export function BriefEditor({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <CopyButton label="Copy" variant="primary" getText={() => writtenBriefText} />
+            <CopyButton label="Copy" variant="primary" getText={() => shareBriefText} />
             <button
               type="button"
               onClick={handleWhatsApp}
@@ -211,15 +229,50 @@ export function BriefEditor({
               <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200" />
             </div>
           ) : (
-            <textarea
-              id="written-brief-textarea"
-              name="writtenBrief"
-              value={writtenBriefText}
-              disabled={writtenBriefBusy}
-              onChange={(e) => onChangeWrittenBrief(e.target.value)}
-              rows={Math.min(22, Math.max(11, writtenBriefText.split('\n').length + 1))}
-              className="w-full rounded-lg border border-slate-300 bg-white p-3.5 text-sm leading-6 text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500 disabled:bg-slate-50 disabled:text-slate-500"
-            />
+            <>
+              <textarea
+                ref={writtenRef}
+                id="written-brief-textarea"
+                name="writtenBrief"
+                value={writtenBriefText}
+                disabled={writtenBriefBusy}
+                onChange={(e) => {
+                  setWrittenDictated(false);
+                  onChangeWrittenBrief(e.target.value);
+                }}
+                rows={Math.min(22, Math.max(11, writtenBriefText.split('\n').length + 1))}
+                className="w-full rounded-lg border border-slate-300 bg-white p-3.5 text-sm leading-6 text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500 disabled:bg-slate-50 disabled:text-slate-500"
+              />
+              <div className="mt-2">
+                <MicButton
+                  targetRef={writtenRef}
+                  value={writtenBriefText}
+                  onChange={onChangeWrittenBrief}
+                  dictated={writtenDictated}
+                  onDictatedChange={setWrittenDictated}
+                  disabled={writtenBriefBusy}
+                  fieldLabel="written brief"
+                />
+              </div>
+              {onToggleIncludeRealityCheck && (
+                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-700">
+                  <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={includeRealityCheck}
+                      onChange={(e) => onToggleIncludeRealityCheck(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Include reality check in exported brief (Estimate, not a requirement)</span>
+                  </label>
+                  {includeRealityCheck && realityCheckAppendix && (
+                    <pre className="mt-2 whitespace-pre-wrap rounded border border-slate-200 bg-white p-2 font-sans text-[11px] leading-5 text-slate-600">
+                      {realityCheckAppendix}
+                    </pre>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>
@@ -391,13 +444,25 @@ export function BriefEditor({
                         Edit {s.title}
                       </label>
                       <textarea
+                        ref={sectionRef}
                         id={textareaId}
                         name={textareaId}
                         autoFocus
                         value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
+                        onChange={(e) => {
+                          setDraft(e.target.value);
+                          setSectionDictated(false);
+                        }}
                         rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))}
                         className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
+                      />
+                      <MicButton
+                        targetRef={sectionRef}
+                        value={draft}
+                        onChange={setDraft}
+                        dictated={sectionDictated}
+                        onDictatedChange={setSectionDictated}
+                        fieldLabel={s.title}
                       />
                       <div className="flex flex-wrap gap-2">
                         <button

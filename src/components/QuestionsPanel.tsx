@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
+import { encodeAskLink, type EncodedClarifyLink } from '../../shared/clarifyLink';
 import { isNonAnswer } from '../../shared/pipeline';
-import type { Question } from '../../shared/types';
+import type { OutputLang, ProjectType, Question } from '../../shared/types';
+import { buildWhatsAppShare } from '../../shared/writtenBrief';
+import { CopyButton } from './CopyButton';
 import { AlertIcon, CheckCircleIcon, QuestionCircleIcon, UndoIcon } from './Icons';
+import { MicButton } from './MicButton';
+
+export interface MergeFeedback {
+  kind: 'success' | 'info' | 'error' | 'expired';
+  message: string;
+  changedClaims?: string[];
+  rawInput?: string;
+}
 
 export interface QuestionsPanelProps {
   questionRound: Question[];
@@ -13,6 +24,14 @@ export interface QuestionsPanelProps {
   /** AI-made answer options for one question, based on the client's first message. */
   optionsFor: (question: Question) => string[];
   onFinish: () => void;
+  focusQuestionId?: string | null;
+  askId?: string;
+  projectType?: ProjectType;
+  outputLang?: OutputLang;
+  originalText?: string;
+  mergeBusy?: boolean;
+  mergeFeedback?: MergeFeedback | null;
+  onMergeReplyLink?: (rawInput: string, allowExpired?: boolean) => Promise<void> | void;
 }
 
 /** The client questions, one at a time: read, pick an option or write, then go to the next. */
@@ -25,14 +44,37 @@ export function QuestionsPanel({
   onAnswerDecision,
   optionsFor,
   onFinish,
+  focusQuestionId,
+  askId = '',
+  projectType = 'generic',
+  outputLang = 'en',
+  originalText = '',
+  mergeBusy = false,
+  mergeFeedback = null,
+  onMergeReplyLink,
 }: QuestionsPanelProps) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState('');
+  const [dictated, setDictated] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [includeOriginalInLink, setIncludeOriginalInLink] = useState(false);
+  const [creatingLink, setCreatingLink] = useState(false);
+  const [clientLink, setClientLink] = useState<EncodedClarifyLink | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [replyInput, setReplyInput] = useState('');
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+  const mergeFocusRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  useEffect(() => {
+    if (mergeFeedback?.kind === 'success') {
+      setReplyInput('');
+      mergeFocusRef.current?.focus();
+    }
+  }, [mergeFeedback]);
 
   function transition(change: () => void) {
     if (timer.current !== undefined) return;
@@ -54,8 +96,18 @@ export function QuestionsPanel({
     setStep((s) => Math.min(s, Math.max(0, questions.length - 1)));
   }, [questions.length]);
 
+  useEffect(() => {
+    if (!focusQuestionId) return;
+    const idx = questions.findIndex((q) => q.id === focusQuestionId);
+    if (idx >= 0) {
+      setFinished(false);
+      setStep(idx);
+    }
+  }, [focusQuestionId, questions]);
+
   function moveTo(next: number) {
     setDraft('');
+    setDictated(false);
     setHint(null);
     if (next >= questions.length) {
       setFinished(true);
@@ -74,6 +126,7 @@ export function QuestionsPanel({
       if (q.targetItemId) onAnswerItem(q.targetItemId, draft);
       else if (q.targetDecisionId) onAnswerDecision(q.targetDecisionId, draft);
       setDraft('');
+      setDictated(false);
       setHint(null);
     });
   }
@@ -82,6 +135,25 @@ export function QuestionsPanel({
   const number = current ? questionRound.indexOf(current) + 1 : 0;
   const questionCount = questionRound.length;
   const progress = total > 0 ? Math.round(number / questionCount * 100) : 100;
+
+  function createClientLinkNow() {
+    if (creatingLink || !askId || questions.length === 0) return;
+    setCreatingLink(true);
+    const optsMap = Object.fromEntries(questions.map((q) => [q.text, optionsFor(q)]));
+    const titlePrefix = projectType.replace(/_/g, ' ');
+    void encodeAskLink({
+      askId,
+      projectType,
+      projectTitle: `${titlePrefix.charAt(0).toUpperCase()}${titlePrefix.slice(1)} questions`,
+      lang: outputLang,
+      questions,
+      optionsByQuestion: optsMap,
+      original: originalText,
+      includeOriginal: includeOriginalInLink,
+    })
+      .then((res) => setClientLink(res))
+      .finally(() => setCreatingLink(false));
+  }
 
   return (
     <section aria-label="Questions for the client" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
@@ -213,17 +285,32 @@ export function QuestionsPanel({
                     The client&apos;s answer
                   </label>
                   <textarea
+                    ref={answerRef}
                     id={`q-answer-${current.id}`}
                     name={`q-answer-${current.id}`}
                     rows={3}
                     value={draft}
                     onChange={(e) => {
                       setDraft(e.target.value);
+                      setDictated(false);
                       setHint(null);
                     }}
                     placeholder="Pick an answer above, or write the client's exact words here…"
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
                   />
+                  <div className="mt-1.5">
+                    <MicButton
+                      targetRef={answerRef}
+                      value={draft}
+                      onChange={(next) => {
+                        setDraft(next);
+                        setHint(null);
+                      }}
+                      dictated={dictated}
+                      onDictatedChange={setDictated}
+                      fieldLabel="question answer"
+                    />
+                  </div>
 
                   {hint && (
                     <p role="status" className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
@@ -279,6 +366,146 @@ export function QuestionsPanel({
             </button>
           </div>
         </>
+      )}
+
+      {onMergeReplyLink && (
+        <div className="mt-5 space-y-3 border-t border-slate-200 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">Stateless client clarification link</h3>
+              <p className="text-xs text-slate-600">
+                Send open questions to your client in one URL (#c=…) with zero server storage.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={creatingLink || mergeBusy || questions.length === 0}
+                onClick={createClientLinkNow}
+                className="rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {creatingLink ? 'Creating…' : 'Create client link'}
+              </button>
+              <button
+                type="button"
+                disabled={mergeBusy}
+                onClick={() => setPasteOpen((v) => !v)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
+              >
+                Paste reply link
+              </button>
+            </div>
+          </div>
+
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={includeOriginalInLink}
+              onChange={(e) => {
+                setIncludeOriginalInLink(e.target.checked);
+                setClientLink(null);
+              }}
+              className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <span>Include the original message in the client link</span>
+          </label>
+
+          {clientLink && (
+            <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <CopyButton label="Copy link" variant="primary" getText={() => clientLink.url} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const { url } = buildWhatsAppShare(`Could you answer these quick questions for your brief?\n${clientLink.url}`);
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Share on WhatsApp
+                </button>
+                <span className="text-slate-600">
+                  {clientLink.includedCount} question{clientLink.includedCount === 1 ? '' : 's'} included
+                  {clientLink.omittedCount > 0 ? ` (${clientLink.omittedCount} omitted to fit link limit)` : ''}
+                </span>
+              </div>
+              <input
+                type="text"
+                readOnly
+                aria-label="Generated client clarification URL"
+                value={clientLink.url}
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1 font-mono text-[11px] text-slate-700"
+              />
+            </div>
+          )}
+
+          {pasteOpen && (
+            <form
+              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!mergeBusy && replyInput.trim()) void onMergeReplyLink(replyInput);
+              }}
+            >
+              <label htmlFor="paste-reply-link" className="block text-xs font-medium text-slate-700">
+                Paste the reply link or #c= token from your client
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="paste-reply-link"
+                  type="text"
+                  value={replyInput}
+                  disabled={mergeBusy}
+                  onChange={(e) => setReplyInput(e.target.value)}
+                  placeholder="https://…/#c=…"
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
+                />
+                <button
+                  type="submit"
+                  disabled={mergeBusy || !replyInput.trim()}
+                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {mergeBusy ? 'Merging…' : 'Merge answers'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {mergeFeedback && (
+            <div
+              ref={mergeFocusRef}
+              tabIndex={-1}
+              role="status"
+              className={`rounded-lg border p-3 text-xs outline-none focus:ring-2 focus:ring-indigo-500 ${
+                mergeFeedback.kind === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                  : mergeFeedback.kind === 'error' || mergeFeedback.kind === 'expired'
+                    ? 'border-amber-200 bg-amber-50 text-amber-950'
+                    : 'border-slate-200 bg-slate-50 text-slate-800'
+              }`}
+            >
+              <p className="font-semibold">{mergeFeedback.message}</p>
+              {mergeFeedback.changedClaims && mergeFeedback.changedClaims.length > 0 && (
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {mergeFeedback.changedClaims.map((claim) => (
+                    <li key={claim}>{claim}</li>
+                  ))}
+                </ul>
+              )}
+              {mergeFeedback.kind === 'expired' && mergeFeedback.rawInput && (
+                <button
+                  type="button"
+                  disabled={mergeBusy}
+                  onClick={() => void onMergeReplyLink(mergeFeedback.rawInput!, true)}
+                  className="mt-2 rounded-md border border-indigo-600 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  Merge expired reply anyway
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </section>
   );

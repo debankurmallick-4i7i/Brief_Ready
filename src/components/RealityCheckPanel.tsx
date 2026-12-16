@@ -1,0 +1,228 @@
+import { useMemo } from 'react';
+import {
+  evaluateRealityCheck,
+  type RealityVerdict,
+} from '../../shared/realityCheck';
+import type { AnalysisState, View } from '../../shared/types';
+import { AlertIcon, CheckCircleIcon, QuestionCircleIcon } from './Icons';
+
+export interface RealityCheckPanelProps {
+  state: AnalysisState;
+  view: View;
+  hourlyRate: string;
+  hoursPerWeek: string;
+  onChangeHourlyRate: (value: string) => void;
+  onChangeHoursPerWeek: (value: string) => void;
+  onJumpToDecision: (decisionId: 'budget' | 'deadline') => void;
+}
+
+const VERDICT_META: Record<
+  RealityVerdict,
+  { label: string; badgeClass: string; icon: 'ok' | 'warn' | 'unknown' }
+> = {
+  fits: {
+    label: 'Fits',
+    badgeClass: 'bg-emerald-100 text-emerald-900 ring-1 ring-emerald-200',
+    icon: 'ok',
+  },
+  tight: {
+    label: 'Tight',
+    badgeClass: 'bg-amber-100 text-amber-900 ring-1 ring-amber-300',
+    icon: 'warn',
+  },
+  conflict: {
+    label: 'Conflict',
+    badgeClass: 'bg-red-100 text-red-900 ring-1 ring-red-300',
+    icon: 'warn',
+  },
+  cannot_tell: {
+    label: 'Cannot tell',
+    badgeClass: 'bg-slate-100 text-slate-800 ring-1 ring-slate-300',
+    icon: 'unknown',
+  },
+};
+
+function VerdictBadge({ verdict }: { verdict: RealityVerdict }) {
+  const meta = VERDICT_META[verdict];
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}>
+      {meta.icon === 'ok' ? (
+        <CheckCircleIcon className="h-3.5 w-3.5" />
+      ) : meta.icon === 'warn' ? (
+        <AlertIcon className="h-3.5 w-3.5" />
+      ) : (
+        <QuestionCircleIcon className="h-3.5 w-3.5" />
+      )}
+      <span>{meta.label}</span>
+    </span>
+  );
+}
+
+function parsePositiveNumber(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * Lazy-loaded rule-based reality check in Review: compares confirmed scope against
+ * stated budget & deadline, always labelled "Estimate, not a requirement".
+ */
+export function RealityCheckPanel({
+  state,
+  view,
+  hourlyRate,
+  hoursPerWeek,
+  onChangeHourlyRate,
+  onChangeHoursPerWeek,
+  onJumpToDecision,
+}: RealityCheckPanelProps) {
+  const rateNum = parsePositiveNumber(hourlyRate);
+  const hoursNum = parsePositiveNumber(hoursPerWeek);
+
+  const report = useMemo(
+    () =>
+      evaluateRealityCheck({
+        state,
+        view,
+        hourlyRate: rateNum,
+        hoursPerWeek: hoursNum,
+      }),
+    [state, view, rateNum, hoursNum],
+  );
+
+  const currencyLabel = report.budget.currency ?? 'your currency';
+
+  return (
+    <section
+      aria-label="Scope, budget, and deadline reality check"
+      className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-900">Reality check</h2>
+            <span className="rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 ring-1 ring-indigo-200">
+              {report.estimateLabel}
+            </span>
+            <VerdictBadge verdict={report.overall} />
+          </div>
+          <p className="mt-0.5 text-xs text-slate-600">
+            Compares confirmed scope only against stated budget and deadline (rule-based; no AI guessing).
+          </p>
+        </div>
+
+        <div className="text-right">
+          <p className="text-xs font-medium text-slate-500">Confirmed scope effort</p>
+          <p className="text-sm font-bold text-slate-900">
+            {report.effort.totalMinHours}–{report.effort.totalMaxHours} hrs{' '}
+            <span className="text-xs font-normal text-slate-500">(est.)</span>
+          </p>
+        </div>
+      </div>
+
+      {/* Optional capacity & rate inputs (memory only, no defaults) */}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="block text-xs font-medium text-slate-700">
+          <span>Your hourly rate ({currencyLabel}, optional)</span>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            value={hourlyRate}
+            onChange={(e) => onChangeHourlyRate(e.target.value)}
+            placeholder="Leave empty to skip budget math"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-2 focus:outline-indigo-500"
+          />
+        </label>
+        <label className="block text-xs font-medium text-slate-700">
+          <span>Hours per week available (optional)</span>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            inputMode="decimal"
+            value={hoursPerWeek}
+            onChange={(e) => onChangeHoursPerWeek(e.target.value)}
+            placeholder="Leave empty to skip date math"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-2 focus:outline-indigo-500"
+          />
+        </label>
+      </div>
+
+      {/* Budget & Deadline checks */}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {[
+          { title: 'Budget check', check: report.budgetCheck, jumpLabel: 'Answer budget question' },
+          { title: 'Deadline check', check: report.deadlineCheck, jumpLabel: 'Answer deadline question' },
+        ].map(({ title, check, jumpLabel }) => (
+          <div key={title} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700">{title}</h3>
+              <VerdictBadge verdict={check.verdict} />
+            </div>
+            <p className="mt-1.5 text-xs leading-5 text-slate-800">{check.reason}</p>
+            {check.quote && (
+              <p className="mt-1 font-mono text-[11px] text-slate-600">
+                Client words: &ldquo;{check.quote}&rdquo;
+              </p>
+            )}
+            {check.verdict === 'cannot_tell' && (
+              <button
+                type="button"
+                onClick={() => onJumpToDecision(check.relatedDecisionId)}
+                className="mt-2 inline-flex items-center rounded-md border border-indigo-300 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              >
+                {jumpLabel}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {report.suggestions.length > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/80 p-3">
+          <p className="text-xs font-semibold text-amber-950">Options for the developer (suggestions, not requirements)</p>
+          <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-amber-900">
+            {report.suggestions.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Collapsed by default details */}
+      <details className="mt-3 rounded-lg border border-slate-200 bg-slate-50/50">
+        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-700 hover:text-indigo-700">
+          Effort breakdown &amp; assumptions ({report.effort.items.length} item
+          {report.effort.items.length === 1 ? '' : 's'})
+        </summary>
+        <div className="border-t border-slate-200 px-3 py-2.5 text-xs text-slate-700">
+          <p className="font-medium text-indigo-900">{report.estimateLabel}</p>
+          {report.effort.items.length > 0 ? (
+            <ul className="mt-2 space-y-1.5">
+              {report.effort.items.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-1 last:border-b-0">
+                  <div>
+                    <span className="font-medium text-slate-800">{item.label}</span>{' '}
+                    <span className="text-[11px] text-slate-500">(&ldquo;{item.sourceQuote}&rdquo;)</span>
+                  </div>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {item.minHours}–{item.maxHours} hrs
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-1.5 text-slate-600">No confirmed deliverables matched an estimate rule yet.</p>
+          )}
+          <p className="mt-2 text-[11px] leading-4 text-slate-500">
+            <strong>Assumptions:</strong> {report.assumptions}
+          </p>
+        </div>
+      </details>
+    </section>
+  );
+}

@@ -1,10 +1,19 @@
+import { useMemo } from 'react';
 import { buildHighlightSegments } from '../../shared/highlight';
 import type { Item } from '../../shared/types';
 import { CheckCircleIcon, QuestionCircleIcon } from './Icons';
 
-/** The client's message, unchanged, with each evidence phrase highlighted. */
+const HAS_INDIC_SCRIPT = /[\u0900-\u09FF]/;
+
+/** The client's message, unchanged, with each evidence phrase highlighted at grapheme boundaries. */
 export function OriginalPanel({ original, items, activeId }: { original: string; items: Item[]; activeId: string | null }) {
-  const segments = buildHighlightSegments(original, items, activeId);
+  const segments = useMemo(
+    () => buildHighlightSegments(original, items, activeId),
+    [original, items, activeId],
+  );
+  // Monospace fonts break Indic conjuncts/vowel signs; keep font-mono for Latin and use sans for Indic/mixed text.
+  const textFontClass = HAS_INDIC_SCRIPT.test(original) ? 'font-sans' : 'font-mono';
+
   return (
     <section aria-label="Original request" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
@@ -22,7 +31,7 @@ export function OriginalPanel({ original, items, activeId }: { original: string;
           </span>
         </div>
       </div>
-      <p className="mt-3 whitespace-pre-wrap font-mono text-sm leading-7 text-slate-900">
+      <p dir="auto" className={`mt-3 whitespace-pre-wrap ${textFontClass} text-sm leading-7 text-slate-900`}>
         {segments.map((seg, idx) => {
           if (!seg.confirmed && !seg.unclear) return <span key={idx}>{seg.text}</span>;
           const classes = [
