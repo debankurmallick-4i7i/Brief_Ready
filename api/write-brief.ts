@@ -27,20 +27,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const { state, about, chosen } = parsedReq.data;
-  const view = buildView(state);
+  const view = buildView(state, state.outputLang);
+  const lang = state.outputLang;
 
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-AI-Providers', availableProviders().join(',') || 'none');
 
   if (!hasAiKey()) {
     return res.status(200).json({
-      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: NO_AI_BRIEF_NOTICE }),
+      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, outputLang: lang, notice: NO_AI_BRIEF_NOTICE }),
     });
   }
 
   if (!consumeDailyAiQuota()) {
     return res.status(200).json({
-      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: QUOTA_BRIEF_NOTICE }),
+      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, outputLang: lang, notice: QUOTA_BRIEF_NOTICE }),
     });
   }
 
@@ -53,11 +54,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       about,
       chosen: chosen ?? null,
       designReferences: state.designReferences,
+      outputLang: lang,
     });
     const parsedDraft = writtenBriefDraftSchema.safeParse(raw);
     if (!parsedDraft.success) {
       return res.status(200).json({
-        brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: FALLBACK_BRIEF_NOTICE }),
+        brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, outputLang: lang, notice: FALLBACK_BRIEF_NOTICE }),
       });
     }
     const verified = verifyWrittenBriefDraft(parsedDraft.data, {
@@ -69,13 +71,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
     if (!verified.ok) {
       return res.status(200).json({
-        brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: FALLBACK_BRIEF_NOTICE }),
+        brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, outputLang: lang, notice: FALLBACK_BRIEF_NOTICE }),
       });
     }
-    return res.status(200).json({ brief: assembleWrittenBrief(parsedDraft.data, about, 'ai') });
+    return res.status(200).json({ brief: assembleWrittenBrief(parsedDraft.data, about, 'ai', undefined, lang) });
   } catch {
     return res.status(200).json({
-      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, notice: FALLBACK_BRIEF_NOTICE }),
+      brief: writeFallbackBrief({ state, view, about, chosen: chosen ?? null, outputLang: lang, notice: FALLBACK_BRIEF_NOTICE }),
     });
   }
 }

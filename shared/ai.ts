@@ -112,6 +112,7 @@ export async function generateWrittenBrief(input: {
   about: AboutInfo;
   chosen: StyleChoiceSummary | null;
   designReferences?: string[];
+  outputLang?: 'en' | 'bn' | 'hi';
 }): Promise<unknown> {
   if (aiProvider() === 'openai') {
     const user = buildWrittenBriefUserPrompt(input);

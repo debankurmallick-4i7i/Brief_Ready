@@ -44,6 +44,7 @@ export const writeBriefRequestSchema = z.object({
   state: z.object({
     original: z.string().max(8000),
     projectType: z.enum(['website', 'mobile_app', 'software_api', 'design', 'marketing', 'generic']),
+    outputLang: z.enum(['en', 'bn', 'hi']).optional(),
     mode: z.enum(['ai', 'fallback']),
     notice: z.string().max(400).optional(),
     warnings: z.array(z.string().max(400)).max(20),

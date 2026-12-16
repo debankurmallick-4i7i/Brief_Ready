@@ -52,9 +52,9 @@ export function createInitialAboutInfo(requestText = ''): AboutInfo {
   };
 }
 
-export function displayClientName(about?: Partial<AboutInfo> | null): string {
+export function displayClientName(about?: Partial<AboutInfo> | null, placeholder = NAME_PLACEHOLDER): string {
   const trimmed = about?.name?.trim();
-  return trimmed ? trimmed : NAME_PLACEHOLDER;
+  return trimmed ? trimmed : placeholder;
 }
 
 export function formatContactLine(about?: Partial<AboutInfo> | null): string {

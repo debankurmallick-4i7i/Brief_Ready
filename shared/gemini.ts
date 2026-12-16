@@ -254,6 +254,7 @@ export async function generateWrittenBriefWithGemini(
     about: AboutInfo;
     chosen: StyleChoiceSummary | null;
     designReferences?: string[];
+    outputLang?: 'en' | 'bn' | 'hi';
   },
   opts: GeminiRequestOptions = {},
 ): Promise<unknown> {

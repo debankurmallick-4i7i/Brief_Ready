@@ -1,5 +1,7 @@
-import type { AnalysisState, Category, Item, ProjectType, View } from './types.js';
+import type { AnalysisState, Category, Item, OutputLang, ProjectType, View } from './types.js';
 import { guard } from './guard.js';
+import { dominantLanguage } from './lang.js';
+import { localizeDecision } from './i18n.js';
 import { findVagueItems, guessProjectType } from './rules.js';
 import { verifyItems } from './verify.js';
 import { checklistFor } from './checklists.js';
@@ -72,20 +74,35 @@ export async function analyze(input: string, callModel?: ModelCaller): Promise<A
 
   const mode = items ? 'ai' : 'fallback';
   const base = items ?? fallbackItems(text);
-  return { original: text, projectType, mode, notice, warnings, items: merge(base, ruleItems) };
+  return {
+    original: text,
+    projectType,
+    outputLang: dominantLanguage(text),
+    mode,
+    notice,
+    warnings,
+    items: merge(base, ruleItems),
+  };
 }
 
 /** Everything derived from the state: missing decisions, ranked questions, and the brief. */
-export function buildView(state: AnalysisState): View {
-  const checklist = checklistFor(state.projectType);
+export function buildView(state: AnalysisState, langOverride?: OutputLang): View {
+  const lang = langOverride ?? state.outputLang ?? dominantLanguage(state.original);
+  const checklist = checklistFor(state.projectType).map((d) => localizeDecision(d, lang));
   const status = resolveDecisions(state.items, checklist);
   const confirmed = state.items.filter((i) => i.label === 'confirmed');
   const unclear = state.items.filter((i) => i.label === 'unclear');
   const missing = missingFrom(checklist, status);
   const followUps = unclear.filter((item) =>
     item.quote && (state.mode !== 'ai' || (item.source === 'ai' && !item.demotedReason)));
-  const questions = prioritise(followUps, checklist);
-  return { confirmed, unclear, missing, questions, brief: renderBrief(state, confirmed, unclear, missing, questions, checklist) };
+  const questions = prioritise(followUps, checklist, lang);
+  return {
+    confirmed,
+    unclear,
+    missing,
+    questions,
+    brief: renderBrief(state, confirmed, unclear, missing, questions, checklist, lang),
+  };
 }
 
 const NON_ANSWER_RE =

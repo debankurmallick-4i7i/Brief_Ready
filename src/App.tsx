@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createInitialAboutInfo, inferContactFromRequest, type AboutInfo } from '../shared/about';
 import type { StyleChoiceSummary, WrittenBrief } from '../shared/writtenBrief';
-import type { AnalysisState, Question } from '../shared/types';
+import type { AnalysisState, OutputLang, Question } from '../shared/types';
 import { analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './lib/api';
 import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
@@ -113,9 +113,24 @@ export default function App() {
   const [writtenBriefKey, setWrittenBriefKey] = useState<string | null>(null);
   const briefGenId = useRef(0);
   const [resultsHelpers, setResultsHelpers] = useState<ResultsHelpers | null>(null);
+  const [outputLang, setOutputLang] = useState<OutputLang>('en');
 
   const live = useLiveFx();
   usePageScrollFx();
+
+  // Lazy non-blocking font load for Bengali/Devanagari only when Indic script or output language is used.
+  useEffect(() => {
+    if (outputLang === 'en' && !/[\u0900-\u09FF]/.test(draftText) && !/[\u0900-\u09FF]/.test(state?.original ?? '')) {
+      return;
+    }
+    if (typeof document === 'undefined' || document.getElementById('indic-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'indic-fonts';
+    link.rel = 'stylesheet';
+    link.href =
+      'https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap';
+    document.head.appendChild(link);
+  }, [outputLang, draftText, state?.original]);
 
   useEffect(() => {
     try {
@@ -130,7 +145,15 @@ export default function App() {
     [images],
   );
 
-  const view = useMemo(() => (state && resultsHelpers ? resultsHelpers.buildView(state) : null), [state, resultsHelpers]);
+  const effectiveState = useMemo(
+    () => (state ? { ...state, outputLang } : null),
+    [state, outputLang],
+  );
+
+  const view = useMemo(
+    () => (effectiveState && resultsHelpers ? resultsHelpers.buildView(effectiveState, outputLang) : null),
+    [effectiveState, outputLang, resultsHelpers],
+  );
   const editedIds = useMemo(() => new Set(Object.keys(manualEdits)), [manualEdits]);
   const sections = useMemo(() => {
     const generated = [...(view?.brief.sections ?? [])];
@@ -151,22 +174,35 @@ export default function App() {
   }, [view, manualEdits, chosen, resultsHelpers]);
 
   const originalText = state?.original ?? '';
-  const roundQuestions = questionRound.filter((q) => view?.questions.some((open) =>
-    open.text === q.text && open.targetDecisionId === q.targetDecisionId && open.targetItemId === q.targetItemId));
-  const optionQuestions = JSON.stringify(questionRound.map((q) => q.text));
+  const openByTarget = new Map(
+    (view?.questions ?? []).map((open) => [
+      open.targetItemId ? `i:${open.targetItemId}` : `d:${open.targetDecisionId}`,
+      open,
+    ]),
+  );
+  const roundQuestions = questionRound
+    .map((q) => {
+      const key = q.targetItemId ? `i:${q.targetItemId}` : `d:${q.targetDecisionId}`;
+      return openByTarget.get(key) ?? null;
+    })
+    .filter((q): q is Question => q !== null);
+  const optionQuestions = JSON.stringify(roundQuestions.map((q) => q.text));
   useEffect(() => {
     if (!resultsHelpers) return;
     const visible: string[] = JSON.parse(optionQuestions);
-    const questions = visible.filter((q) => !Object.hasOwn(answerOptions, resultsHelpers.questionKey(q)));
+    const cacheKey = (q: string) => `${outputLang}:${resultsHelpers.questionKey(q)}`;
+    const questions = visible.filter((q) => !Object.hasOwn(answerOptions, cacheKey(q)));
     if (questions.length === 0) return;
     let cancelled = false;
     requestQuestionOptions(originalText, questions)
       .then((res) => {
         if (cancelled) return;
         const map = Object.fromEntries(
-          resultsHelpers.localQuestionOptions(questions).map((entry) => [resultsHelpers.questionKey(entry.question), entry.options]),
+          resultsHelpers
+            .localQuestionOptions(questions, outputLang)
+            .map((entry) => [cacheKey(entry.question), entry.options]),
         );
-        for (const entry of res.questions) map[resultsHelpers.questionKey(entry.question)] = entry.options;
+        for (const entry of res.questions) map[cacheKey(entry.question)] = entry.options;
         setAnswerOptions((prev) => ({ ...prev, ...map }));
       })
       .catch(() => {
@@ -175,7 +211,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [originalText, optionQuestions, answerOptions, resultsHelpers]);
+  }, [originalText, optionQuestions, outputLang, answerOptions, resultsHelpers]);
 
   const chosenSummary: StyleChoiceSummary | null = useMemo(
     () =>
@@ -192,22 +228,28 @@ export default function App() {
 
   const currentBriefSnapshot = useMemo(
     () =>
-      state
-        ? JSON.stringify({ items: state.items, about, chosen: chosenSummary, refs: state.designReferences ?? [] })
+      effectiveState
+        ? JSON.stringify({
+            items: effectiveState.items,
+            outputLang,
+            about,
+            chosen: chosenSummary,
+            refs: effectiveState.designReferences ?? [],
+          })
         : null,
-    [state, about, chosenSummary],
+    [effectiveState, outputLang, about, chosenSummary],
   );
 
   const generateWrittenBrief = useCallback(
     async (force = false) => {
-      if (!state || !view || !currentBriefSnapshot) return;
+      if (!effectiveState || !view || !currentBriefSnapshot) return;
       if (!force && writtenBriefKey === currentBriefSnapshot && writtenBrief) return;
       const reqId = ++briefGenId.current;
       setWrittenBriefBusy(true);
       try {
         const [nextBrief, { formatWrittenBriefText }] = await Promise.all([
           requestWrittenBrief({
-            state,
+            state: effectiveState,
             view,
             about,
             chosen: chosenSummary,
@@ -225,20 +267,20 @@ export default function App() {
         }
       }
     },
-    [state, view, currentBriefSnapshot, writtenBriefKey, writtenBrief, about, chosenSummary],
+    [effectiveState, view, currentBriefSnapshot, writtenBriefKey, writtenBrief, about, chosenSummary],
   );
 
   useEffect(() => {
-    if (activeTab !== 'brief' || !state || !view || !currentBriefSnapshot) return;
+    if (activeTab !== 'brief' || !effectiveState || !view || !currentBriefSnapshot) return;
     if (writtenBriefBusy) return;
     if (writtenBrief && (writtenBriefEdited || writtenBriefKey === currentBriefSnapshot)) return;
     void generateWrittenBrief(false);
-  }, [activeTab, state, view, currentBriefSnapshot, writtenBrief, writtenBriefBusy, writtenBriefEdited, writtenBriefKey, generateWrittenBrief]);
+  }, [activeTab, effectiveState, view, currentBriefSnapshot, writtenBrief, writtenBriefBusy, writtenBriefEdited, writtenBriefKey, generateWrittenBrief]);
 
   function answerOptionsFor(question: Question): string[] {
     if (!resultsHelpers) return [];
-    const key = resultsHelpers.questionKey(question.text);
-    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text])[0]?.options ?? [];
+    const key = `${outputLang}:${resultsHelpers.questionKey(question.text)}`;
+    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text], outputLang)[0]?.options ?? [];
   }
 
   const clearShatter = useCallback(() => setShatter(0), []);
@@ -271,8 +313,10 @@ export default function App() {
         analyzeRequest(draftText),
         resultsHelpers ? Promise.resolve(resultsHelpers) : loadResultsHelpers(),
       ]);
+      const detectedLang = next.outputLang ?? 'en';
+      setOutputLang(detectedLang);
       setResultsHelpers(helpers);
-      setQuestionRound(helpers.buildView(next).questions);
+      setQuestionRound(helpers.buildView(next, detectedLang).questions);
       const refs = designRefImages.map((img) => img.name);
       setState(refs.length > 0 ? { ...next, designReferences: refs } : next);
       setHistory([]);
@@ -365,6 +409,7 @@ export default function App() {
     setChosen(null);
     setAbout(createInitialAboutInfo(''));
     setAboutTouched(false);
+    setOutputLang('en');
     briefGenId.current += 1;
     setWrittenBrief(null);
     setWrittenBriefText('');
@@ -566,6 +611,19 @@ export default function App() {
                     </button>
                   );
                 })}
+                <label className="mt-2 block space-y-1 text-xs font-medium text-slate-700">
+                  <span>Output language</span>
+                  <select
+                    aria-label="Output language"
+                    value={outputLang}
+                    onChange={(e) => setOutputLang(e.target.value as OutputLang)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  >
+                    <option value="en">English</option>
+                    <option value="bn">বাংলা (Bengali)</option>
+                    <option value="hi">हिन्दी (Hindi)</option>
+                  </select>
+                </label>
                 <p className="hidden pt-2 text-xs leading-5 text-slate-500 canvas-text-dim lg:block">
                   AI can miss items or misread context. Review the brief before relying on it.
                 </p>

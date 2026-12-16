@@ -1,4 +1,5 @@
 export type Label = 'confirmed' | 'unclear' | 'missing';
+export type OutputLang = 'en' | 'bn' | 'hi';
 export type Category =
   | 'deliverable' | 'feature' | 'constraint' | 'deadline'
   | 'budget' | 'responsibility' | 'style' | 'other';
@@ -66,6 +67,7 @@ export interface Brief { sections: BriefSection[] }
 export interface AnalysisState {
   original: string;
   projectType: ProjectType;
+  outputLang?: OutputLang;
   mode: 'ai' | 'fallback';
   notice?: string;
   warnings: string[];

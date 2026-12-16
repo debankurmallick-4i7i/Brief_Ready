@@ -1,4 +1,6 @@
 import { displayClientName, formatContactLine, type AboutInfo } from './about.js';
+import { getI18n, type OutputLang } from './i18n.js';
+import { dominantLanguage } from './lang.js';
 import type { AnalysisState, Item, View } from './types.js';
 
 export interface StyleChoiceSummary {
@@ -165,12 +167,24 @@ function hasInventedContactDetail(line: string, about?: Partial<AboutInfo> | nul
 
 const MAX_OPEN_POINTS = 6;
 
-function formatSignOff(rawSignOff: string, about?: Partial<AboutInfo> | null): string {
-  const clientName = displayClientName(about);
+function localizedContactLine(about: Partial<AboutInfo> | null | undefined, lang: OutputLang): string {
+  if (lang === 'en') return formatContactLine(about);
+  const w = getI18n(lang).writtenBrief;
+  const method = about?.contactMethod ?? 'email';
+  const email = about?.email?.trim();
+  const phone = about?.phone?.trim();
+  if (method === 'phone') return w.contactPhone(phone);
+  if (method === 'either') return w.contactEither(email, phone);
+  return w.contactEmail(email);
+}
+
+function formatSignOff(rawSignOff: string, about: Partial<AboutInfo> | null | undefined, lang: OutputLang): string {
+  const w = getI18n(lang).writtenBrief;
+  const clientName = displayClientName(about, w.namePlaceholder);
   const hasRealName = Boolean(about?.name?.trim());
   const trimmed = rawSignOff.trim();
   if (!trimmed) {
-    return `Thanks,\n${clientName}`;
+    return `${w.thanksLine}\n${clientName}`;
   }
 
   // If the model put "Thanks, Priya" on one line, split onto two lines.
@@ -179,7 +193,7 @@ function formatSignOff(rawSignOff: string, about?: Partial<AboutInfo> | null): s
     const [closingLine, ...rest] = oneLine.split('\n');
     const nameLine = rest.join(' ').trim();
     if (!hasRealName && !nameLine.includes(clientName)) {
-      return `Thanks,\n${clientName}`;
+      return `${w.thanksLine}\n${clientName}`;
     }
     if (hasRealName && !nameLine.toLowerCase().includes(clientName.toLowerCase())) {
       return `${closingLine.trim()}\n${clientName}`;
@@ -192,7 +206,7 @@ function formatSignOff(rawSignOff: string, about?: Partial<AboutInfo> | null): s
     const closing = `${commaSplit[1].trim()},`;
     const maybeName = commaSplit[2].trim();
     if (!hasRealName && !maybeName.includes(clientName)) {
-      return `Thanks,\n${clientName}`;
+      return `${w.thanksLine}\n${clientName}`;
     }
     if (hasRealName && !maybeName.toLowerCase().includes(clientName.toLowerCase())) {
       return `${closing}\n${clientName}`;
@@ -200,7 +214,7 @@ function formatSignOff(rawSignOff: string, about?: Partial<AboutInfo> | null): s
     return `${closing}\n${maybeName}`;
   }
 
-  return `Thanks,\n${clientName}`;
+  return `${w.thanksLine}\n${clientName}`;
 }
 
 /**
@@ -212,7 +226,9 @@ export function assembleWrittenBrief(
   about?: Partial<AboutInfo> | null,
   source: 'ai' | 'fallback' = 'ai',
   notice?: string,
+  lang: OutputLang = 'en',
 ): WrittenBrief {
+  const w = getI18n(lang).writtenBrief;
   const paragraphs = draft.paragraphs
     .map((p) => p.trim())
     .filter(Boolean);
@@ -225,117 +241,71 @@ export function assembleWrittenBrief(
   const parts: string[] = [...paragraphs];
 
   if (openPoints.length > 0) {
-    parts.push(`Things I haven't decided yet:\n${openPoints.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
+    parts.push(`${w.openPointsHeading}\n${openPoints.map((p, i) => `${i + 1}. ${p}`).join('\n')}`);
   }
 
   const rawContact = draft.contactLine.trim();
   const safeContact =
     !rawContact || hasInventedContactDetail(rawContact, about)
-      ? formatContactLine(about)
+      ? localizedContactLine(about, lang)
       : rawContact;
   parts.push(safeContact);
 
-  parts.push(formatSignOff(draft.signOff, about));
+  parts.push(formatSignOff(draft.signOff, about, lang));
 
   return {
-    subject: draft.subject.trim() || 'Project brief',
+    subject: draft.subject.trim() || w.defaultSubject,
     body: parts.join('\n\n'),
     source,
     ...(notice ? { notice } : {}),
   };
 }
 
-const PROJECT_NOUNS: Record<string, string> = {
-  website: 'a website',
-  mobile_app: 'a mobile app',
-  software_api: 'a software or API project',
-  design: 'a design project',
-  marketing: 'a marketing project',
-  generic: 'a new project',
-};
-
-const SUBJECT_PREFIXES: Record<string, string> = {
-  website: 'Website project brief',
-  mobile_app: 'Mobile app project brief',
-  software_api: 'Software project brief',
-  design: 'Design project brief',
-  marketing: 'Marketing project brief',
-  generic: 'Project brief',
-};
-
-function cleanSentence(raw: string): string {
+function cleanSentence(raw: string, lang: OutputLang): string {
   const trimmed = raw.trim().replace(/^[a-z]/, (c) => c.toUpperCase());
-  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+  if (/[.!?\u0964\u0965]$/.test(trimmed)) return trimmed;
+  return `${trimmed}${lang === 'en' ? '.' : '।'}`;
 }
 
-const DECISION_STATEMENTS: Record<string, string> = {
-  deadline: "I haven't fixed the exact target date yet and would like to agree on a realistic schedule together.",
-  done: "I haven't defined the exact acceptance criteria for when the work will be considered finished yet.",
-  budget: "I haven't set a specific budget range yet and would appreciate your pricing guidance.",
-  content_owner: "I haven't finalised who will write and provide the text, images, and logo yet.",
-  pages: "I'm not sure how many pages I need or what should go on each, and would welcome your advice.",
-  contact_method: "I haven't decided yet how customers should contact me on the site (form, phone, WhatsApp, or email).",
-  ordering_method: "I haven't decided yet how customers should place or pay for orders (phone, WhatsApp, form, or online payment).",
-  style: "I don't have visual style examples picked out yet and would welcome your suggestions.",
-  domain_hosting: "I haven't sorted out a domain or hosting yet and may need advice on setting them up.",
-  platforms: "I haven't decided yet whether to build for Android, iPhone, or both.",
-  screens: "I haven't mapped out all the screens and user flows yet and would welcome your advice.",
-  accounts: "I haven't decided yet whether users need login accounts or how they should sign in.",
-  inputs_outputs: "I haven't finalised the exact input and output formats yet.",
-  integrations: "I haven't finalised which external tools or services this needs to connect with yet.",
-  deploy: "I haven't decided yet where this should be hosted or who will maintain it afterwards.",
-  formats: "I haven't finalised the exact file formats and dimensions needed yet.",
-  brand_assets: "I haven't confirmed which brand assets (logo, colours, or fonts) are ready to share yet.",
-  revisions: "I haven't discussed how many revision rounds we should plan for yet.",
-  channels: "I haven't decided yet which marketing channels this should run on.",
-  audience: "I haven't narrowed down the exact target audience yet.",
-  kpi: "I haven't set a concrete numerical goal for measuring success yet.",
-  platform: "I haven't decided yet whether this should live on web, mobile, print, or another format.",
-};
-
-function unclearToStatement(item: Item): string {
+function unclearToStatement(item: Item, lang: OutputLang): string {
   const quote = item.quote?.trim();
   const id = item.decisionId;
+  const i18n = getI18n(lang);
+  const w = i18n.writtenBrief;
+  const statement = id ? i18n.decisions[id]?.statement : undefined;
 
   if (id === 'deadline') {
-    return quote
-      ? `I haven't fixed the exact deadline yet; I only noted "${quote}".`
-      : DECISION_STATEMENTS.deadline;
+    return quote ? w.unclearDeadlineWithQuote(quote) : statement ?? w.unclearGenericClaim(item.claim);
   }
   if (id === 'budget') {
-    return quote
-      ? `I haven't set a fixed budget number yet (just "${quote}") and would appreciate an estimate.`
-      : DECISION_STATEMENTS.budget;
+    return quote ? w.unclearBudgetWithQuote(quote) : statement ?? w.unclearGenericClaim(item.claim);
   }
   if (id === 'style') {
-    return quote
-      ? `I'm not sure yet which visual direction fits the "${quote}" look I mentioned, and would welcome your advice.`
-      : DECISION_STATEMENTS.style;
+    return quote ? w.unclearStyleWithQuote(quote) : statement ?? w.unclearGenericClaim(item.claim);
   }
-  if (id && DECISION_STATEMENTS[id]) {
-    return quote
-      ? `${DECISION_STATEMENTS[id].replace(/\.$/, '')} (currently noted as "${quote}").`
-      : DECISION_STATEMENTS[id];
+  if (id && statement) {
+    return quote ? w.unclearWithQuote(statement, quote) : statement;
   }
   if (quote) {
-    return `I'm not sure yet what "${quote}" should cover and would welcome your advice.`;
+    return w.unclearGenericQuote(quote);
   }
-  return `I'm not sure yet about "${item.claim}" and would welcome your advice.`;
+  return w.unclearGenericClaim(item.claim);
 }
 
-function collectFirstPersonOpenPoints(view: View): string[] {
+function collectFirstPersonOpenPoints(view: View, lang: OutputLang): string[] {
   const weightByItemId = new Map(
     view.questions
       .filter((q) => q.targetItemId)
       .map((q) => [q.targetItemId as string, q.weight]),
   );
+  const i18n = getI18n(lang);
 
   type CandidatePoint = { key: string; decisionId?: string; weight: number; order: number; text: string };
   const candidates: CandidatePoint[] = [];
   let seq = 0;
 
   for (const u of view.unclear) {
-    const text = unclearToStatement(u);
+    const text = unclearToStatement(u, lang);
     candidates.push({
       key: u.decisionId ? `d:${u.decisionId}` : `t:${text.toLowerCase()}`,
       decisionId: u.decisionId,
@@ -347,8 +317,8 @@ function collectFirstPersonOpenPoints(view: View): string[] {
 
   for (const m of view.missing) {
     const text =
-      DECISION_STATEMENTS[m.decisionId] ??
-      `I haven't finalised ${m.label.toLowerCase()} yet and would welcome your advice.`;
+      i18n.decisions[m.decisionId]?.statement ??
+      i18n.writtenBrief.missingFallback(i18n.decisions[m.decisionId]?.label ?? m.label);
     candidates.push({
       key: `d:${m.decisionId}`,
       decisionId: m.decisionId,
@@ -372,7 +342,7 @@ function collectFirstPersonOpenPoints(view: View): string[] {
 }
 
 /**
- * Clean template-based written brief used when OpenAI is unavailable, timed out, or offline.
+ * Clean template-based written brief used when AI is unavailable, timed out, or offline.
  * Produces the same first-person structure from verified facts without inventing details.
  */
 export function writeFallbackBrief(input: {
@@ -381,13 +351,16 @@ export function writeFallbackBrief(input: {
   about?: Partial<AboutInfo> | null;
   chosen?: StyleChoiceSummary | null;
   notice?: string;
+  outputLang?: OutputLang;
 }): WrittenBrief {
   const { state, view, about, chosen } = input;
+  const lang: OutputLang = input.outputLang ?? state.outputLang ?? dominantLanguage(state.original);
+  const w = getI18n(lang).writtenBrief;
   const tone = about?.tone ?? 'friendly';
   const hasRealName = Boolean(about?.name?.trim());
-  const clientName = displayClientName(about);
-  const projectNoun = PROJECT_NOUNS[state.projectType] ?? PROJECT_NOUNS.generic;
-  const subjectBase = SUBJECT_PREFIXES[state.projectType] ?? SUBJECT_PREFIXES.generic;
+  const clientName = displayClientName(about, w.namePlaceholder);
+  const projectNoun = w.projectNouns[state.projectType] ?? w.projectNouns.generic;
+  const subjectBase = w.subjectPrefixes[state.projectType] ?? w.subjectPrefixes.generic;
   const subject = hasRealName ? `${subjectBase} — ${clientName}` : subjectBase;
 
   const confirmed = view.confirmed;
@@ -406,15 +379,7 @@ export function writeFallbackBrief(input: {
   const paragraphs: string[] = [];
 
   // 1. What and why
-  const opener =
-    tone === 'formal'
-      ? hasRealName
-        ? `Hello, my name is ${clientName}. I am writing to share a brief for ${projectNoun}.`
-        : `Hello, I am writing to share a brief for ${projectNoun}.`
-      : hasRealName
-        ? `Hi, I'm ${clientName}, and I'd like to build ${projectNoun}.`
-        : `Hi, I'm looking to build ${projectNoun}.`;
-
+  const opener = w.opener(tone, hasRealName, clientName, projectNoun);
   const leadItem: Item | undefined =
     scopeItems.find((i) => i.category === 'deliverable' && i.source !== 'client_answer') ??
     scopeItems.find((i) => i.category === 'feature' && i.source !== 'client_answer') ??
@@ -422,76 +387,58 @@ export function writeFallbackBrief(input: {
 
   const whatWhySentences = [opener];
   if (leadItem) {
-    whatWhySentences.push(
-      tone === 'formal'
-        ? `Specifically, the core requirement is: ${cleanSentence(leadItem.claim)}`
-        : `Specifically, I am looking for: ${cleanSentence(leadItem.claim)}`,
-    );
+    whatWhySentences.push(w.leadCore(tone, cleanSentence(leadItem.claim, lang)));
   }
   paragraphs.push(whatWhySentences.join(' '));
 
   // 2. Look and feel
   const refs = state.designReferences ?? [];
   if (chosen) {
-    const platformLabel = chosen.platform === 'apk' ? 'an Android app (APK)' : 'a website';
-    const fontPart = chosen.fonts ? ` paired with ${chosen.fonts} typography` : '';
-    const refPart = refs.length > 0 ? ` I also attached reference files (${refs.join(', ')}).` : '';
-    paragraphs.push(
-      `For the look and feel, I'd like the ${chosen.name} direction for ${platformLabel}, using the ${chosen.palette.join(', ')} palette${fontPart}.${refPart}`,
-    );
+    paragraphs.push(w.chosenStyleLine(chosen.name, chosen.platform, chosen.palette, chosen.fonts, refs));
   } else if (styleItems.length > 0 || refs.length > 0) {
     const notes = [
-      ...styleItems.map((i) => cleanSentence(i.claim)),
-      ...(refs.length > 0 ? [`I have attached visual reference files (${refs.join(', ')}).`] : []),
+      ...styleItems.map((i) => cleanSentence(i.claim, lang)),
+      ...(refs.length > 0 ? [w.attachedRefsLine(refs)] : []),
     ];
-    paragraphs.push(`For the visual direction: ${notes.join(' ')}`);
+    paragraphs.push(w.styleNotesLine(notes));
   }
 
   // 3. Budget and timeline
   const budgetText = budgetItems.map((i) => i.claim.trim()).join('; ');
   const deadlineText = deadlineItems.map((i) => i.claim.trim()).join('; ');
   if (budgetText && deadlineText) {
-    paragraphs.push(`Regarding budget and timeline, ${cleanSentence(budgetText)} ${cleanSentence(deadlineText)}`);
+    paragraphs.push(w.budgetAndDeadline(cleanSentence(budgetText, lang), cleanSentence(deadlineText, lang)));
   } else if (budgetText) {
-    paragraphs.push(`On budget, ${cleanSentence(budgetText)} The target timeline is still open to discuss.`);
+    paragraphs.push(w.budgetOnly(cleanSentence(budgetText, lang)));
   } else if (deadlineText) {
-    paragraphs.push(`On timing, ${cleanSentence(deadlineText)} The budget is still open to discuss.`);
+    paragraphs.push(w.deadlineOnly(cleanSentence(deadlineText, lang)));
   } else {
-    paragraphs.push(
-      tone === 'formal'
-        ? 'Budget and target timeline have not been finalised yet and remain open to discussion.'
-        : "I haven't locked in a fixed budget or timeline yet, so we can align on both once we review the scope.",
-    );
+    paragraphs.push(w.budgetDeadlineOpen(tone));
   }
 
   // 4. Scope and deliverables
   const remainingScope = scopeItems.filter((i) => i !== leadItem);
   if (remainingScope.length > 0 || doneItem) {
-    const scopeParts = remainingScope.map((i) => cleanSentence(i.claim));
+    const scopeParts = remainingScope.map((i) => cleanSentence(i.claim, lang));
     if (doneItem) {
-      scopeParts.push(`For completion criteria: ${cleanSentence(doneItem.claim)}`);
+      scopeParts.push(w.donePrefix(cleanSentence(doneItem.claim, lang)));
     }
-    paragraphs.push(
-      tone === 'formal'
-        ? `Confirmed scope and deliverables include the following details: ${scopeParts.join(' ')}`
-        : `Here are the confirmed details I'd like included: ${scopeParts.join(' ')}`,
-    );
+    paragraphs.push(w.scopeIntro(tone, scopeParts.join(' ')));
   }
 
-  const notice =
-    input.notice ??
-    'A simpler template-based brief was used because AI writing was unavailable.';
+  const notice = input.notice ?? w.fallbackNotice;
 
   return assembleWrittenBrief(
     {
       subject,
       paragraphs,
-      questions: collectFirstPersonOpenPoints(view),
-      contactLine: formatContactLine(about),
-      signOff: `Thanks,\n${clientName}`,
+      questions: collectFirstPersonOpenPoints(view, lang),
+      contactLine: localizedContactLine(about, lang),
+      signOff: `${w.thanksLine}\n${clientName}`,
     },
     about,
     'fallback',
     notice,
+    lang,
   );
 }
