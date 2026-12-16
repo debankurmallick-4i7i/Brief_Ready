@@ -1,9 +1,10 @@
 import type { Decision, Item, MissingDecision } from './types.js';
 import { FUZZY_DEADLINE, findHedgeWord } from './rules.js';
+import { digitsToAscii } from './verify.js';
 
 export type DecisionStatus = 'covered' | 'unclear' | 'missing';
 
-const text = (i: Item) => `${i.quote ?? ''} ${i.claim}`;
+const text = (i: Item) => `${i.quote ?? ''} ${i.claim}`.normalize('NFC');
 
 /** Stage 5. Is each checklist decision settled, vague, or never mentioned? */
 export function resolveDecisions(items: Item[], checklist: Decision[]): Map<string, DecisionStatus> {
@@ -11,7 +12,7 @@ export function resolveDecisions(items: Item[], checklist: Decision[]): Map<stri
   for (const d of checklist) {
     const confirmed = items.some(
       (i) => i.label === 'confirmed'
-        && !(d.id === 'deadline' && (findHedgeWord(text(i)) !== null || (FUZZY_DEADLINE.test(text(i)) && !/\d/.test(text(i)))))
+        && !(d.id === 'deadline' && (findHedgeWord(text(i)) !== null || (FUZZY_DEADLINE.test(text(i)) && !/\d/.test(digitsToAscii(text(i))))))
         && (i.decisionId === d.id || d.pattern.test(text(i))),
     );
     if (confirmed) { out.set(d.id, 'covered'); continue; }

@@ -1,22 +1,36 @@
 import type { Category, Item } from './types.js';
 import { segment } from './segment.js';
 import { FUZZY_DEADLINE, findHedgeWord } from './rules.js';
+import { digitsToAscii } from './verify.js';
 
 const GREETING_PREFIX =
-  /^(hi+|hello+|hey+|dear(\s+\w+)?|namaste|good\s+(morning|afternoon|evening))[\s,!:.-]+/i;
+  /^(hi+|hello+|hey+|dear(\s+\w+)?|namaste|good\s+(morning|afternoon|evening)|নমস্কার|হ্যালো|হাই|নমস্তে|नमस्ते|नमस्कार|हैलो|हेलो)[\s,!:.।\u0965-]+/iu;
 
 const NEGATION_RE =
-  /\b(don'?t|do\s+not|doesn'?t|does\s+not|didn'?t|did\s+not|won'?t|will\s+not|cannot|can'?t|never|without|not\s+(needed|required|looking\s+for|wanting)|no\s+need\s+(for|to)|skip|nhi|nahi|mat)\b/i;
+  /\b(don'?t|do\s+not|doesn'?t|does\s+not|didn'?t|did\s+not|won'?t|will\s+not|cannot|can'?t|never|without|not\s+(needed|required|looking\s+for|wanting)|no\s+need\s+(for|to)|skip|nhi|nahi|mat)\b|(?<![\p{L}\p{M}\p{N}])(দরকার\s+নেই|চাই\s+না|লাগবে\s+না|করবেন\s+না|বাদ\s+দিন|नहीं\s+चाहिए|मत\s+(?:बनाओ|बनाइए)|ज़रूरत\s+नहीं|जरूरत\s+नहीं)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
 
 const REQUEST_START =
   /^(please\s+)?(can you\s+|could you\s+|would you\s+)?(i|we|my\s+\w+|mujhe|hame|humko)?\s*(also\s+|really\s+|just\s+)?(build|create|make|design|develop|need|want|would like|looking for|set up|add|write)\b/i;
 
 const HINGLISH_REQUEST = /\b(chahiye|bana\s*do|banana\s*hai|banwana\s*hai)\b/i;
 
-const CAPABILITY_STATEMENT =
-  /\b(people|users|customers|clients|members|visitors|guests|students|patients|staff|admins)\s+(can|could|should|will|must|need to)\b|\b(it|the\s+(site|website|app|system|tool))\s+(should|must|will|needs\s+to)\s+(allow|let|support|have|work|include)\b/i;
+// NEEDS NATIVE REVIEW: Bengali and Hindi request/delivery statements.
+const INDIC_REQUEST =
+  /(?<![\p{L}\p{M}\p{N}])(চাই|দরকার|প্রয়োজন|বানাতে\s+চাই|তৈরি\s+করতে\s+চাই|করে\s+দিন|তৈরি\s+করে\s+দিন|বানিয়ে\s+দিন|লাগবে|चाहिए|बनवानी\s+है|बनवाना\s+है|बनानी\s+है|बनाना\s+है|बना\s+दें|बना\s+दो|बनवा\s+दें|तैयार\s+करें|बनवा\s+दीजिए)(?![\p{L}\p{M}\p{N}])/iu;
 
-const UNCERTAIN_SCOPE = /^(also\s+)?(maybe|perhaps|possibly)\b/i;
+const CAPABILITY_STATEMENT =
+  /\b(people|users|customers|clients|members|visitors|guests|students|patients|staff|admins)\s+(can|could|should|will|must|need to)\b|\b(it|the\s+(site|website|app|system|tool))\s+(should|must|will|needs\s+to)\s+(allow|let|support|have|work|include)\b|(?<![\p{L}\p{M}\p{N}])(গ্রাহকরা|ব্যবহারকারীরা|ক্রেতারা|সবাই|লোকজন)[^\n.!?\u0964\u0965]{0,40}(করতে\s+পারবে|পারবেন|হবে|থাকবে)|(?<![\p{L}\p{M}\p{N}])(ग्राहक|यूज़र्स|यूजर्स|लोग)[^\n.!?\u0964\u0965]{0,40}(कर\s+सकें|कर\s+सकते\s+हैं|कर\s+पाएंगे|चाहिए)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
+
+const UNCERTAIN_SCOPE = /^(also\s+)?(maybe|perhaps|possibly)\b|^(?:আর\s+)?(?:হয়তো|সম্ভবত)|^(?:और\s+)?(?:शायद|संभवतः)/iu; // NEEDS NATIVE REVIEW
+
+const FEATURE_CUE_RE =
+  /\bcontact|\breach|\bcall me|\bemail me|\bmessage me|\border\b|(?<![\p{L}\p{M}\p{N}])(অর্ডার|যোগাযোগ|পেমেন্ট|মেসেজ|কল|সাইন\s*আপ|লগইন|ऑर्डर|संपर्क|पेमेंट|मैसेज|कॉल|साइन\s*अप|लॉगिन)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
+
+const BUDGET_OR_DEADLINE_ONLY_RE =
+  /^(?:i|we)?\s*(?:also\s+)?need\s+it\b|^(?:আমার|আমাদের)?\s*(?:এটা|ওয়েবসাইটটি|অ্যাপটি)?\s*(?:দরকার|চাই|লাগবে)\s+(?:আগে|মধ্যে|নাগাদ)/iu;
+
+const CONCRETE_STATEMENT =
+  /^(?:our\s+|the\s+)?budget\s+is\b|^(?:the\s+)?deadline\s+is\b|^(?:i|we)\s+(?:will|'ll)\s+(?:provide|give|supply|send)\b|(?<![\p{L}\p{M}\p{N}])(?:বাজেট|ডেডলাইন|তারিখ|बजट|डेडलाइन|तारीख)[^\n.!?\u0964\u0965]{0,25}[\d০-৯०-९]/iu;
 
 /**
  * Rule-based Confirmed items for when the AI is off or failed.
@@ -25,24 +39,44 @@ const UNCERTAIN_SCOPE = /^(also\s+)?(maybe|perhaps|possibly)\b/i;
 export function fallbackItems(original: string): Item[] {
   const items: Item[] = [];
   for (const s of segment(original)) {
-    const body = s.text.replace(GREETING_PREFIX, '').trim();
-    if (!body) continue;
-    if (NEGATION_RE.test(body)) continue;
-    if (UNCERTAIN_SCOPE.test(body)) continue;
+    const nfcBody = s.text.normalize('NFC').replace(GREETING_PREFIX, '').trim();
+    if (!nfcBody) continue;
+    if (NEGATION_RE.test(nfcBody)) continue;
+    if (UNCERTAIN_SCOPE.test(nfcBody)) continue;
 
     // A sentence that is purely a soft/fuzzy deadline (e.g. "Need it before Diwali.") is unclear, not confirmed.
-    if (/^(i|we)?\s*need\s+it\b/i.test(body) && (FUZZY_DEADLINE.test(body) || findHedgeWord(body))) continue;
+    if (
+      BUDGET_OR_DEADLINE_ONLY_RE.test(nfcBody) &&
+      (FUZZY_DEADLINE.test(nfcBody) || findHedgeWord(nfcBody))
+    ) {
+      continue;
+    }
 
+    // Also skip pure fuzzy-deadline / budget-only hedged sentences in Bengali/Hindi.
+    const asciiText = digitsToAscii(nfcBody);
+    const hasHardNumber = /\d/.test(asciiText);
+    if (!hasHardNumber && (FUZZY_DEADLINE.test(nfcBody) || findHedgeWord(nfcBody)) && s.text.length < 48 && !INDIC_REQUEST.test(nfcBody)) {
+      continue;
+    }
+
+    const isHedged = Boolean(FUZZY_DEADLINE.test(nfcBody) || findHedgeWord(nfcBody));
     const isRequest =
-      REQUEST_START.test(body) ||
-      HINGLISH_REQUEST.test(body) ||
-      CAPABILITY_STATEMENT.test(body);
+      REQUEST_START.test(nfcBody) ||
+      HINGLISH_REQUEST.test(nfcBody) ||
+      INDIC_REQUEST.test(nfcBody) ||
+      CAPABILITY_STATEMENT.test(nfcBody) ||
+      (!isHedged && CONCRETE_STATEMENT.test(nfcBody));
     if (!isRequest) continue;
 
-    const quote = s.text.replace(/[.!?]+$/, '');
-    const category: Category = /\bcontact|\breach|\bcall me|\bemail me|\bmessage me|\border\b/i.test(quote)
+    const quote = s.text.replace(/[.!?\u0964\u0965]+$/, '');
+    const normalizedQuote = quote.normalize('NFC');
+    const category: Category = FEATURE_CUE_RE.test(normalizedQuote)
       ? 'feature'
-      : 'deliverable';
+      : /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€/iu.test(normalizedQuote)
+        ? 'budget'
+        : /deadline|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
+          ? 'deadline'
+          : 'deliverable';
     items.push({
       id: '',
       label: 'confirmed',
