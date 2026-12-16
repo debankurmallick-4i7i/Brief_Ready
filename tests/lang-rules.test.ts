@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { buildHighlightSegments } from '../shared/highlight.js';
 import { analyze, buildView } from '../shared/pipeline.js';
 import { findQuote } from '../shared/quote.js';
+import gold from './gold/requests.json';
 
 describe('Bengali and Hindi rule-based analysis and checklists (A5)', () => {
   it('completes fallback analysis on a Bengali request and flags vague terms', async () => {
@@ -56,5 +58,36 @@ describe('Bengali and Hindi rule-based analysis and checklists (A5)', () => {
     const bnView = buildView(await analyze(bnReq));
     expect(bnView.unclear.some((u) => u.decisionId === 'deadline' && u.quote?.includes('পুজোর আগে'))).toBe(true);
     expect(bnView.missing.some((m) => m.decisionId === 'deadline')).toBe(false);
+  });
+
+  it('achieves 100% quotes found, exact highlights, and fallback completion on gold Indic/mixed items (A8)', async () => {
+    const targets = gold.filter((r) => ['g19', 'g20', 'g21', 'g22', 'g23', 'g24', 'g25', 'g26'].includes(r.id));
+    expect(targets.length).toBe(8);
+
+    for (const req of targets) {
+      const state = await analyze(req.text);
+      const view = buildView(state);
+      expect(state.mode).toBe('fallback');
+      expect(state.projectType).toBe(req.type);
+      expect(view.brief.sections.length).toBeGreaterThanOrEqual(8);
+
+      for (const expectedQuote of req.expectConfirmedQuotes) {
+        expect(findQuote(state.original, expectedQuote)).not.toBeNull();
+        expect(view.confirmed.some((c) => c.quote?.includes(expectedQuote))).toBe(true);
+      }
+      for (const item of view.confirmed) {
+        expect(item.quote).not.toBeNull();
+        const hit = findQuote(state.original, item.quote!);
+        expect(hit).not.toBeNull();
+      }
+      const vague = new Set(view.unclear.map((u) => u.quote?.toLowerCase()));
+      for (const expectedVague of req.expectVagueTerms) {
+        expect(vague.has(expectedVague.toLowerCase())).toBe(true);
+      }
+
+      const segs = buildHighlightSegments(state.original, state.items, null);
+      expect(segs.map((s) => s.text).join('')).toBe(state.original);
+      expect(segs.some((s) => s.confirmed)).toBe(true);
+    }
   });
 });

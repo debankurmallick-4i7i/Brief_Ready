@@ -19,7 +19,7 @@ const INDIC_REQUEST =
   /(?<![\p{L}\p{M}\p{N}])(চাই|দরকার|প্রয়োজন|বানাতে\s+চাই|তৈরি\s+করতে\s+চাই|করে\s+দিন|তৈরি\s+করে\s+দিন|বানিয়ে\s+দিন|লাগবে|चाहिए|बनवानी\s+है|बनवाना\s+है|बनानी\s+है|बनाना\s+है|बना\s+दें|बना\s+दो|बनवा\s+दें|तैयार\s+करें|बनवा\s+दीजिए)(?![\p{L}\p{M}\p{N}])/iu;
 
 const CAPABILITY_STATEMENT =
-  /\b(people|users|customers|clients|members|visitors|guests|students|patients|staff|admins)\s+(can|could|should|will|must|need to)\b|\b(it|the\s+(site|website|app|system|tool))\s+(should|must|will|needs\s+to)\s+(allow|let|support|have|work|include)\b|(?<![\p{L}\p{M}\p{N}])(গ্রাহকরা|ব্যবহারকারীরা|ক্রেতারা|সবাই|লোকজন)[^\n.!?\u0964\u0965]{0,40}(করতে\s+পারবে|পারবেন|হবে|থাকবে)|(?<![\p{L}\p{M}\p{N}])(ग्राहक|यूज़र्स|यूजर्स|लोग)[^\n.!?\u0964\u0965]{0,40}(कर\s+सकें|कर\s+सकते\s+हैं|कर\s+पाएंगे|चाहिए)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
+  /\b(people|users|customers|clients|members|visitors|guests|students|patients|staff|admins)\s+(can|could|should|will|must|need to)\b|\b(it|the\s+(site|website|app|system|tool))\s+(should|must|will|needs\s+to)\s+(allow|let|support|have|work|include)\b|(?<![\p{L}\p{M}\p{N}])(গ্রাহকরা|ব্যবহারকারীরা|ক্রেতারা|সবাই|লোকজন)[^\n.!?\u0964\u0965]{0,50}(পারবে|পারবেন|হবে|থাকবে)|(?<![\p{L}\p{M}\p{N}])(ग्राहक|यूज़र्स|यूजर्स|लोग)[^\n.!?\u0964\u0965]{0,50}(सकें|सकते\s+हैं|पाएंगे|चाहिए)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
 
 const UNCERTAIN_SCOPE = /^(also\s+)?(maybe|perhaps|possibly)\b|^(?:আর\s+)?(?:হয়তো|সম্ভবত)|^(?:और\s+)?(?:शायद|संभवतः)/iu; // NEEDS NATIVE REVIEW
 

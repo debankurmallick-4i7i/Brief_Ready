@@ -2,17 +2,17 @@
 
 - **Date:** 2026-12-16
 - **Mode:** fallback
-- **Requests:** 20
+- **Requests:** 26
 
 ## Summary Metrics
 
 | Metric | Measured Result |
 |---|---|
-| Confirmed quotes found in original | 100.0% (25/25) |
-| Confirmed items failing claim check | 1 (of 25) |
-| Vague-term recall | 95.2% (20/21) |
-| Missing-decision recall | 97.2% (103/106) |
-| Fallback completes | 100.0% (20/20) |
+| Confirmed quotes found in original | 100.0% (39/39) |
+| Confirmed items failing claim check | 1 (of 39) |
+| Vague-term recall | 96.8% (30/31) |
+| Missing-decision recall | 97.8% (134/137) |
+| Fallback completes | 100.0% (26/26) |
 
 ## Per-Request Breakdown
 
@@ -38,3 +38,9 @@
 | g18 | software_api | - | yes | 1 | 0 | 4 | 0/0 | 4/4 |
 | g19 | website | mixed_language | yes | 1 | 2 | 7 | 2/2 | 7/7 |
 | g20 | website | mixed_language | yes | 1 | 2 | 6 | 2/2 | 6/7 |
+| g21 | website | bengali | yes | 3 | 2 | 7 | 2/2 | 7/7 |
+| g22 | website | hindi | yes | 3 | 1 | 3 | 1/1 | 3/3 |
+| g23 | mobile_app | bengali, mixed_language | yes | 2 | 3 | 4 | 3/3 | 4/4 |
+| g24 | website | hindi, mixed_language | yes | 2 | 2 | 6 | 2/2 | 6/6 |
+| g25 | design | bengali | yes | 1 | 3 | 5 | 2/2 | 5/5 |
+| g26 | website | hindi, mixed_language | yes | 3 | 0 | 6 | 0/0 | 6/6 |
