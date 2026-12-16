@@ -26,8 +26,13 @@ class MockSpeechRecognition implements SpeechRecognitionLike {
   stopped = false;
   aborted = false;
 
+  static instances: MockSpeechRecognition[] = [];
+  static get lastInstance(): MockSpeechRecognition | null {
+    return MockSpeechRecognition.instances[MockSpeechRecognition.instances.length - 1] ?? null;
+  }
+
   start() {
-    MockSpeechRecognition.lastInstance = this;
+    MockSpeechRecognition.instances.push(this);
     this.onstart?.();
   }
   stop() {
@@ -38,13 +43,11 @@ class MockSpeechRecognition implements SpeechRecognitionLike {
     this.aborted = true;
     this.onend?.();
   }
-
-  static lastInstance: MockSpeechRecognition | null = null;
 }
 
 describe('Voice input speech helpers & session lifecycle (A9)', () => {
   afterEach(() => {
-    MockSpeechRecognition.lastInstance = null;
+    MockSpeechRecognition.instances = [];
     resetSpeechConsent();
   });
 
@@ -83,7 +86,7 @@ describe('Voice input speech helpers & session lifecycle (A9)', () => {
     });
   });
 
-  it('handles interim results, final transcript callback, and auto-stop cleanly', () => {
+  it('sets continuous = true and interimResults = true, auto-restarts across pauses, and stops only on Stop', () => {
     let listening = false;
     let interim = '';
     const finals: string[] = [];
@@ -98,37 +101,119 @@ describe('Voice input speech helpers & session lifecycle (A9)', () => {
         onError: (e) => errors.push(e),
       },
       { webkitSpeechRecognition: MockSpeechRecognition },
+      { restartDelayMs: 0 },
     );
 
     expect(session).not.toBeNull();
     expect(listening).toBe(true);
-    const rec = MockSpeechRecognition.lastInstance!;
-    expect(rec.lang).toBe('bn-IN');
-    expect(rec.interimResults).toBe(true);
+    const rec1 = MockSpeechRecognition.instances[0]!;
+    expect(rec1.lang).toBe('bn-IN');
+    expect(rec1.continuous).toBe(true);
+    expect(rec1.interimResults).toBe(true);
 
-    // Interim transcript
-    rec.onresult?.({
+    // Interim then final speech before pause
+    rec1.onresult?.({
       resultIndex: 0,
       results: [{ isFinal: false, length: 1, 0: { transcript: 'আমার বেকারির' } }],
     });
     expect(interim).toBe('আমার বেকারির');
-    expect(finals).toEqual([]);
 
-    // Final transcript + auto-stop (onend)
-    rec.onresult?.({
+    rec1.onresult?.({
       resultIndex: 0,
       results: [{ isFinal: true, length: 1, 0: { transcript: 'আমার বেকারির জন্য ওয়েবসাইট' } }],
     });
     expect(finals).toEqual(['আমার বেকারির জন্য ওয়েবসাইট']);
+    expect(interim).toBe('');
 
-    rec.onend?.();
+    // User pauses -> browser fires no-speech and ends recognition automatically
+    rec1.onerror?.({ error: 'no-speech' });
+    rec1.onend?.();
+
+    expect(MockSpeechRecognition.instances).toHaveLength(2);
+    expect(listening).toBe(true);
+    expect(errors).toEqual([]);
+
+    // User resumes speaking in restarted instance
+    const rec2 = MockSpeechRecognition.instances[1]!;
+    expect(rec2.continuous).toBe(true);
+    rec2.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, length: 1, 0: { transcript: 'কেক অর্ডার করার জন্য' } }],
+    });
+    expect(finals).toEqual([
+      'আমার বেকারির জন্য ওয়েবসাইট',
+      'কেক অর্ডার করার জন্য',
+    ]);
+
+    // Another silent pause (bare onend without error) also restarts
+    rec2.onend?.();
+    expect(MockSpeechRecognition.instances).toHaveLength(3);
+    expect(listening).toBe(true);
+
+    // User clicks Stop -> stops cleanly and never restarts again
+    session!.stop();
+    expect(MockSpeechRecognition.instances).toHaveLength(3);
+    expect(MockSpeechRecognition.instances[2]!.stopped).toBe(true);
     expect(listening).toBe(false);
     expect(interim).toBe('');
     expect(errors).toEqual([]);
   });
 
-  it('handles not-allowed, no-speech, network, and no-match errors without leaving UI stuck listening', () => {
-    for (const code of ['not-allowed', 'no-speech', 'network', 'no-match'] as const) {
+  it('deduplicates Android Chrome re-emitted and cumulative final results without duplicate words', () => {
+    const finals: string[] = [];
+    const errors: string[] = [];
+
+    const session = startSpeechSession(
+      'en-IN',
+      {
+        onListeningChange: () => {},
+        onInterim: () => {},
+        onFinalTranscript: (t) => finals.push(t),
+        onError: (e) => errors.push(e),
+      },
+      { SpeechRecognition: MockSpeechRecognition },
+      { restartDelayMs: 0 },
+    );
+
+    const rec1 = MockSpeechRecognition.instances[0]!;
+
+    // Chrome Android emits result 0 as final
+    rec1.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, length: 1, 0: { transcript: 'I need a bakery website' } }],
+    });
+    // Chrome Android expands the same index cumulatively instead of incrementing cleanly
+    rec1.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, length: 1, 0: { transcript: 'I need a bakery website with online cake ordering' } }],
+    });
+    // Chrome Android fires resultIndex: 0 again with index 0 repeated + new index 1
+    rec1.onresult?.({
+      resultIndex: 0,
+      results: [
+        { isFinal: true, length: 1, 0: { transcript: 'I need a bakery website with online cake ordering' } },
+        { isFinal: true, length: 1, 0: { transcript: 'and WhatsApp notifications' } },
+      ],
+    });
+    // Exact duplicate after pause/restart should be suppressed once if echoed identically
+    rec1.onend?.();
+    const rec2 = MockSpeechRecognition.instances[1]!;
+    rec2.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, length: 1, 0: { transcript: 'and WhatsApp notifications' } }],
+    });
+
+    session!.stop();
+    expect(finals.join(' ')).toBe(
+      'I need a bakery website with online cake ordering and WhatsApp notifications',
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it('stops on fatal errors and bounded retry caps (network, prolonged silence, total restarts)', () => {
+    // Fatal permission / hardware errors stop immediately with no restart
+    for (const code of ['not-allowed', 'audio-capture'] as const) {
+      MockSpeechRecognition.instances = [];
       let listening = false;
       const errors: string[] = [];
 
@@ -141,17 +226,65 @@ describe('Voice input speech helpers & session lifecycle (A9)', () => {
           onError: (e) => errors.push(e),
         },
         { SpeechRecognition: MockSpeechRecognition },
+        { restartDelayMs: 0 },
       );
+
       expect(listening).toBe(true);
-      const rec = MockSpeechRecognition.lastInstance!;
-      if (code === 'no-match') {
-        rec.onnomatch?.();
-      } else {
-        rec.onerror?.({ error: code });
-      }
+      const rec = MockSpeechRecognition.instances[0]!;
+      rec.onerror?.({ error: code });
+      rec.onend?.();
+      expect(MockSpeechRecognition.instances).toHaveLength(1);
       expect(listening).toBe(false);
       expect(errors).toEqual([mapSpeechError(code)]);
     }
+
+    // Repeated network errors stop once maxNetworkFailures is reached
+    MockSpeechRecognition.instances = [];
+    let networkListening = false;
+    const networkErrors: string[] = [];
+    startSpeechSession(
+      'en-IN',
+      {
+        onListeningChange: (v) => { networkListening = v; },
+        onInterim: () => {},
+        onFinalTranscript: () => {},
+        onError: (e) => networkErrors.push(e),
+      },
+      { SpeechRecognition: MockSpeechRecognition },
+      { restartDelayMs: 0, maxNetworkFailures: 2 },
+    );
+    MockSpeechRecognition.instances[0]!.onerror?.({ error: 'network' });
+    MockSpeechRecognition.instances[0]!.onend?.();
+    expect(networkListening).toBe(true);
+    expect(MockSpeechRecognition.instances).toHaveLength(2);
+    MockSpeechRecognition.instances[1]!.onerror?.({ error: 'network' });
+    MockSpeechRecognition.instances[1]!.onend?.();
+    expect(networkListening).toBe(false);
+    expect(MockSpeechRecognition.instances).toHaveLength(2);
+    expect(networkErrors).toEqual([mapSpeechError('network')]);
+
+    // Prolonged silence stops cleanly once maxSilentRestarts is exceeded
+    MockSpeechRecognition.instances = [];
+    let silentListening = false;
+    const silentErrors: string[] = [];
+    startSpeechSession(
+      'en-IN',
+      {
+        onListeningChange: (v) => { silentListening = v; },
+        onInterim: () => {},
+        onFinalTranscript: () => {},
+        onError: (e) => silentErrors.push(e),
+      },
+      { SpeechRecognition: MockSpeechRecognition },
+      { restartDelayMs: 0, maxSilentRestarts: 2 },
+    );
+    MockSpeechRecognition.instances[0]!.onend?.(); // silent restart 1
+    MockSpeechRecognition.instances[1]!.onend?.(); // silent restart 2
+    expect(silentListening).toBe(true);
+    MockSpeechRecognition.instances[2]!.onend?.(); // exceeds maxSilentRestarts (2)
+    expect(silentListening).toBe(false);
+    expect(MockSpeechRecognition.instances).toHaveLength(3);
+    expect(silentErrors).toEqual([mapSpeechError('no-speech')]);
   });
 
   it('never places MicButton in AboutYou (name, email, phone)', () => {

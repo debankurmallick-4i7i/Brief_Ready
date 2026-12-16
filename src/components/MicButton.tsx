@@ -46,7 +46,11 @@ export function MicButton({
   const [askingConsent, setAskingConsent] = useState(false);
 
   const sessionRef = useRef<ActiveSpeechSession | null>(null);
+  const dictationCursorRef = useRef<number | null>(null);
   const latestValueRef = useRef(value);
+  if (latestValueRef.current !== value && !listening) {
+    dictationCursorRef.current = null;
+  }
   latestValueRef.current = value;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -65,8 +69,9 @@ export function MicButton({
   function beginRecognition() {
     setError(null);
     sessionRef.current?.abort();
-    const selStart = targetRef.current?.selectionStart;
-    const selEnd = targetRef.current?.selectionEnd;
+    const el = targetRef.current;
+    const hasFocus = typeof document !== 'undefined' && el !== null && document.activeElement === el;
+    dictationCursorRef.current = hasFocus && typeof el.selectionStart === 'number' ? el.selectionStart : latestValueRef.current.length;
 
     const session = startSpeechSession(lang, {
       onListeningChange: (next) => {
@@ -75,9 +80,14 @@ export function MicButton({
       },
       onInterim: setInterim,
       onFinalTranscript: (transcript) => {
-        const el = targetRef.current;
-        const curStart = el?.selectionStart ?? selStart;
-        const curEnd = el?.selectionEnd ?? selEnd;
+        const activeEl = targetRef.current;
+        const isFocused = typeof document !== 'undefined' && activeEl !== null && document.activeElement === activeEl;
+        const curStart =
+          isFocused && typeof activeEl.selectionStart === 'number'
+            ? activeEl.selectionStart
+            : dictationCursorRef.current ?? latestValueRef.current.length;
+        const curEnd =
+          isFocused && typeof activeEl.selectionEnd === 'number' ? activeEl.selectionEnd : curStart;
         const { nextValue, nextCursor } = insertTranscriptAtCursor(
           latestValueRef.current,
           transcript,
@@ -85,6 +95,7 @@ export function MicButton({
           curEnd,
         );
         latestValueRef.current = nextValue;
+        dictationCursorRef.current = nextCursor;
         onChangeRef.current(nextValue);
         onDictatedRef.current?.(true);
         window.requestAnimationFrame(() => {
@@ -151,7 +162,7 @@ export function MicButton({
           {listening ? (
             <>
               <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
-              <span>Listening… Stop</span>
+              <span>Listening · Stop</span>
             </>
           ) : (
             <>
