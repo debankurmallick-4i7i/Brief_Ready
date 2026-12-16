@@ -1,8 +1,12 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { buildHighlightSegments } from '../shared/highlight.js';
 import { analyze, applyAnswer, buildView } from '../shared/pipeline.js';
+import { questionNumberInRound } from '../shared/prioritise.js';
 import { mergeBriefSections, projectSummaryToMarkdown } from '../shared/render.js';
 import { localQuestionOptions, normaliseQuestionOptions } from '../shared/questionIdeas.js';
+import { QuestionsPanel } from '../src/components/QuestionsPanel.js';
 
 it('associates suggestions with their own question, even in a reordered multilingual response', () => {
   const questions = ['बजट कितना है?', 'समय कितना है?'];
@@ -99,5 +103,35 @@ describe('preserving manual brief edits across answers', () => {
     expect(resetMerged.find((s) => s.id === 'summary')).toEqual(
       nextView.brief.sections.find((s) => s.id === 'summary'),
     );
+  });
+});
+
+describe('QuestionsPanel question matching by id (not object identity)', () => {
+  it('displays Question 1 of 2 and Q1 when questions are cloned objects with matching ids', async () => {
+    const state = await analyze(EXAMPLE);
+    const round = buildView(state).questions;
+    const secondViewQuestions = buildView({ ...state }).questions;
+    expect(round.length).toBe(2);
+    expect(secondViewQuestions[0]).not.toBe(round[0]);
+
+    expect(questionNumberInRound(secondViewQuestions[0], round)).toBe(1);
+    expect(questionNumberInRound(secondViewQuestions[1], round)).toBe(2);
+
+    const html = renderToStaticMarkup(
+      createElement(QuestionsPanel, {
+        questionRound: round,
+        questions: secondViewQuestions,
+        canUndo: false,
+        onUndo: () => {},
+        onAnswerItem: () => {},
+        onAnswerDecision: () => {},
+        optionsFor: () => [],
+        onFinish: () => {},
+      }),
+    );
+    expect(html).toContain('Question 1 of 2');
+    expect(html).toContain('>Q1<');
+    expect(html).not.toContain('Question 0 of');
+    expect(html).not.toContain('>Q0<');
   });
 });

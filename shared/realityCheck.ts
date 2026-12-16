@@ -85,7 +85,17 @@ const EXPLICIT_WITH_CURRENCY_OR_MULT = new RegExp(
   'giu',
 );
 
-const NON_MONEY_NOUN_AFTER = /^\s*(?:followers|subscribers|users|views|leads|impressions|downloads|installs|pages|screens|px|kb|mb|gb|items|products|পাতা|স্ক্রিন|पेज|स्क्रीन|यूज़र्स)\b/iu;
+const NON_MONEY_NOUN_AFTER =
+  /^\s*(?:(?:monthly|daily|weekly|annual|yearly|active|new|total|unique)\s+)?(?:followers|subscribers|users|visitors|visits|customers|clients|views|leads|impressions|downloads|installs|orders|bookings|members|pages|screens|items|products|px|kb|mb|gb|পাতা|স্ক্রিন|ভিজিটর|গ্রাহক|পেজ|पेज|स्क्रीन|यूज़र्स|यूज़र|यूजर|विज़िटर|ग्राहक|ऑर्डर)(?![\p{L}\p{M}\p{N}])/iu;
+
+const UNIT_PRICE_POST_RE =
+  /^\s*(?:each|apiece|onwards|and\s+up|per\s+(?:item|piece|unit|cake|cupcake|product|plate|meal|order|person|user|guest|student|patient|member|seat|ticket|booking|visit|session|day|week|month|year|hr|hour|km|kg)|\/\s*(?:item|piece|unit|cake|plate|order|person|user|mo|month|yr|year|wk|week|day|hr|hour|kg)|a\s+(?:month|week|day|year|piece|cake|plate|unit)|পিস|প্রতি(?:\s+[\p{L}\p{M}\p{N}]+)?|পার\s+(?:পিস|কেক|প্লেট|মাস)|हर|प्रति|प्रत्येक|एक\s+का)(?![\p{L}\p{M}\p{N}])/iu;
+
+const BUDGET_CUE_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:budgets?|budgeted|budgeting|allocated|allocation|target\s+spend|max(?:imum)?\s+spend|can\s+spend|willing\s+to\s+spend|to\s+spend|spend(?:ing)?(?:\s+(?:up\s+to|around|about|roughly|approx(?:imately)?))?|our\s+limit|limit\s+is|capped?\s+at|pay\s+up\s+to|can\s+pay|willing\s+to\s+pay|project\s+cost|total\s+cost|estimated\s+budget|funding|fund|বাজেট|বরাদ্দ|মোট\s+খরচ|প্রজেক্ট\s+খরচ|খরচ\s+করতে|সর্বোচ্চ\s+খরচ|बजट|आवंटित|कुल\s+खर्च|प्रोजेक्ट\s+खर्च|प्रोजेक्ट\s+बजट|खर्च\s+कर|अधिकतम\s+खर्च)(?![\p{L}\p{M}\p{N}])/iu;
+
+const NON_BUDGET_CONTEXT_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:prices?|priced|pricing|mrp|sell(?:ing)?|sold|sales|revenue|turnover|income|profit|earnings?|worth|aov|avg\s+order|average\s+order|ticket\s+size|subscription|rent|salary|salaries|visitors?|traffic|monthly\s+(?:visitors?|users?|sales|revenue|orders?)|daily\s+(?:visitors?|orders?|sales)|cakes?\s+at|items?\s+at|products?\s+at|starting\s+at|menu\s+(?:items?|prices?)|দাম|দামে|মূল্য|বিক্রি|আয়|লাভ|বেতন|ভাড়া|ভিজিটর|कीमत|दाम|मूल्य|बिक्री|कमाई|मुनाफा|आय|तनख्वाह|किराया|विज़िटर)(?![\p{L}\p{M}\p{N}])/iu;
 
 const AMBIGUOUS_BUDGET_RE =
   /(?<![\p{L}\p{M}\p{N}])(?:budget|বাজেট|बजट)\s*(?:is|of|:|=|হলো|হল|হবে|है)?\s*(?:around|roughly|approximately|আনুমানিক|প্রায়|लगभग|करीब)?\s*(\d[\d,]*(?:\.\d+)?)(?:\s*(?:-|–|—|to|থেকে|से)\s*(\d[\d,]*(?:\.\d+)?))?(?![\p{L}\p{M}\p{N}])/iu;
@@ -93,12 +103,50 @@ const AMBIGUOUS_BUDGET_RE =
 // Suppress TS unused warning while keeping pattern helper concise.
 void EXPLICIT_BUDGET_RE;
 
+function extractClauseWindow(text: string, start: number, end: number): { preClause: string; postClause: string } {
+  const sep = /[,.;!?\n\u0964\u0965()]/;
+  let preStart = Math.max(0, start - 64);
+  for (let i = start - 1; i >= preStart; i--) {
+    if (sep.test(text[i])) {
+      preStart = i + 1;
+      break;
+    }
+  }
+  let postEnd = Math.min(text.length, end + 48);
+  for (let i = end; i < postEnd; i++) {
+    if (sep.test(text[i])) {
+      postEnd = i;
+      break;
+    }
+  }
+  return {
+    preClause: text.slice(preStart, start),
+    postClause: text.slice(end, postEnd),
+  };
+}
+
+function lastMatchEnd(re: RegExp, str: string): number {
+  const g = new RegExp(re.source, 'giu');
+  let best = -1;
+  let m: RegExpExecArray | null;
+  while ((m = g.exec(str))) {
+    best = m.index + m[0].length;
+  }
+  return best;
+}
+
+export interface ParseBudgetOptions {
+  /** True for client answers that are already scoped to a budget question. */
+  allowUnlabelled?: boolean;
+}
+
 /**
  * Extract client's stated budget from the original text with exact UTF-16 offsets.
  * Handles INR/USD/EUR, `k`/`lakh`/`lac`/`crore`, Bengali/Devanagari digits & number words.
- * Never guesses ambiguous bare numbers or converts currencies.
+ * Prefers amounts near budget words (EN/BN/HI), ignores sales/prices/visitor counts,
+ * and returns `ambiguous` when multiple or unlabelled amounts leave uncertainty.
  */
-export function parseBudget(text: string): ParsedBudget {
+export function parseBudget(text: string, options?: ParseBudgetOptions): ParsedBudget {
   const nfc = text.normalize('NFC');
   const ascii = digitsToAscii(nfc);
   const canSliceOriginalDirect = nfc === text;
@@ -114,6 +162,18 @@ export function parseBudget(text: string): ParsedBudget {
       : { quote: rawSeg, start, end };
   };
 
+  interface BudgetCandidate {
+    min: number;
+    max: number;
+    currency: CurrencyCode | null;
+    quote: string;
+    start: number;
+    end: number;
+    hasBudgetCue: boolean;
+    score: number;
+  }
+
+  const candidates: BudgetCandidate[] = [];
   EXPLICIT_WITH_CURRENCY_OR_MULT.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = EXPLICIT_WITH_CURRENCY_OR_MULT.exec(ascii))) {
@@ -122,15 +182,17 @@ export function parseBudget(text: string): ParsedBudget {
     const hasMult = Boolean(m1Raw || m2Raw);
     if (!hasCurr && !hasMult) continue;
 
-    // Ignore non-money multiplier tokens like "10k followers" or "50k views".
-    const trailing = ascii.slice(m.index + full.length, m.index + full.length + 24);
-    if (!hasCurr && NON_MONEY_NOUN_AFTER.test(trailing)) continue;
-
     // Trim leading/trailing whitespace captured by CURR_PRE? \s*
     const leadWs = full.length - full.trimStart().length;
     const trailWs = full.length - full.trimEnd().length;
     const matchStart = m.index + leadWs;
     const matchEnd = m.index + full.length - trailWs;
+
+    const trailing = ascii.slice(matchEnd, matchEnd + 36);
+    // Ignore non-money multiplier tokens like "10k followers" or "50k monthly visitors".
+    if (!hasCurr && NON_MONEY_NOUN_AFTER.test(trailing)) continue;
+    // Ignore per-unit / recurring prices like "Rs 500 each", "$20/month", "500 টাকা পিস".
+    if (UNIT_PRICE_POST_RE.test(trailing)) continue;
 
     const v1 = parseNumericToken(n1Raw);
     const f1 = m1Raw ? MULT_FACTORS[m1Raw.toLowerCase()] ?? 1 : undefined;
@@ -154,19 +216,102 @@ export function parseBudget(text: string): ParsedBudget {
 
     if (!Number.isFinite(min) || !Number.isFinite(max) || max <= 0) continue;
 
+    const { preClause, postClause } = extractClauseWindow(ascii, matchStart, matchEnd);
+    const preBudgetPos = lastMatchEnd(BUDGET_CUE_RE, preClause);
+    const preNonBudgetPos = lastMatchEnd(NON_BUDGET_CONTEXT_RE, preClause);
+    const postHasBudget = BUDGET_CUE_RE.test(postClause);
+    const postHasNonBudget = NON_BUDGET_CONTEXT_RE.test(postClause);
+
+    const hasBudgetCue = preBudgetPos >= 0 || postHasBudget;
+    const hasNonBudget = preNonBudgetPos >= 0 || postHasNonBudget;
+
+    // If sales/price/traffic wording appears without any budget cue, or is strictly closer before the amount than any budget word, skip it.
+    if (hasNonBudget && !hasBudgetCue) continue;
+    if (preNonBudgetPos >= 0 && preBudgetPos >= 0 && preNonBudgetPos > preBudgetPos) continue;
+    if (postHasNonBudget && !postHasBudget && preBudgetPos < 0) continue;
+
     const currency = currencyFromToken(c1Pre ?? c2Pre ?? cSuf, m2Raw ?? m1Raw);
     const hit = sliceOrig(matchStart, matchEnd);
-    return {
-      status: 'explicit',
+
+    let score = 0;
+    if (hasBudgetCue) score += 10;
+    if (currency !== null) score += 2;
+    if (preBudgetPos >= 0 && preClause.length - preBudgetPos <= 16) score += 3;
+
+    candidates.push({
       min,
       max,
       currency,
       quote: hit.quote,
       start: hit.start,
       end: hit.end,
-      ...(currency === null
-        ? { reason: `Currency is not stated in "${hit.quote}".` }
-        : {}),
+      hasBudgetCue,
+      score,
+    });
+  }
+
+  if (candidates.length > 0) {
+    const budgetMatched = candidates.filter((c) => c.hasBudgetCue);
+    if (budgetMatched.length > 0) {
+      budgetMatched.sort((a, b) => b.score - a.score || a.start - b.start);
+      const best = budgetMatched[0];
+      const conflictingTop = budgetMatched.find(
+        (c) =>
+          c !== best &&
+          c.score === best.score &&
+          (c.min !== best.min || c.max !== best.max || c.currency !== best.currency),
+      );
+      if (conflictingTop) {
+        return {
+          status: 'ambiguous',
+          currency: null,
+          quote: best.quote,
+          start: best.start,
+          end: best.end,
+          reason: `Multiple budget amounts ("${best.quote}" and "${conflictingTop.quote}") were mentioned, so it is unclear which is final.`,
+        };
+      }
+      return {
+        status: 'explicit',
+        min: best.min,
+        max: best.max,
+        currency: best.currency,
+        quote: best.quote,
+        start: best.start,
+        end: best.end,
+        ...(best.currency === null
+          ? { reason: `Currency is not stated in "${best.quote}".` }
+          : {}),
+      };
+    }
+
+    // No budget word nearby: allow only when explicitly scoped (direct budget answer) and unambiguous.
+    const first = candidates[0];
+    if (options?.allowUnlabelled && candidates.length === 1) {
+      return {
+        status: 'explicit',
+        min: first.min,
+        max: first.max,
+        currency: first.currency,
+        quote: first.quote,
+        start: first.start,
+        end: first.end,
+        ...(first.currency === null
+          ? { reason: `Currency is not stated in "${first.quote}".` }
+          : {}),
+      };
+    }
+
+    return {
+      status: 'ambiguous',
+      currency: null,
+      quote: first.quote,
+      start: first.start,
+      end: first.end,
+      reason:
+        candidates.length > 1
+          ? `Multiple amounts were mentioned without clear budget wording, so we did not pick one.`
+          : `"${first.quote}" is not clearly labelled as the project budget, so we did not guess.`,
     };
   }
 
@@ -180,11 +325,11 @@ export function parseBudget(text: string): ParsedBudget {
       quote: hit.quote,
       start: hit.start,
       end: hit.end,
-      reason: `"${hit.quote}" has no currency or unit (e.g. ₹15,000 or $150), so we did not guess.`,
+      reason: `"${hit.quote}" has no currency or unit (e.g. ₹25,000 or ₹1,50,000), so we did not guess.`,
     };
   }
 
-  // Check for soft/vague budget phrases ("cheap", "کم বাজেট", "সস্তা").
+  // Check for soft/vague budget phrases ("cheap", "কম বাজেট", "সস্তা").
   const budgetVague = VAGUE_TERMS.filter((v) => v.decisionId === 'budget' || v.category === 'budget');
   for (const rule of budgetVague) {
     const re = new RegExp(rule.pattern.source, 'iu');
@@ -250,15 +395,29 @@ function diffDays(from: Date, to: Date): number {
   return Math.round((startOfLocalDay(to).getTime() - startOfLocalDay(from).getTime()) / msPerDay);
 }
 
+function addMonthsSafe(from: Date, months: number): Date {
+  const y = from.getFullYear();
+  const m = from.getMonth() + months;
+  const d = from.getDate();
+  const lastDayOfTargetMonth = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(d, lastDayOfTargetMonth));
+}
+
 function resolveCalendarDate(year: number | undefined, monthIdx: number, day: number, today: Date): Date | null {
   if (monthIdx < 0 || monthIdx > 11 || day < 1 || day > 31) return null;
-  const baseYear = year ?? today.getFullYear();
+  const todayDay = startOfLocalDay(today);
+  const baseYear = year ?? todayDay.getFullYear();
   let candidate = new Date(baseYear, monthIdx, day);
   if (candidate.getMonth() !== monthIdx || candidate.getDate() !== day) return null;
-  if (year === undefined && candidate < startOfLocalDay(today)) {
-    candidate = new Date(baseYear + 1, monthIdx, day);
-    if (candidate.getMonth() !== monthIdx || candidate.getDate() !== day) return null;
+  if (year === undefined) {
+    if (candidate < todayDay) {
+      candidate = new Date(baseYear + 1, monthIdx, day);
+      if (candidate.getMonth() !== monthIdx || candidate.getDate() !== day) return null;
+    }
+    return candidate;
   }
+  // An explicit historical date before today (e.g. "opened on 5 March 2019") is not a deadline.
+  if (candidate < todayDay) return null;
   return candidate;
 }
 
@@ -274,17 +433,50 @@ const HEDGE_PRE_RE =
 const HEDGE_POST_RE =
   /^(?:\s*,?\s*(?:ideally|preferably|hopefully|if possible|maybe|perhaps|হয়তো|যদি সম্ভব হয়|शायद|अगर हो सके))(?![\p{L}\p{M}\p{N}])/iu;
 const SENTENCE_SOFT_RE =
-  /\b(?:maybe|perhaps|possibly)\b|(?<![\p{L}\p{M}\p{N}])(?:হয়তো|সম্ভবত|শायद|शायद|संभवतः)(?![\p{L}\p{M}\p{N}])/iu;
+  /\b(?:maybe|perhaps|possibly)\b|(?<![\p{L}\p{M}\p{N}])(?:হয়তো|সম্ভবত|शायद|संभवतः)(?![\p{L}\p{M}\p{N}])/iu;
+
+const NON_DATE_RATIO_RE = /^(?:by\s+|before\s+|on\s+)?(?:24\s*[\/-]\s*7|365\s*[\/-]\s*7|9\s*[\/-]\s*5)$/iu;
+
+const HISTORICAL_DATE_PRE_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:opened|founded|established|started|created|launched\s+(?:the\s+(?:shop|store|bakery|business|company|clinic|cafe|restaurant)\s+)?(?:in|on)|since|copyright|born|updated|published|running\s+since|live\s+since|operating\s+since|খোলা\s+হয়েছে|শুরু\s+হয়েছিল|खोला\s+गया|स्थापित|शुरू\s+हुआ)\s*(?:in|on|from)?\s*$/iu;
+
+const DEADLINE_CUE_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:deadlines?|due(?:\s+date)?|by|before|until|till|within|target(?:\s+(?:date|launch))?|launch(?:ing|ed)?|go(?:ing)?\s+live|live\s+(?:by|before|on|in)|ready|finish(?:ed)?|complete(?:d)?|deliver(?:y|ed|ing)?|ship(?:ped|ping)?|deploy(?:ed)?|timeline|timeframe|schedule(?:d)?|eta|latest|at\s+the\s+latest|ডেডলাইন|সময়সীমা|টার্গেট|লাগবে|চাই|শেষ|তৈরি|লঞ্চ|আগে|মধ্যে|ভিতর|ভিতরে|নাগাদ|তারিখে(?:র\s+মধ্যে)?|হলে\s+ভালো|পেলে\s+ভালো|डेडलाइन|समयसीमा|आखिरी\s+तारीख|अंतिम\s+तिथि|टारगेट|चाहिए|लॉन्च|तैयार|पूरा|डिलीवरी|पहले|तक|में|के\s+अंदर|के\s+भीतर)(?![\p{L}\p{M}\p{N}])/iu;
+
+const NON_DEADLINE_DURATION_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:warranty|guarantee|trial|refund|return|policy|a\s+week|per\s+week|a\s+month|per\s+month|experience|ago|back|old|old\s+business|open\s+\d+\s+days)(?![\p{L}\p{M}\p{N}])/iu;
+
+export interface ParseDeadlineOptions {
+  /** Require explicit deadline wording around the date (true for raw requests, false for scoped deadline answers). */
+  requireContext?: boolean;
+}
 
 /**
  * Extract the client's stated deadline (absolute, relative, hedged/soft, or vague)
  * relative to an injectable `today` date (defaults to current date).
  */
-export function parseDeadline(text: string, today: Date = new Date()): ParsedDeadline {
+export function parseDeadline(
+  text: string,
+  today: Date = new Date(),
+  options?: ParseDeadlineOptions,
+): ParsedDeadline {
+  const requireContext = options?.requireContext ?? true;
   const baseToday = startOfLocalDay(today);
   const nfc = text.normalize('NFC');
   const ascii = digitsToAscii(nfc);
   const canSliceOrig = nfc === text;
+
+  const hasDeadlineContext = (rawStart: number, rawEnd: number, matchedText: string): boolean => {
+    const preImmediate = ascii.slice(Math.max(0, rawStart - 40), rawStart);
+    if (HISTORICAL_DATE_PRE_RE.test(preImmediate)) return false;
+
+    if (!requireContext) return true;
+    // Note: leading "on " inside regex must NOT satisfy deadline wording alone (e.g. "opened on 5 March 2019").
+    const withoutBareOn = matchedText.replace(/^on\s+/i, '');
+    const { preClause, postClause } = extractClauseWindow(ascii, rawStart, rawEnd);
+    const clause = `${preClause} ${withoutBareOn} ${postClause}`;
+    return DEADLINE_CUE_RE.test(clause);
+  };
 
   const makeHit = (rawStart: number, rawEnd: number) => {
     let start = rawStart;
@@ -319,12 +511,14 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
   };
 
   // 1a. ISO date YYYY-MM-DD
-  const isoRe = new RegExp(`${LB}(?:by\\s+|before\\s+|on\\s+)?(20\\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])${RB}`, 'iu');
-  const isoM = isoRe.exec(ascii);
-  if (isoM) {
+  const isoRe = new RegExp(`${LB}(?:by\\s+|before\\s+|on\\s+)?(20\\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\\d|3[01])${RB}`, 'giu');
+  let isoM: RegExpExecArray | null;
+  while ((isoM = isoRe.exec(ascii))) {
+    const endIdx = isoM.index + isoM[0].length;
+    if (!hasDeadlineContext(isoM.index, endIdx, isoM[0])) continue;
     const target = resolveCalendarDate(Number(isoM[1]), Number(isoM[2]) - 1, Number(isoM[3]), baseToday);
     if (target) {
-      const hit = makeHit(isoM.index, isoM.index + isoM[0].length);
+      const hit = makeHit(isoM.index, endIdx);
       return {
         status: hit.soft ? 'soft' : 'explicit',
         dateIso: toIsoDate(target),
@@ -337,15 +531,18 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
   // 1b. Numeric DD/MM(/YYYY) or DD-MM(-YYYY)
   const dmyRe = new RegExp(
     `${LB}(?:by\\s+|before\\s+|on\\s+)?(0?[1-9]|[12]\\d|3[01])[\\/-](0?[1-9]|1[0-2])(?:[\\/-](\\d{2,4}))?${RB}`,
-    'iu',
+    'giu',
   );
-  const dmyM = dmyRe.exec(ascii);
-  if (dmyM) {
+  let dmyM: RegExpExecArray | null;
+  while ((dmyM = dmyRe.exec(ascii))) {
+    if (NON_DATE_RATIO_RE.test(dmyM[0].trim())) continue;
+    const endIdx = dmyM.index + dmyM[0].length;
+    if (!hasDeadlineContext(dmyM.index, endIdx, dmyM[0])) continue;
     const rawYear = dmyM[3];
     const year = rawYear ? (rawYear.length === 2 ? 2000 + Number(rawYear) : Number(rawYear)) : undefined;
     const target = resolveCalendarDate(year, Number(dmyM[2]) - 1, Number(dmyM[1]), baseToday);
     if (target) {
-      const hit = makeHit(dmyM.index, dmyM.index + dmyM[0].length);
+      const hit = makeHit(dmyM.index, endIdx);
       return {
         status: hit.soft ? 'soft' : 'explicit',
         dateIso: toIsoDate(target),
@@ -357,16 +554,18 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
 
   // 1c. Day Month (Year) or Month Day (, Year) — Latin + Bengali + Hindi month names
   const dayMonthRe = new RegExp(
-    `${LB}(?:(?:by|before|on|until)\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_NAME_LIST})(?:[\\s,]+(20\\d{2}))?${RB}`,
-    'iu',
+    `${LB}(?:(?:by|before|on|until)\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_NAME_LIST})(?:[\\s,]+((?:19|20)\\d{2}))?${RB}`,
+    'giu',
   );
-  const dmM = dayMonthRe.exec(ascii);
-  if (dmM) {
+  let dmM: RegExpExecArray | null;
+  while ((dmM = dayMonthRe.exec(ascii))) {
+    const endIdx = dmM.index + dmM[0].length;
+    if (!hasDeadlineContext(dmM.index, endIdx, dmM[0])) continue;
     const monthIdx = MONTHS[dmM[2].toLowerCase()];
     const year = dmM[3] ? Number(dmM[3]) : undefined;
     const target = resolveCalendarDate(year, monthIdx, Number(dmM[1]), baseToday);
     if (target) {
-      const hit = makeHit(dmM.index, dmM.index + dmM[0].length);
+      const hit = makeHit(dmM.index, endIdx);
       return {
         status: hit.soft ? 'soft' : 'explicit',
         dateIso: toIsoDate(target),
@@ -377,16 +576,18 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
   }
 
   const monthDayRe = new RegExp(
-    `${LB}(?:(?:by|before|on|until)\\s+)?(${MONTH_NAME_LIST})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:[\\s,]+(20\\d{2}))?${RB}`,
-    'iu',
+    `${LB}(?:(?:by|before|on|until)\\s+)?(${MONTH_NAME_LIST})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:[\\s,]+((?:19|20)\\d{2}))?${RB}`,
+    'giu',
   );
-  const mdM = monthDayRe.exec(ascii);
-  if (mdM) {
+  let mdM: RegExpExecArray | null;
+  while ((mdM = monthDayRe.exec(ascii))) {
+    const endIdx = mdM.index + mdM[0].length;
+    if (!hasDeadlineContext(mdM.index, endIdx, mdM[0])) continue;
     const monthIdx = MONTHS[mdM[1].toLowerCase()];
     const year = mdM[3] ? Number(mdM[3]) : undefined;
     const target = resolveCalendarDate(year, monthIdx, Number(mdM[2]), baseToday);
     if (target) {
-      const hit = makeHit(mdM.index, mdM.index + mdM[0].length);
+      const hit = makeHit(mdM.index, endIdx);
       return {
         status: hit.soft ? 'soft' : 'explicit',
         dateIso: toIsoDate(target),
@@ -396,24 +597,32 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
     }
   }
 
-  // 2a. Numeric relative durations ("in 2 weeks", "within 10 days", "১০ दिनों में", "২ সপ্তাহের মধ্যে")
+  // 2a. Numeric relative durations ("in 2 weeks", "within 10 days", "१० दिनों में", "২ সপ্তাহের মধ্যে")
   const relNumRe = new RegExp(
     `${LB}(?:(?:in|within)\\s+)?(\\d+)\\s*(days?|weeks?|months?|দিনে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|সপ্তাহে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|মাসে?(?:র\\s+মধ্যে|\\s+মধ্যে)?|दिनों?|दिन|सप्ताह|हफ्ते|हफ़्ते|हफ्तों|महीने|महीनों)(?:\\s+(?:में|के\\s+अंदर))?${RB}`,
-    'iu',
+    'giu',
   );
-  const relNumM = relNumRe.exec(ascii);
-  if (relNumM) {
+  let relNumM: RegExpExecArray | null;
+  while ((relNumM = relNumRe.exec(ascii))) {
+    const endIdx = relNumM.index + relNumM[0].length;
+    const { preClause, postClause } = extractClauseWindow(ascii, relNumM.index, endIdx);
+    const clause = `${preClause} ${relNumM[0]} ${postClause}`;
+    if (NON_DEADLINE_DURATION_RE.test(clause)) continue;
+    const hasInOrWithin = /^(?:in|within)\s+/i.test(relNumM[0]) || /(?:में|के\s+अंदर|মধ্যে|ভিতর)$/u.test(relNumM[0]);
+    if (requireContext && !hasInOrWithin && !DEADLINE_CUE_RE.test(clause)) continue;
+    if (HISTORICAL_DATE_PRE_RE.test(preClause)) continue;
+
     const count = Number(relNumM[1]);
     const unit = relNumM[2].toLowerCase();
-    const target = new Date(baseToday);
+    let target = new Date(baseToday);
     if (unit.startsWith('day') || unit.startsWith('দিন') || unit.startsWith('दिन')) {
       target.setDate(target.getDate() + count);
     } else if (unit.startsWith('week') || unit.startsWith('সপ্তাহ') || unit.startsWith('सप्ताह') || unit.startsWith('हफ')) {
       target.setDate(target.getDate() + count * 7);
     } else {
-      target.setMonth(target.getMonth() + count);
+      target = addMonthsSafe(baseToday, count);
     }
-    const hit = makeHit(relNumM.index, relNumM.index + relNumM[0].length);
+    const hit = makeHit(relNumM.index, endIdx);
     return {
       status: hit.soft ? 'soft' : 'relative',
       dateIso: toIsoDate(target),
@@ -424,28 +633,32 @@ export function parseDeadline(text: string, today: Date = new Date()): ParsedDea
 
   // 2b. Relative named periods ("tomorrow", "next week", "next month", "end of month", weekday)
   const relNamedRe = new RegExp(
-    `${LB}(?:(?:by|before|within)\\s+)?(tomorrow|next week|next month|end of (?:this )?month|this (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|আগামীকাল|আগামী\\s+সপ্তাহে|পরের\\s+মাসে|कल|अगले\\s+हफ्ते|अगले\\s+महीने)${RB}`,
-    'iu',
+    `${LB}(?:(?:by|before|within|in|until)\\s+)?(tomorrow|next week|end of next month|next month|end of (?:this )?month|this (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|আগামীকাল|আগামী\\s+সপ্তাহে?|পরের\\s+মাসে?|আগামী\\s+মাসে?|कल|अगले\\s+हफ्ते|अगले\\s+महीने)${RB}`,
+    'giu',
   );
-  const relNamedM = relNamedRe.exec(ascii);
-  if (relNamedM) {
+  let relNamedM: RegExpExecArray | null;
+  while ((relNamedM = relNamedRe.exec(ascii))) {
+    const endIdx = relNamedM.index + relNamedM[0].length;
+    if (!hasDeadlineContext(relNamedM.index, endIdx, relNamedM[0])) continue;
     const phrase = relNamedM[1].toLowerCase();
-    const target = new Date(baseToday);
+    let target = new Date(baseToday);
     if (phrase === 'tomorrow' || phrase === 'আগামীকাল' || phrase === 'कल') {
       target.setDate(target.getDate() + 1);
     } else if (phrase.includes('next week') || phrase.includes('সপ্তাহ') || phrase.includes('हफ्ते')) {
       target.setDate(target.getDate() + 7);
-    } else if (phrase.includes('next month') || phrase.includes('পরের মাসে') || phrase.includes('महीने')) {
-      target.setMonth(target.getMonth() + 1);
+    } else if (phrase === 'end of next month') {
+      target = new Date(baseToday.getFullYear(), baseToday.getMonth() + 2, 0);
+    } else if (phrase.includes('next month') || phrase.includes('পরের মাস') || phrase.includes('আগামী মাস') || phrase.includes('महीने')) {
+      target = addMonthsSafe(baseToday, 1);
     } else if (phrase.includes('end of')) {
-      target.setMonth(target.getMonth() + 1, 0);
+      target = new Date(baseToday.getFullYear(), baseToday.getMonth() + 1, 0);
     } else {
       const cleanDay = phrase.replace(/^this\s+/, '');
       const targetDow = WEEKDAYS[cleanDay] ?? baseToday.getDay();
       const delta = (targetDow - baseToday.getDay() + 7) % 7 || 7;
       target.setDate(target.getDate() + delta);
     }
-    const hit = makeHit(relNamedM.index, relNamedM.index + relNamedM[0].length);
+    const hit = makeHit(relNamedM.index, endIdx);
     return {
       status: hit.soft ? 'soft' : 'relative',
       dateIso: toIsoDate(target),
@@ -527,7 +740,7 @@ function effectiveBudgetParse(state: AnalysisState, view: View): ParsedBudget {
     (i) => i.source === 'client_answer' && (i.decisionId === 'budget' || i.category === 'budget'),
   );
   if (answeredBudget) {
-    const parsedAnswer = parseBudget(answeredBudget.claim);
+    const parsedAnswer = parseBudget(answeredBudget.claim, { allowUnlabelled: true });
     if (parsedAnswer.status !== 'none') return parsedAnswer;
   }
   return fromOriginal;
@@ -541,7 +754,7 @@ function effectiveDeadlineParse(state: AnalysisState, view: View, today: Date): 
     (i) => i.source === 'client_answer' && (i.decisionId === 'deadline' || i.category === 'deadline'),
   );
   if (answeredDeadline) {
-    const parsedAnswer = parseDeadline(answeredDeadline.claim, today);
+    const parsedAnswer = parseDeadline(answeredDeadline.claim, today, { requireContext: false });
     if (parsedAnswer.status !== 'none') return parsedAnswer;
   }
   return fromOriginal;

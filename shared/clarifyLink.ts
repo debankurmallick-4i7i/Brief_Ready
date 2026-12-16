@@ -128,10 +128,12 @@ async function compressDeflateRaw(raw: Uint8Array): Promise<Uint8Array | null> {
   if (typeof CompressionStream !== 'function') return null;
   try {
     const cs = new CompressionStream('deflate-raw');
+    const readerPromise = new Response(cs.readable).arrayBuffer();
+    readerPromise.catch(() => {});
     const writer = cs.writable.getWriter();
     await writer.write(new Uint8Array(raw));
     await writer.close();
-    const buf = await new Response(cs.readable).arrayBuffer();
+    const buf = await readerPromise;
     return new Uint8Array(buf);
   } catch {
     return null;
@@ -142,10 +144,12 @@ async function decompressDeflateRaw(compressed: Uint8Array): Promise<Uint8Array 
   if (typeof DecompressionStream !== 'function') return null;
   try {
     const ds = new DecompressionStream('deflate-raw');
+    const readerPromise = new Response(ds.readable).arrayBuffer();
+    readerPromise.catch(() => {});
     const writer = ds.writable.getWriter();
     await writer.write(new Uint8Array(compressed));
     await writer.close();
-    const buf = await new Response(ds.readable).arrayBuffer();
+    const buf = await readerPromise;
     return new Uint8Array(buf);
   } catch {
     return null;

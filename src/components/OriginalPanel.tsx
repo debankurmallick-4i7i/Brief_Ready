@@ -15,23 +15,21 @@ export function OriginalPanel({ original, items, activeId }: { original: string;
   const textFontClass = HAS_INDIC_SCRIPT.test(original) ? 'font-sans' : 'font-mono';
 
   return (
-    <section aria-label="Original request" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Client&apos;s exact words</h2>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-          <span className="inline-flex items-center gap-1 text-emerald-800">
-            <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-700" />
-            <span className="rounded-xs bg-emerald-100 px-1">Confirmed</span>
+    <section aria-label="Original request" className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3 dark:border-zinc-800">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400">Client&apos;s exact words</h2>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+            <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Confirmed</span>
           </span>
-          <span className="inline-flex items-center gap-1 text-amber-900">
-            <QuestionCircleIcon className="h-3.5 w-3.5 text-amber-700" />
-            <span className="rounded-xs bg-amber-200 px-1 underline decoration-amber-700 decoration-2 underline-offset-2">
-              Unclear
-            </span>
+          <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+            <QuestionCircleIcon className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+            <span>Unclear</span>
           </span>
         </div>
       </div>
-      <p dir="auto" className={`mt-3 whitespace-pre-wrap ${textFontClass} text-sm leading-7 text-slate-900`}>
+      <p dir="auto" className={`mt-3 whitespace-pre-wrap ${textFontClass} text-sm leading-7 text-zinc-900 dark:text-zinc-100`}>
         {segments.map((seg, idx) => {
           if (!seg.confirmed && !seg.unclear) return <span key={idx}>{seg.text}</span>;
           const classes = [
@@ -55,7 +53,7 @@ export function OriginalPanel({ original, items, activeId }: { original: string;
           );
         })}
       </p>
-      <p className="mt-2 text-xs text-slate-500">Each step of the review highlights its quote here.</p>
+      <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">Each step of the review highlights its quote here.</p>
     </section>
   );
 }

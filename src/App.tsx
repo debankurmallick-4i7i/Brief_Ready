@@ -6,11 +6,10 @@ import { analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './l
 import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
 import type { MergeFeedback } from './components/QuestionsPanel';
-import { useLiveFx, usePageScrollFx } from './lib/effects';
 import { RequestInput } from './components/RequestInput';
-import { AlertIcon, CheckCircleIcon } from './components/Icons';
-import { LiquidPour, PondRipples } from './components/fx/ScrollFx';
-import { ShatterOverlay } from './components/fx/ShatterOverlay';
+import { AlertIcon, CheckCircleIcon, MoonIcon, SunIcon } from './components/Icons';
+import { applyThemeToDocument, resolveTheme, subscribeToDeviceTheme, toggleTheme, type ThemeMode } from './lib/theme';
+import { clearSession, loadSession, saveSession, SESSION_VERSION, shouldPersistSession, type SavedSession } from './lib/session';
 import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
 
@@ -41,44 +40,50 @@ function StageFallback() {
     <div
       role="status"
       aria-label="Loading section"
-      className="space-y-3 rounded-2xl border border-slate-200 bg-white/90 p-6 shadow-sm"
+      className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <div className="h-5 w-40 animate-pulse rounded bg-slate-200/80" />
-      <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
-      <div className="h-4 w-3/4 animate-pulse rounded bg-slate-100" />
+      <div className="h-5 w-40 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+      <div className="h-4 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
+      <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
     </div>
   );
 }
 
-type ResultTab = 'questions' | 'review' | 'brief';
-const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
-const DRAFT_KEY = 'briefready:draft';
-
-function loadDraft(): string {
-  try {
-    return sessionStorage.getItem(DRAFT_KEY) ?? '';
-  } catch {
-    return '';
+function formatStatusNotice(notice: string | null | undefined): string | null {
+  if (!notice) return null;
+  if (/OPENAI_API_KEY|GEMINI_API_KEY|no API key|AI analysis is off/i.test(notice)) {
+    return 'AI is off. Using rule-based review.';
   }
+  return notice;
 }
 
+type ResultTab = 'questions' | 'review' | 'brief';
+const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
+
 export default function App() {
-  const [draftText, setDraftText] = useState<string>(loadDraft);
+  const [initialSession] = useState<SavedSession | null>(() => loadSession());
+  const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme());
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
+  useEffect(() => subscribeToDeviceTheme(setTheme), []);
+
+  const [draftText, setDraftText] = useState<string>(() => initialSession?.draftText ?? '');
   const [images, setImages] = useState<ImageAttachment[]>([]);
-  const [state, setState] = useState<AnalysisState | null>(null);
-  const [history, setHistory] = useState<AnalysisState[]>([]);
+  const [state, setState] = useState<AnalysisState | null>(() => initialSession?.state ?? null);
+  const [history, setHistory] = useState<AnalysisState[]>(() => initialSession?.history ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<ResultTab>('questions');
+  const [activeId, setActiveId] = useState<string | null>(() => initialSession?.activeId ?? null);
+  const [activeTab, setActiveTab] = useState<ResultTab>(() => initialSession?.activeTab ?? 'questions');
+  const [questionStep, setQuestionStep] = useState<number>(() => initialSession?.questionStep ?? 0);
   const [tabDirection, setTabDirection] = useState<'forward' | 'back'>('forward');
-  const [manualEdits, setManualEdits] = useState<Record<string, string[]>>({});
-  const [staleEditedIds, setStaleEditedIds] = useState<Set<string>>(() => new Set());
+  const [manualEdits, setManualEdits] = useState<Record<string, string[]>>(() => initialSession?.manualEdits ?? {});
+  const [staleEditedIds, setStaleEditedIds] = useState<Set<string>>(() => new Set(initialSession?.staleEditedIds ?? []));
   const [confirmingNew, setConfirmingNew] = useState(false);
-  const [shatter, setShatter] = useState(0);
-  const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(null);
-  const [styleNotes, setStyleNotes] = useState('');
-  const [browsingStyles, setBrowsingStyles] = useState(true);
+  const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(() => initialSession?.chosen ?? null);
+  const [styleNotes, setStyleNotes] = useState(() => initialSession?.styleNotes ?? '');
+  const [browsingStyles, setBrowsingStyles] = useState(() => initialSession?.browsingStyles ?? true);
   const styleNext = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (chosen && !browsingStyles) {
@@ -86,12 +91,11 @@ export default function App() {
       styleNext.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [chosen, browsingStyles]);
-  const [intake, setIntake] = useState<'intro' | 'request' | 'styles' | 'about'>('intro');
-  const [about, setAbout] = useState<AboutInfo>(() => createInitialAboutInfo(''));
-  const [aboutTouched, setAboutTouched] = useState(false);
+  const [intake, setIntake] = useState<'intro' | 'request' | 'styles' | 'about'>(() => initialSession?.intake ?? 'intro');
+  const [about, setAbout] = useState<AboutInfo>(() => initialSession?.about ?? createInitialAboutInfo(''));
+  const [aboutTouched, setAboutTouched] = useState(() => initialSession?.aboutTouched ?? false);
   const [imageWorking, setImageWorking] = useState(false);
   const revealIntake = useCallback(() => {
-    setShatter((n) => n + 1);
     setIntake('request');
   }, []);
   useEffect(() => {
@@ -113,64 +117,118 @@ export default function App() {
       window.clearTimeout(preloadTimer);
     };
   }, [intake, revealIntake]);
-  const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>({});
-  const [questionRound, setQuestionRound] = useState<Question[]>([]);
-  const [writtenBrief, setWrittenBrief] = useState<WrittenBrief | null>(null);
-  const [writtenBriefText, setWrittenBriefText] = useState('');
+  const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>(() => initialSession?.answerOptions ?? {});
+  const [questionRound, setQuestionRound] = useState<Question[]>(() => initialSession?.questionRound ?? []);
+  const [writtenBrief, setWrittenBrief] = useState<WrittenBrief | null>(() => initialSession?.writtenBrief ?? null);
+  const [writtenBriefText, setWrittenBriefText] = useState(() => initialSession?.writtenBriefText ?? '');
   const [writtenBriefBusy, setWrittenBriefBusy] = useState(false);
-  const [writtenBriefEdited, setWrittenBriefEdited] = useState(false);
-  const [writtenBriefKey, setWrittenBriefKey] = useState<string | null>(null);
+  const [writtenBriefEdited, setWrittenBriefEdited] = useState(() => initialSession?.writtenBriefEdited ?? false);
+  const [writtenBriefKey, setWrittenBriefKey] = useState<string | null>(() => initialSession?.writtenBriefKey ?? null);
   const briefGenId = useRef(0);
   const [resultsHelpers, setResultsHelpers] = useState<ResultsHelpers | null>(null);
-  const [outputLang, setOutputLang] = useState<OutputLang>('en');
-  const [hourlyRate, setHourlyRate] = useState('');
-  const [hoursPerWeek, setHoursPerWeek] = useState('');
-  const [includeRealityInBrief, setIncludeRealityInBrief] = useState(false);
+  const [outputLang, setOutputLang] = useState<OutputLang>(() => initialSession?.outputLang ?? 'en');
+  const [hourlyRate, setHourlyRate] = useState(() => initialSession?.hourlyRate ?? '');
+  const [hoursPerWeek, setHoursPerWeek] = useState(() => initialSession?.hoursPerWeek ?? '');
+  const [includeRealityInBrief, setIncludeRealityInBrief] = useState(() => initialSession?.includeRealityInBrief ?? false);
   const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null);
   const [clarifyHash, setClarifyHash] = useState<string | null>(() =>
     typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? window.location.hash : null,
+  );
+  const [clarifyKind, setClarifyKind] = useState<'checking' | 'ask' | 'reply' | 'other'>(() =>
+    typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? 'checking' : 'other',
   );
   const [mergeBusy, setMergeBusy] = useState(false);
   const mergeBusyRef = useRef(false);
   const [mergeFeedback, setMergeFeedback] = useState<MergeFeedback | null>(null);
 
   useEffect(() => {
+    if (!state || resultsHelpers) return;
+    let cancelled = false;
+    void loadResultsHelpers().then((helpers) => {
+      if (!cancelled) setResultsHelpers(helpers);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state, resultsHelpers]);
+
+  useEffect(() => {
     const syncHash = () => {
       if (typeof window === 'undefined') return;
       if (/(?:^|[#?&])c=/.test(window.location.hash)) {
         setClarifyHash(window.location.hash);
+        setClarifyKind('checking');
       } else {
         setClarifyHash(null);
+        setClarifyKind('other');
       }
     };
     window.addEventListener('hashchange', syncHash);
     return () => window.removeEventListener('hashchange', syncHash);
   }, []);
 
-  const live = useLiveFx();
-  usePageScrollFx();
-
-  // Lazy non-blocking font load for Bengali/Devanagari only when Indic script or output language is used.
   useEffect(() => {
-    if (outputLang === 'en' && !/[\u0900-\u09FF]/.test(draftText) && !/[\u0900-\u09FF]/.test(state?.original ?? '')) {
+    // Never overwrite or erase the developer's saved brief while viewing a #c= clarify link.
+    if (!shouldPersistSession(clarifyHash)) return;
+    if (!state && !draftText && !chosen && !styleNotes.trim() && !aboutTouched) {
+      if (intake === 'intro') return;
+      clearSession();
       return;
     }
-    if (typeof document === 'undefined' || document.getElementById('indic-fonts')) return;
-    const link = document.createElement('link');
-    link.id = 'indic-fonts';
-    link.rel = 'stylesheet';
-    link.href =
-      'https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap';
-    document.head.appendChild(link);
-  }, [outputLang, draftText, state?.original]);
-
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(DRAFT_KEY, draftText);
-    } catch {
-      /* sessionStorage unavailable */
-    }
-  }, [draftText]);
+    saveSession({
+      v: SESSION_VERSION,
+      intake: intake === 'intro' ? 'request' : intake,
+      draftText,
+      state,
+      history,
+      activeTab,
+      activeId,
+      questionStep,
+      questionRound,
+      manualEdits,
+      staleEditedIds: [...staleEditedIds],
+      answerOptions,
+      chosen,
+      styleNotes,
+      browsingStyles,
+      about,
+      aboutTouched,
+      outputLang,
+      hourlyRate,
+      hoursPerWeek,
+      includeRealityInBrief,
+      writtenBrief,
+      writtenBriefText,
+      writtenBriefEdited,
+      writtenBriefKey,
+    });
+  }, [
+    clarifyHash,
+    intake,
+    draftText,
+    state,
+    history,
+    activeTab,
+    activeId,
+    questionStep,
+    questionRound,
+    manualEdits,
+    staleEditedIds,
+    answerOptions,
+    chosen,
+    styleNotes,
+    browsingStyles,
+    about,
+    aboutTouched,
+    outputLang,
+    hourlyRate,
+    hoursPerWeek,
+    includeRealityInBrief,
+    writtenBrief,
+    writtenBriefText,
+    writtenBriefEdited,
+    writtenBriefKey,
+  ]);
 
   const designRefImages = useMemo(
     () => images.filter((img) => img.role === 'design_reference'),
@@ -222,7 +280,8 @@ export default function App() {
   const roundQuestions = questionRound
     .map((q) => {
       const key = q.targetItemId ? `i:${q.targetItemId}` : `d:${q.targetDecisionId}`;
-      return openByTarget.get(key) ?? null;
+      const open = openByTarget.get(key);
+      return open ? { ...open, id: q.id } : null;
     })
     .filter((q): q is Question => q !== null);
   const optionQuestions = JSON.stringify(roundQuestions.map((q) => q.text));
@@ -238,7 +297,7 @@ export default function App() {
         if (cancelled) return;
         const map = Object.fromEntries(
           resultsHelpers
-            .localQuestionOptions(questions, outputLang)
+            .localQuestionOptions(questions, outputLang, originalText)
             .map((entry) => [cacheKey(entry.question), entry.options]),
         );
         for (const entry of res.questions) map[cacheKey(entry.question)] = entry.options;
@@ -319,10 +378,8 @@ export default function App() {
   function answerOptionsFor(question: Question): string[] {
     if (!resultsHelpers) return [];
     const key = `${outputLang}:${resultsHelpers.questionKey(question.text)}`;
-    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text], outputLang)[0]?.options ?? [];
+    return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text], outputLang, originalText)[0]?.options ?? [];
   }
-
-  const clearShatter = useCallback(() => setShatter(0), []);
 
   function openTab(next: ResultTab) {
     if (next !== 'questions') setFocusQuestionId(null);
@@ -375,6 +432,7 @@ export default function App() {
       setHistory([]);
       setActiveId(null);
       setActiveTab('questions');
+      setQuestionStep(0);
       setTabDirection('forward');
       setManualEdits({});
       setStaleEditedIds(new Set());
@@ -490,19 +548,30 @@ export default function App() {
     [state, view, resultsHelpers, outputLang, editedIds],
   );
 
-  // Auto-detect and merge a reply #c= link opened while a brief review session is already open.
+  // Inspect #c= links: auto-merge a reply into an open brief, or isolate client ask views without touching saved briefs.
   useEffect(() => {
-    if (!clarifyHash || !state || !resultsHelpers) return;
+    if (!clarifyHash) {
+      setClarifyKind('other');
+      return;
+    }
     let cancelled = false;
-    void resultsHelpers.decodeClarifyLink(clarifyHash, { allowExpired: true }).then((res) => {
+    void import('../shared/clarifyLink').then(({ decodeClarifyLink }) =>
+      decodeClarifyLink(clarifyHash, { allowExpired: true }),
+    ).then((res) => {
       if (cancelled) return;
-      if (res.ok && res.payload.kind === 'reply') {
+      if (res.ok && res.payload.kind === 'reply' && state) {
+        if (!resultsHelpers) return;
+        setClarifyKind('reply');
         if (typeof window !== 'undefined' && window.location.hash) {
           window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
         }
         setClarifyHash(null);
         setActiveTab('questions');
         void handleMergeReplyLink(clarifyHash);
+      } else if (res.ok && res.payload.kind === 'ask') {
+        setClarifyKind('ask');
+      } else {
+        setClarifyKind('other');
       }
     });
     return () => {
@@ -544,18 +613,22 @@ export default function App() {
   }
 
   function confirmResetToNewRequest() {
+    clearSession();
     setAnswerOptions({});
     setQuestionRound([]);
+    setQuestionStep(0);
     setDraftText('');
     setImages([]);
     setState(null);
     setHistory([]);
     setActiveId(null);
+    setActiveTab('questions');
     setManualEdits({});
     setStaleEditedIds(new Set());
     setConfirmingNew(false);
     setChosen(null);
     setStyleNotes('');
+    setBrowsingStyles(true);
     setAbout(createInitialAboutInfo(''));
     setAboutTouched(false);
     setOutputLang('en');
@@ -593,7 +666,9 @@ export default function App() {
 
   const reviewCount = view ? view.confirmed.length + view.unclear.length + view.missing.length : 0;
 
-  const scene = clarifyHash && !state ? 'clarify' : state && view ? 'results' : intake;
+  const waitingReplyCheck = Boolean(clarifyHash && state && clarifyKind === 'checking');
+  const showingClarify = Boolean(clarifyHash) && !waitingReplyCheck && !(state && clarifyKind === 'reply');
+  const scene = showingClarify ? 'clarify' : state && view ? 'results' : state || waitingReplyCheck ? 'loading' : intake;
   useEffect(() => { window.scrollTo(0, 0); }, [scene, activeTab]);
 
   const tabs: { id: ResultTab; label: string; count: number }[] = view
@@ -605,23 +680,14 @@ export default function App() {
     : [];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <div className="app-canvas" aria-hidden="true">
-        <div className="bg-photo bg-photo-a" />
-        <div className="bg-photo bg-photo-b" />
-        <div className="bg-photo bg-photo-c" />
-      </div>
-      <LiquidPour />
-      <PondRipples live={live} />
-      {shatter > 0 && <ShatterOverlay key={shatter} live={live} onDone={clearShatter} />}
-
-      {scene !== 'intro' && <header className="liquid-glass sticky top-0 z-30">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <img src="/favicon.svg" alt="" className="h-7 w-7 rounded-md" aria-hidden="true" />
-            <span className="text-lg font-bold tracking-tight text-slate-900">BriefReady</span>
-            <span className="hidden truncate border-l border-slate-200 pl-3 text-xs font-medium text-slate-500 lg:block">
-              Clear requirements, before the first line of code.
+    <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src="/favicon.svg" alt="" className="h-6 w-6 rounded-md" aria-hidden="true" />
+            <span className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">BriefReady</span>
+            <span className="hidden truncate border-l border-zinc-200 pl-3 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 lg:block">
+              Clear requirements before the first line of code
             </span>
           </div>
 
@@ -629,19 +695,19 @@ export default function App() {
             {state && (
               <>
                 {confirmingNew ? (
-                  <div role="alertdialog" aria-label="Confirm new request" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">
-                    <span className="font-medium text-amber-900">Clear current brief and start over?</span>
+                  <div role="alertdialog" aria-label="Confirm new request" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs dark:border-amber-800/70 dark:bg-amber-950/60">
+                    <span className="font-medium text-amber-900 dark:text-amber-200">Clear current brief and start over?</span>
                     <button
                       type="button"
                       onClick={confirmResetToNewRequest}
-                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-500 dark:focus-visible:outline-indigo-400"
                     >
                       Yes, start over
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingNew(false)}
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                       Cancel
                     </button>
@@ -650,20 +716,40 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setConfirmingNew(true)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
                   >
                     New request
                   </button>
                 )}
               </>
             )}
+            <button
+              type="button"
+              data-theme-toggle="true"
+              onClick={() => setTheme((prev) => toggleTheme(prev))}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <SunIcon className="h-4 w-4 text-amber-400" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <MoonIcon className="h-4 w-4 text-zinc-700" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </header>}
 
-      <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         <Suspense fallback={<StageFallback />}>
-        <div key={`scene-${scene}`} className="fx-scene">
+        <div key={`scene-${scene}`}>
         {scene === 'clarify' && clarifyHash ? (
           <ClarifyClientPage
             hash={clarifyHash}
@@ -672,30 +758,39 @@ export default function App() {
                 window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
               }
               setClarifyHash(null);
-              setIntake('request');
+              if (!state) setIntake('request');
             }}
           />
+        ) : scene === 'loading' ? (
+          <StageFallback />
         ) : scene === 'intro' ? (
           <section className="brand-intro relative" aria-label="BriefReady">
             <img src="/favicon.svg" alt="" /><h1 aria-label="BriefReady"><span>Brief</span><span>Ready</span></h1>
             <button type="button" aria-label="Next" className="absolute inset-0 cursor-pointer" onClick={() => revealIntake()} />
           </section>
         ) : scene === 'request' ? (
-          <RequestInput text={draftText} onTextChange={setDraftText} live={live} onContinue={() => setIntake('styles')} />
+          <RequestInput text={draftText} onTextChange={setDraftText} onContinue={() => setIntake('styles')} />
         ) : !state || !view ? (
           intake === 'styles' ? (
-            <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+            <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
               <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
                 <StyleCatalog text={draftText} onUseStyle={useStyle} />
               </fieldset>
               {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
-                <p role="status" className="font-medium text-indigo-800">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
+                <p role="status" className="text-sm font-medium text-indigo-700 dark:text-indigo-400">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
                 {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
                   onClick={() => setBrowsingStyles(true)}>Change style</button>}
               </div>}
-              {error && <p role="alert" className="text-red-700">{error}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button type="button" disabled={busy || imageWorking} onClick={() => revealIntake()}>← Back to request</button>
+              {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                <button
+                  type="button"
+                  disabled={busy || imageWorking}
+                  onClick={() => revealIntake()}
+                  className="text-sm font-medium text-zinc-600 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-400 dark:hover:text-zinc-100 dark:focus-visible:outline-indigo-400"
+                >
+                  ← Back to request
+                </button>
                 <button ref={styleNext} type="button" className="flow-primary" disabled={busy || imageWorking} onClick={openAbout}>
                   {chosen || images.length ? 'Next' : 'Skip'}
                 </button>
@@ -729,35 +824,33 @@ export default function App() {
           <div className="space-y-4">
             {/* Status & warnings */}
             {state.mode === 'ai' ? (
-              <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
-                <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-700" />
+              <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                 <span>AI-assisted review (every quote verified against the client&apos;s words).</span>
               </p>
             ) : (
-              state.notice && (
-                <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                  <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                  <span>{state.notice}</span>
+              formatStatusNotice(state.notice) && (
+                <p role="status" className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                  <AlertIcon className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
+                  <span>{formatStatusNotice(state.notice)}</span>
                 </p>
               )
             )}
 
             {state.warnings.map((w) => (
-              <p key={w} role="status" className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-100 p-3 text-sm text-slate-800">
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+              <p key={w} role="status" className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
                 <span>{w}</span>
               </p>
             ))}
 
-
-
-            {/* Desktop layout: tabs become a side rail; panels flip like a book page. */}
-            <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
+            {/* Desktop layout: quiet left navigation rail + single/two-column content */}
+            <div className="grid gap-4 lg:grid-cols-[216px_minmax(0,1fr)] lg:gap-6">
               <div
                 role="tablist"
                 aria-label="Brief sections"
                 aria-orientation="vertical"
-                className="flex gap-2 overflow-x-auto pb-1 lg:sticky lg:top-20 lg:h-fit lg:flex-col lg:overflow-visible lg:pb-0"
+                className="flex flex-wrap items-center gap-2 lg:sticky lg:top-16 lg:h-fit lg:flex-col lg:items-stretch"
                 onKeyDown={(e) => {
                   const idx = tabOrder.indexOf(activeTab);
                   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -780,16 +873,16 @@ export default function App() {
                       aria-selected={selected}
                       aria-controls={`panel-${tab.id}`}
                       onClick={() => openTab(tab.id)}
-                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 lg:w-full lg:justify-between ${
+                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
                         selected
-                          ? 'bg-indigo-600 text-white shadow-sm'
-                          : 'border border-slate-200 bg-white/85 text-slate-700 hover:bg-white'
+                          ? 'border border-indigo-600 bg-indigo-600 text-white'
+                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                       }`}
                     >
                       <span>{tab.label}</span>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-xs ${
-                          selected ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'
+                        className={`rounded-md px-1.5 py-0.5 text-xs ${
+                          selected ? 'bg-indigo-700 text-white' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
                         }`}
                       >
                         {tab.count}
@@ -797,25 +890,25 @@ export default function App() {
                     </button>
                   );
                 })}
-                <label className="mt-2 block space-y-1 text-xs font-medium text-slate-700">
-                  <span>Output language</span>
+                <label className="w-full space-y-1 pt-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 sm:ml-auto sm:w-auto sm:pt-0 lg:ml-0 lg:w-full lg:pt-2">
+                  <span className="sr-only lg:not-sr-only">Output language</span>
                   <select
                     aria-label="Output language"
                     value={outputLang}
                     onChange={(e) => setOutputLang(e.target.value as OutputLang)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-normal text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:outline-indigo-400"
                   >
                     <option value="en">English</option>
                     <option value="bn">বাংলা (Bengali)</option>
                     <option value="hi">हिन्दी (Hindi)</option>
                   </select>
                 </label>
-                <p className="hidden pt-2 text-xs leading-5 text-slate-500 canvas-text-dim lg:block">
+                <p className="hidden pt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400 lg:block">
                   AI can miss items or misread context. Review the brief before relying on it.
                 </p>
               </div>
 
-              <div key={activeTab} data-direction={tabDirection} className="fx-panel min-w-0">
+              <div key={activeTab} data-direction={tabDirection} className="min-w-0">
                 {activeTab === 'questions' && (
                   <div id="panel-questions" role="tabpanel" aria-labelledby="tab-questions">
                     <QuestionsPanel
@@ -827,6 +920,8 @@ export default function App() {
                       onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                       optionsFor={answerOptionsFor}
                       focusQuestionId={focusQuestionId}
+                      initialStep={questionStep}
+                      onStepChange={setQuestionStep}
                       askId={askId}
                       projectType={state.projectType}
                       outputLang={outputLang}
@@ -840,7 +935,16 @@ export default function App() {
                 )}
 
                 {activeTab === 'review' && (
-                  <div id="panel-review" role="tabpanel" aria-labelledby="tab-review" className="space-y-4">
+                  <div
+                    id="panel-review"
+                    role="tabpanel"
+                    aria-labelledby="tab-review"
+                    className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6"
+                  >
+                    <div className="lg:col-span-5 lg:sticky lg:top-16">
+                      <OriginalPanel original={draftText.trim() || state.original} items={state.items} activeId={activeId} />
+                    </div>
+                    <div className="space-y-4 lg:col-span-7">
                       <ReviewPanel
                         view={view}
                         activeId={activeId}
@@ -851,16 +955,16 @@ export default function App() {
                         onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                         onFinish={() => openTab('brief')}
                       />
-                    <RealityCheckPanel
-                      state={effectiveState!}
-                      view={view}
-                      hourlyRate={hourlyRate}
-                      hoursPerWeek={hoursPerWeek}
-                      onChangeHourlyRate={setHourlyRate}
-                      onChangeHoursPerWeek={setHoursPerWeek}
-                      onJumpToDecision={jumpToDecisionQuestion}
-                    />
-                    <OriginalPanel original={draftText.trim() || state.original} items={state.items} activeId={activeId} />
+                      <RealityCheckPanel
+                        state={effectiveState!}
+                        view={view}
+                        hourlyRate={hourlyRate}
+                        hoursPerWeek={hoursPerWeek}
+                        onChangeHourlyRate={setHourlyRate}
+                        onChangeHoursPerWeek={setHoursPerWeek}
+                        onJumpToDecision={jumpToDecisionQuestion}
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -901,10 +1005,10 @@ export default function App() {
         </Suspense>
       </main>
 
-      {scene !== 'intro' && <footer className="relative z-10 border-t border-slate-200/70">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs sm:px-6 lg:px-8">
-          <span className="font-medium text-slate-500 canvas-text-dim">BriefReady · Team Dry Run</span>
-          <span className="text-slate-500 canvas-text-dim">Nothing is stored on the server.</span>
+      {scene !== 'intro' && <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400 sm:px-6 lg:px-8">
+          <span className="font-medium text-zinc-600 dark:text-zinc-300">BriefReady · Team Dry Run</span>
+          <span>Data stays in this browser tab and is cleared when the tab closes.</span>
         </div>
       </footer>}
     </div>

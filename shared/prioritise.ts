@@ -89,3 +89,26 @@ export function prioritise(unclear: Item[], checklist: Decision[], lang: OutputL
     .slice(0, MAX_QUESTIONS)
     .map(({ q }, n) => ({ ...q, id: `q${n + 1}`, tier: n < ASK_FIRST ? 'ask_first' as const : 'ask_next' as const }));
 }
+
+/**
+ * Match the active question's 1-based position in `questionRound` by ID (never by object reference),
+ * with target fallback if a follow-up view re-ordered IDs after an earlier question was answered.
+ */
+export function questionNumberInRound(
+  current: Question | undefined,
+  questionRound: Question[],
+  fallbackIndex = 0,
+): number {
+  if (!current) return 0;
+  const byId = questionRound.findIndex((q) => q.id === current.id);
+  if (byId >= 0) return byId + 1;
+  if (current.targetItemId !== undefined) {
+    const byItem = questionRound.findIndex((q) => q.targetItemId === current.targetItemId);
+    if (byItem >= 0) return byItem + 1;
+  }
+  if (current.targetDecisionId !== undefined) {
+    const byDecision = questionRound.findIndex((q) => q.targetDecisionId === current.targetDecisionId);
+    if (byDecision >= 0) return byDecision + 1;
+  }
+  return fallbackIndex + 1;
+}

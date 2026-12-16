@@ -1,7 +1,6 @@
 import { Suspense, lazy, useRef, useState } from 'react';
 import { hasPersonalData, MAX_CHARS, PERSONAL_DATA_WARNING } from '../../shared/guard';
 import { AlertIcon } from './Icons';
-import { FollowText, HeroStage } from './fx/HeroStage';
 
 const MicButton = lazy(() => import('./MicButton').then((m) => ({ default: m.MicButton })));
 const EXAMPLES: { id: string; label: string; text: string }[] = [
@@ -33,64 +32,49 @@ const LANGUAGE_EXAMPLES: { id: string; label: string; aria: string; text: string
   },
 ];
 
-export function RequestInput({ text, onTextChange, onContinue, live }: {
-  text: string; onTextChange: (text: string) => void; onContinue: () => void; live: boolean;
+export function RequestInput({ text, onTextChange, onContinue }: {
+  text: string; onTextChange: (text: string) => void; onContinue: () => void;
 }) {
   const overLimit = text.length > MAX_CHARS;
   const personalData = hasPersonalData(text);
   const reqRef = useRef<HTMLTextAreaElement>(null);
   const [dictated, setDictated] = useState(false);
+
   return (
-    <section className="space-y-6">
-      {/* Hero: silk cloth, setting sun, letters that follow the cursor (desktop only). */}
-      <HeroStage live={live}>
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-indigo-800 ring-1 ring-indigo-200">
-              The AI proposes. Code verifies.
-            </span>
-            <h1
-              aria-label="Clear requirements, before the first line of code."
-              className="text-3xl font-bold leading-tight tracking-tight text-slate-900 transition-colors sm:text-4xl lg:text-5xl"
-            >
-              <span aria-hidden="true">
-                <FollowText text="Clear requirements," />
-                <br />
-                <span className="text-indigo-700">
-                  <FollowText text="before the first line of code." />
-                </span>
-              </span>
-            </h1>
-            <p className="max-w-xl text-base text-slate-600 transition-colors sm:text-lg">
-              Turn a messy client message into verified requirements, open gaps, and ranked questions.
-            </p>
-          </div>
+    <section className="mx-auto max-w-4xl space-y-4">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-2xl">
+          Clear requirements, before the first line of code.
+        </h1>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Turn a messy client message into verified scope, open gaps, and ranked questions.
+        </p>
+      </div>
 
+      <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="req" className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+            Client request
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">Examples:</span>
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex.id}
+                type="button"
+                onClick={() => {
+                  setDictated(false);
+                  onTextChange(ex.text);
+                }}
+                className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 dark:focus-visible:outline-indigo-400"
+              >
+                {ex.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </HeroStage>
 
-      <div className="water-surface">
-        {/* Main input card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 relative">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="req" className="text-sm font-semibold text-slate-900">
-              Client request
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-500">Examples:</span>
-              {EXAMPLES.map((ex) => (
-                <button
-                  key={ex.id}
-                  type="button"
-                  onClick={() => { onTextChange(ex.text); }}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                >
-                  {ex.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
+        <div className="mt-2 overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
           <textarea
             ref={reqRef}
             id="req"
@@ -100,12 +84,12 @@ export function RequestInput({ text, onTextChange, onContinue, live }: {
               setDictated(false);
               onTextChange(e.target.value);
             }}
-            rows={9}
-            className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
-            placeholder="Paste the client's WhatsApp message, email, or screenshot text here…"
+            rows={6}
+            className="block w-full resize-y bg-transparent px-3 pt-2.5 pb-2 text-sm leading-6 text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500 sm:text-base"
+            placeholder="Paste the client's WhatsApp message, email, or notes here…"
           />
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 bg-zinc-50 px-2.5 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/80">
             <Suspense fallback={null}>
               <MicButton
                 targetRef={reqRef}
@@ -116,45 +100,56 @@ export function RequestInput({ text, onTextChange, onContinue, live }: {
                 fieldLabel="client request"
               />
             </Suspense>
-            <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <span className="text-slate-500">Try in:</span>
-              {LANGUAGE_EXAMPLES.map((ex) => (
-                <button
-                  key={ex.id}
-                  type="button"
-                  aria-label={ex.aria}
-                  onClick={() => { onTextChange(ex.text); }}
-                  className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-                >
-                  {ex.label}
-                </button>
-              ))}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <span className="text-zinc-500 dark:text-zinc-400">Try:</span>
+                {LANGUAGE_EXAMPLES.map((ex) => (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    aria-label={ex.aria}
+                    onClick={() => {
+                      setDictated(false);
+                      onTextChange(ex.text);
+                    }}
+                    className="rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 dark:focus-visible:outline-indigo-400"
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
+              <span className={overLimit ? 'font-semibold text-amber-800 dark:text-amber-300' : 'text-zinc-500 dark:text-zinc-400'}>
+                {text.length} / {MAX_CHARS}
+              </span>
             </div>
-            <span className={overLimit ? 'font-semibold text-amber-800' : 'text-slate-500'}>
-              {text.length} / {MAX_CHARS}
-            </span>
           </div>
+        </div>
 
-          {overLimit && (
-            <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-              <span>This message is over {MAX_CHARS} characters, so only the first {MAX_CHARS} will be analysed.</span>
-            </p>
-          )}
+        {overLimit && (
+          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200">
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+            <span>This message is over {MAX_CHARS} characters, so only the first {MAX_CHARS} will be analysed.</span>
+          </p>
+        )}
 
-          {personalData && (
-            <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-              <span>{PERSONAL_DATA_WARNING}</span>
-            </p>
-          )}
+        {personalData && (
+          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200">
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+            <span>{PERSONAL_DATA_WARNING}</span>
+          </p>
+        )}
 
-          <button type="button" className="flow-primary mt-4" disabled={!text.trim()} onClick={onContinue}>Next</button>
-
-          <p className="mt-4 rounded-lg border border-slate-200 bg-slate-100 p-3 text-xs leading-5 text-slate-700">
-            <strong>Privacy:</strong> Your request text and any &ldquo;Client message&rdquo; images are sent to an AI provider
-            (OpenAI or Google Gemini, whichever this server is set up with) for analysis, suggestions or transcription, and are
-            never logged or stored by this server. Remove names, emails, and phone numbers if you can.
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            type="button"
+            className="flow-primary w-full sm:w-auto"
+            disabled={!text.trim()}
+            onClick={onContinue}
+          >
+            Next
+          </button>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Data stays in this browser tab and is removed when the tab closes. Remove personal contact details if you can.
           </p>
         </div>
       </div>

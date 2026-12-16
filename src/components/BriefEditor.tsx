@@ -128,24 +128,24 @@ export function BriefEditor({
 
   return (
     <div className="space-y-4">
-      <section aria-label="Written brief" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+      <section aria-label="Written brief" className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold text-slate-900">Written brief</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 sm:text-lg">Written brief</h2>
               {writtenBrief?.source === 'ai' && !writtenBriefBusy && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
-                  <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-700" />
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>AI-written from verified facts</span>
                 </span>
               )}
               {writtenBriefEdited && (
-                <span className="rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">
+                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
                   Edited
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
               First-person brief ready to send to a developer. Edit anything below before copying or emailing.
             </p>
           </div>
@@ -155,20 +155,20 @@ export function BriefEditor({
             <button
               type="button"
               onClick={handleWhatsApp}
-              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="inline-flex items-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               WhatsApp
             </button>
             <button
               type="button"
               onClick={() => void handleOpenGmail()}
-              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="inline-flex items-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               Open in Gmail
             </button>
             <a
               href={mailtoHref}
-              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="inline-flex items-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               Open in my email app
             </a>
@@ -176,7 +176,7 @@ export function BriefEditor({
               type="button"
               disabled={writtenBriefBusy}
               onClick={onRegenerate}
-              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               {writtenBriefBusy ? 'Regenerating…' : 'Regenerate'}
             </button>
@@ -184,23 +184,23 @@ export function BriefEditor({
         </div>
 
         {shareNotice && (
-          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-950">
-            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700" />
+          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
             <span>{shareNotice}</span>
           </p>
         )}
 
         {writtenBrief?.source === 'fallback' && writtenBrief.notice && (
-          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <p role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
             <span>{writtenBrief.notice}</span>
           </p>
         )}
 
         {unresolvedQuestionCount > 0 && (
-          <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-950">
+          <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
             <span className="flex items-center gap-1.5">
-              <QuestionCircleIcon className="h-4 w-4 shrink-0 text-indigo-700" />
+              <QuestionCircleIcon className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
               <span>
                 {unresolvedQuestionCount} unresolved question{unresolvedQuestionCount === 1 ? '' : 's'} remain — polite follow-ups are included in the brief.
               </span>
@@ -209,7 +209,7 @@ export function BriefEditor({
               <button
                 type="button"
                 onClick={onReviewQuestions}
-                className="font-semibold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+                className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-200"
               >
                 Answer questions
               </button>
@@ -222,51 +222,53 @@ export function BriefEditor({
             Editable written brief
           </label>
           {writtenBriefBusy && !writtenBriefText ? (
-            <div role="status" className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-              <p className="font-medium text-slate-700">Writing your brief…</p>
-              <div className="h-4 w-3/4 animate-pulse rounded bg-slate-200" />
-              <div className="h-4 w-full animate-pulse rounded bg-slate-200" />
-              <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200" />
+            <div role="status" className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+              <p className="font-medium text-zinc-700 dark:text-zinc-300">Writing your brief…</p>
+              <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div className="h-4 w-full animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div className="h-4 w-5/6 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
             </div>
           ) : (
             <>
-              <textarea
-                ref={writtenRef}
-                id="written-brief-textarea"
-                name="writtenBrief"
-                value={writtenBriefText}
-                disabled={writtenBriefBusy}
-                onChange={(e) => {
-                  setWrittenDictated(false);
-                  onChangeWrittenBrief(e.target.value);
-                }}
-                rows={Math.min(22, Math.max(11, writtenBriefText.split('\n').length + 1))}
-                className="w-full rounded-lg border border-slate-300 bg-white p-3.5 text-sm leading-6 text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500 disabled:bg-slate-50 disabled:text-slate-500"
-              />
-              <div className="mt-2">
-                <MicButton
-                  targetRef={writtenRef}
+              <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+                <textarea
+                  ref={writtenRef}
+                  id="written-brief-textarea"
+                  name="writtenBrief"
                   value={writtenBriefText}
-                  onChange={onChangeWrittenBrief}
-                  dictated={writtenDictated}
-                  onDictatedChange={setWrittenDictated}
                   disabled={writtenBriefBusy}
-                  fieldLabel="written brief"
+                  onChange={(e) => {
+                    setWrittenDictated(false);
+                    onChangeWrittenBrief(e.target.value);
+                  }}
+                  rows={Math.min(20, Math.max(10, writtenBriefText.split('\n').length + 1))}
+                  className="block w-full resize-y bg-transparent p-3.5 pb-2 text-sm leading-6 text-zinc-900 focus:outline-none disabled:bg-zinc-50 disabled:text-zinc-500 dark:text-zinc-100 dark:disabled:bg-zinc-900 dark:disabled:text-zinc-400"
                 />
+                <div className="border-t border-zinc-100 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/80">
+                  <MicButton
+                    targetRef={writtenRef}
+                    value={writtenBriefText}
+                    onChange={onChangeWrittenBrief}
+                    dictated={writtenDictated}
+                    onDictatedChange={setWrittenDictated}
+                    disabled={writtenBriefBusy}
+                    fieldLabel="written brief"
+                  />
+                </div>
               </div>
               {onToggleIncludeRealityCheck && (
-                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-700">
+                <div className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
                   <label className="inline-flex cursor-pointer items-center gap-2 font-medium">
                     <input
                       type="checkbox"
                       checked={includeRealityCheck}
                       onChange={(e) => onToggleIncludeRealityCheck(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      className="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950"
                     />
                     <span>Include reality check in exported brief (Estimate, not a requirement)</span>
                   </label>
                   {includeRealityCheck && realityCheckAppendix && (
-                    <pre className="mt-2 whitespace-pre-wrap rounded border border-slate-200 bg-white p-2 font-sans text-[11px] leading-5 text-slate-600">
+                    <pre className="mt-2 whitespace-pre-wrap rounded-md border border-zinc-200 bg-white p-2 font-sans text-[11px] leading-5 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
                       {realityCheckAppendix}
                     </pre>
                   )}
@@ -277,21 +279,21 @@ export function BriefEditor({
         </div>
       </section>
 
-      <details className="group rounded-xl border border-slate-200 bg-white shadow-xs">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 sm:px-6">
+      <details className="group rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-zinc-800/70 sm:px-6">
           <span>Structured summary (verified requirements &amp; evidence)</span>
-          <span className="text-xs font-medium text-slate-600">
+          <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
             {confirmedLines.length} confirmed · {openQuestions.length} open question{openQuestions.length === 1 ? '' : 's'}
-            <span className="ml-2 text-indigo-700 group-open:hidden">Show</span>
-            <span className="ml-2 hidden text-indigo-700 group-open:inline">Hide</span>
+            <span className="ml-2 text-indigo-600 group-open:hidden dark:text-indigo-400">Show</span>
+            <span className="ml-2 hidden text-indigo-600 group-open:inline dark:text-indigo-400">Hide</span>
           </span>
         </summary>
 
-        <section aria-label="Draft brief" className="border-t border-slate-200 p-4 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <section aria-label="Draft brief" className="border-t border-zinc-200 p-4 dark:border-zinc-800 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Structured breakdown</h3>
-              <p className="mt-0.5 text-xs text-slate-600">
+              <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Structured breakdown</h3>
+              <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
                 Built only from verified client statements; unconfirmed items read &ldquo;To be confirmed&rdquo;.
               </p>
             </div>
@@ -319,21 +321,21 @@ export function BriefEditor({
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
-            <h4 className="text-sm font-semibold text-indigo-950">Brief at a glance</h4>
+          <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/60">
+            <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Brief at a glance</h4>
             <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
               <div>
-                <ul className="space-y-1 text-sm text-indigo-950/90">
+                <ul className="space-y-1 text-sm text-zinc-800 dark:text-zinc-200">
                   {summaryLines.map((line, i) => (
                     <li key={i}>{line}</li>
                   ))}
                 </ul>
-                <p className="mt-2 text-xs font-medium text-indigo-900/80">
+                <p className="mt-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">
                   {confirmedLines.length} detail{confirmedLines.length === 1 ? '' : 's'} confirmed · {openQuestions.length} open
                   question{openQuestions.length === 1 ? '' : 's'}
                 </p>
                 {confirmedLines.length > 0 && (
-                  <ul className="mt-2 space-y-1 text-xs leading-5 text-indigo-950/80">
+                  <ul className="mt-2 space-y-1 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
                     {confirmedLines.slice(0, 6).map((line, i) => (
                       <li key={i}>• {line}</li>
                     ))}
@@ -341,15 +343,15 @@ export function BriefEditor({
                   </ul>
                 )}
               </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Style chosen</p>
+              <div className="rounded-lg border border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Style chosen</p>
                 {chosen ? (
                   <>
-                    <div className="mt-1 aspect-video w-full overflow-hidden rounded">
+                    <div className="mt-1 aspect-video w-full overflow-hidden rounded-md">
                       <StyleMock style={chosen.style} />
                     </div>
-                    <p className="mt-1.5 text-sm font-semibold text-slate-900">{chosen.style.name}</p>
-                    <p className="text-xs text-slate-600">
+                    <p className="mt-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100">{chosen.style.name}</p>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
                       {chosen.platform === 'apk' ? 'Android app (APK)' : 'Website'}
                     </p>
                     <span className="mt-1.5 flex gap-1">
@@ -357,14 +359,14 @@ export function BriefEditor({
                         <span
                           key={color}
                           title={color}
-                          className="h-4 w-4 rounded-full ring-1 ring-slate-300"
+                          className="h-4 w-4 rounded-full ring-1 ring-zinc-300 dark:ring-zinc-700"
                           style={{ backgroundColor: color }}
                         />
                       ))}
                     </span>
                   </>
                 ) : (
-                  <p className="mt-1 text-xs text-slate-600">
+                  <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
                     {designReferenceImages.length ? 'See the attached design references below.' : 'Style skipped.'}
                   </p>
                 )}
@@ -372,7 +374,7 @@ export function BriefEditor({
             </div>
           </div>
 
-          <div className="mt-4 divide-y divide-slate-200">
+          <div className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
             {sections.map((s) => {
               const isEdited = editedIds.has(s.id);
               const isStale = staleEditedIds.has(s.id);
@@ -383,9 +385,9 @@ export function BriefEditor({
                 <article key={s.id} className="py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="text-sm font-semibold text-slate-900">{s.title}</h4>
+                      <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{s.title}</h4>
                       {isEdited && (
-                        <span className="rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">
+                        <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
                           Edited
                         </span>
                       )}
@@ -395,7 +397,7 @@ export function BriefEditor({
                         <button
                           type="button"
                           onClick={() => { onResetSection(s.id); if (isEditing) setEditingId(null); }}
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                         >
                           Reset section
                         </button>
@@ -404,7 +406,7 @@ export function BriefEditor({
                         <button
                           type="button"
                           onClick={() => startEdit(s)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                         >
                           <PencilIcon className="h-3.5 w-3.5" />
                           <span>Edit</span>
@@ -414,23 +416,23 @@ export function BriefEditor({
                   </div>
 
                   {isStale && (
-                    <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200">
                       <span className="flex items-center gap-1.5 font-medium">
-                        <AlertIcon className="h-4 w-4 shrink-0 text-amber-700" />
+                        <AlertIcon className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
                         <span>New answers arrived — your manual edits were kept.</span>
                       </span>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() => { onResetSection(s.id); if (isEditing) setEditingId(null); }}
-                          className="rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-500"
                         >
                           Update with new answers
                         </button>
                         <button
                           type="button"
                           onClick={() => onKeepManualEdit(s.id)}
-                          className="rounded-md border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          className="rounded-md border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-amber-700 dark:bg-zinc-900 dark:text-amber-200 dark:hover:bg-zinc-800"
                         >
                           Keep my edits
                         </button>
@@ -443,57 +445,61 @@ export function BriefEditor({
                       <label htmlFor={textareaId} className="sr-only">
                         Edit {s.title}
                       </label>
-                      <textarea
-                        ref={sectionRef}
-                        id={textareaId}
-                        name={textareaId}
-                        autoFocus
-                        value={draft}
-                        onChange={(e) => {
-                          setDraft(e.target.value);
-                          setSectionDictated(false);
-                        }}
-                        rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))}
-                        className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
-                      />
-                      <MicButton
-                        targetRef={sectionRef}
-                        value={draft}
-                        onChange={setDraft}
-                        dictated={sectionDictated}
-                        onDictatedChange={setSectionDictated}
-                        fieldLabel={s.title}
-                      />
+                      <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+                        <textarea
+                          ref={sectionRef}
+                          id={textareaId}
+                          name={textareaId}
+                          autoFocus
+                          value={draft}
+                          onChange={(e) => {
+                            setDraft(e.target.value);
+                            setSectionDictated(false);
+                          }}
+                          rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))}
+                          className="block w-full resize-y bg-transparent p-2.5 pb-1.5 text-sm text-zinc-900 focus:outline-none dark:text-zinc-100"
+                        />
+                        <div className="border-t border-zinc-100 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/80">
+                          <MicButton
+                            targetRef={sectionRef}
+                            value={draft}
+                            onChange={setDraft}
+                            dictated={sectionDictated}
+                            onDictatedChange={setSectionDictated}
+                            fieldLabel={s.title}
+                          />
+                        </div>
+                      </div>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() => saveEdit(s.id)}
-                          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-500"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                         >
                           Cancel
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-2 space-y-1 text-sm leading-6 text-slate-700">
+                    <div className="mt-2 space-y-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
                       {s.lines.map((line, i) => (
-                        <p key={i} className={s.id === 'original' ? 'whitespace-pre-wrap font-mono text-xs bg-slate-50 p-3 rounded-lg border border-slate-200' : ''}>
+                        <p key={i} className={s.id === 'original' ? 'whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200' : ''}>
                           {line}
                         </p>
                       ))}
                       {s.id === 'references' && designReferenceImages.length > 0 && (
                         <ul className="mt-3 grid gap-2 sm:grid-cols-3">
                           {designReferenceImages.map((img) => (
-                            <li key={img.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                              <img src={img.dataUrl} alt={img.name} className="h-24 w-full rounded object-contain bg-white" />
-                              <p className="mt-1 truncate text-xs font-medium text-slate-700">{img.name}</p>
+                            <li key={img.id} className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-950/60">
+                              <img src={img.dataUrl} alt={img.name} className="h-24 w-full rounded bg-white object-contain" />
+                              <p className="mt-1 truncate text-xs font-medium text-zinc-700 dark:text-zinc-300">{img.name}</p>
                             </li>
                           ))}
                         </ul>
