@@ -7,7 +7,8 @@ import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
 import type { MergeFeedback } from './components/QuestionsPanel';
 import { RequestInput } from './components/RequestInput';
-import { AlertIcon, CheckCircleIcon } from './components/Icons';
+import { AlertIcon, CheckCircleIcon, MoonIcon, SunIcon } from './components/Icons';
+import { applyThemeToDocument, resolveTheme, subscribeToDeviceTheme, toggleTheme, type ThemeMode } from './lib/theme';
 import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
 
@@ -38,11 +39,11 @@ function StageFallback() {
     <div
       role="status"
       aria-label="Loading section"
-      className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6"
+      className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <div className="h-5 w-40 animate-pulse rounded bg-zinc-200" />
-      <div className="h-4 w-full animate-pulse rounded bg-zinc-100" />
-      <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
+      <div className="h-5 w-40 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+      <div className="h-4 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
+      <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
     </div>
   );
 }
@@ -68,6 +69,12 @@ function loadDraft(): string {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme());
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
+  useEffect(() => subscribeToDeviceTheme(setTheme), []);
+
   const [draftText, setDraftText] = useState<string>(loadDraft);
   const [images, setImages] = useState<ImageAttachment[]>([]);
   const [state, setState] = useState<AnalysisState | null>(null);
@@ -590,13 +597,13 @@ export default function App() {
     : [];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] text-zinc-900">
-      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-6 w-6 rounded-md" aria-hidden="true" />
-            <span className="text-base font-semibold tracking-tight text-zinc-900">BriefReady</span>
-            <span className="hidden truncate border-l border-zinc-200 pl-3 text-xs text-zinc-500 lg:block">
+            <span className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">BriefReady</span>
+            <span className="hidden truncate border-l border-zinc-200 pl-3 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 lg:block">
               Clear requirements before the first line of code
             </span>
           </div>
@@ -605,19 +612,19 @@ export default function App() {
             {state && (
               <>
                 {confirmingNew ? (
-                  <div role="alertdialog" aria-label="Confirm new request" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs">
-                    <span className="font-medium text-amber-900">Clear current brief and start over?</span>
+                  <div role="alertdialog" aria-label="Confirm new request" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs dark:border-amber-800/70 dark:bg-amber-950/60">
+                    <span className="font-medium text-amber-900 dark:text-amber-200">Clear current brief and start over?</span>
                     <button
                       type="button"
                       onClick={confirmResetToNewRequest}
-                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-500 dark:focus-visible:outline-indigo-400"
                     >
                       Yes, start over
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingNew(false)}
-                      className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                       Cancel
                     </button>
@@ -626,13 +633,33 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setConfirmingNew(true)}
-                    className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
                   >
                     New request
                   </button>
                 )}
               </>
             )}
+            <button
+              type="button"
+              data-theme-toggle="true"
+              onClick={() => setTheme((prev) => toggleTheme(prev))}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <SunIcon className="h-4 w-4 text-amber-400" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <MoonIcon className="h-4 w-4 text-zinc-700" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </header>}
@@ -660,22 +687,22 @@ export default function App() {
           <RequestInput text={draftText} onTextChange={setDraftText} onContinue={() => setIntake('styles')} />
         ) : !state || !view ? (
           intake === 'styles' ? (
-            <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 sm:p-6">
+            <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
               <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
                 <StyleCatalog text={draftText} onUseStyle={useStyle} />
               </fieldset>
               {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
-                <p role="status" className="text-sm font-medium text-indigo-700">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
+                <p role="status" className="text-sm font-medium text-indigo-700 dark:text-indigo-400">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
                 {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
                   onClick={() => setBrowsingStyles(true)}>Change style</button>}
               </div>}
-              {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+              {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
                 <button
                   type="button"
                   disabled={busy || imageWorking}
                   onClick={() => revealIntake()}
-                  className="text-sm font-medium text-zinc-600 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  className="text-sm font-medium text-zinc-600 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-400 dark:hover:text-zinc-100 dark:focus-visible:outline-indigo-400"
                 >
                   ← Back to request
                 </button>
@@ -712,22 +739,22 @@ export default function App() {
           <div className="space-y-4">
             {/* Status & warnings */}
             {state.mode === 'ai' ? (
-              <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
-                <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-700" />
+              <p role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                 <span>AI-assisted review (every quote verified against the client&apos;s words).</span>
               </p>
             ) : (
               formatStatusNotice(state.notice) && (
-                <p role="status" className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700">
-                  <AlertIcon className="h-4 w-4 shrink-0 text-zinc-500" />
+                <p role="status" className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                  <AlertIcon className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
                   <span>{formatStatusNotice(state.notice)}</span>
                 </p>
               )
             )}
 
             {state.warnings.map((w) => (
-              <p key={w} role="status" className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700">
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+              <p key={w} role="status" className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
                 <span>{w}</span>
               </p>
             ))}
@@ -761,16 +788,16 @@ export default function App() {
                       aria-selected={selected}
                       aria-controls={`panel-${tab.id}`}
                       onClick={() => openTab(tab.id)}
-                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 lg:w-full lg:justify-between ${
+                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
                         selected
                           ? 'border border-indigo-600 bg-indigo-600 text-white'
-                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                       }`}
                     >
                       <span>{tab.label}</span>
                       <span
                         className={`rounded-md px-1.5 py-0.5 text-xs ${
-                          selected ? 'bg-indigo-700 text-white' : 'bg-zinc-100 text-zinc-600'
+                          selected ? 'bg-indigo-700 text-white' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
                         }`}
                       >
                         {tab.count}
@@ -778,20 +805,20 @@ export default function App() {
                     </button>
                   );
                 })}
-                <label className="w-full space-y-1 pt-1 text-xs font-medium text-zinc-600 sm:ml-auto sm:w-auto sm:pt-0 lg:ml-0 lg:w-full lg:pt-2">
+                <label className="w-full space-y-1 pt-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 sm:ml-auto sm:w-auto sm:pt-0 lg:ml-0 lg:w-full lg:pt-2">
                   <span className="sr-only lg:not-sr-only">Output language</span>
                   <select
                     aria-label="Output language"
                     value={outputLang}
                     onChange={(e) => setOutputLang(e.target.value as OutputLang)}
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-normal text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-normal text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:outline-indigo-400"
                   >
                     <option value="en">English</option>
                     <option value="bn">বাংলা (Bengali)</option>
                     <option value="hi">हिन्दी (Hindi)</option>
                   </select>
                 </label>
-                <p className="hidden pt-2 text-xs leading-5 text-zinc-500 lg:block">
+                <p className="hidden pt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400 lg:block">
                   AI can miss items or misread context. Review the brief before relying on it.
                 </p>
               </div>
@@ -891,10 +918,10 @@ export default function App() {
         </Suspense>
       </main>
 
-      {scene !== 'intro' && <footer className="border-t border-zinc-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-500 sm:px-6 lg:px-8">
-          <span className="font-medium text-zinc-600">BriefReady · Team Dry Run</span>
-          <span>Nothing is stored on the server.</span>
+      {scene !== 'intro' && <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400 sm:px-6 lg:px-8">
+          <span className="font-medium text-zinc-600 dark:text-zinc-300">BriefReady · Team Dry Run</span>
+          <span>Data stays in this browser tab and is cleared when the tab closes.</span>
         </div>
       </footer>}
     </div>

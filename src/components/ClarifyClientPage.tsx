@@ -179,20 +179,20 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
 
   if (!decoded) {
     return (
-      <section className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p role="status" className="text-sm text-slate-600">Opening questions…</p>
+      <section className="mx-auto max-w-xl rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">Opening questions…</p>
       </section>
     );
   }
 
   if (!decoded.ok) {
     return (
-      <section aria-label="Clarification link problem" className="mx-auto max-w-xl space-y-4 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex items-start gap-2.5 text-amber-900">
-          <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+      <section aria-label="Clarification link problem" className="mx-auto max-w-xl space-y-4 rounded-lg border border-amber-200 bg-white p-5 dark:border-amber-800/70 dark:bg-zinc-900 sm:p-6">
+        <div className="flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
+          <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" />
           <div className="space-y-1">
             <h1 className="text-base font-semibold">Cannot open this clarification link</h1>
-            <p className="text-sm text-slate-700">{decoded.message}</p>
+            <p className="text-sm text-zinc-700 dark:text-zinc-300">{decoded.message}</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -200,7 +200,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
             <button
               type="button"
               onClick={() => setAllowExpired(true)}
-              className="min-h-[44px] rounded-lg border border-indigo-600 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+              className="min-h-[44px] rounded-lg border border-indigo-600 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-400 dark:bg-zinc-900 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
             >
               {t.openAnywayBtn}
             </button>
@@ -208,7 +208,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
           <button
             type="button"
             onClick={onExitToApp}
-            className="min-h-[44px] rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="min-h-[44px] rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 dark:hover:bg-indigo-500"
           >
             {t.goHomeBtn}
           </button>
@@ -219,15 +219,15 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
 
   if (decoded.payload.kind === 'reply') {
     return (
-      <section aria-label={t.replyNoticeHeading} className="mx-auto max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h1 className="text-lg font-semibold text-slate-900">{t.replyNoticeHeading}</h1>
-        <p className="text-sm text-slate-700">{t.replyNoticeBody}</p>
+      <section aria-label={t.replyNoticeHeading} className="mx-auto max-w-xl space-y-4 rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{t.replyNoticeHeading}</h1>
+        <p className="text-sm text-zinc-700 dark:text-zinc-300">{t.replyNoticeBody}</p>
         <div className="flex flex-wrap gap-2">
           <CopyButton label={t.copyReplyBtn} variant="primary" getText={() => window.location.href} />
           <button
             type="button"
             onClick={onExitToApp}
-            className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             {t.goHomeBtn}
           </button>
@@ -281,35 +281,35 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
 
   return (
     <section aria-label={ask.projectTitle || t.titleFallback} className="mx-auto max-w-xl space-y-4">
-      <div className="rounded-lg border border-zinc-200 bg-white p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
+      <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3 dark:border-zinc-800">
           <div>
-            <h1 className="text-lg font-semibold text-zinc-900">{ask.projectTitle || t.titleFallback}</h1>
-            <p className="text-xs font-medium text-indigo-700">{t.progress(answeredCount, total)}</p>
+            <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{ask.projectTitle || t.titleFallback}</h1>
+            <p className="text-xs font-medium text-indigo-700 dark:text-indigo-400">{t.progress(answeredCount, total)}</p>
           </div>
-          <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700">
+          <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
             {t.stepOf(Math.min(step + 1, total), total)}
           </span>
         </div>
 
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-          <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${progressPct}%` }} />
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+          <div className="h-full rounded-full bg-indigo-600 transition-all dark:bg-indigo-500" style={{ width: `${progressPct}%` }} />
         </div>
 
         {ask.original && (
-          <details className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700">
-            <summary className="cursor-pointer font-medium text-zinc-800">{t.originalToggle}</summary>
+          <details className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
+            <summary className="cursor-pointer font-medium text-zinc-800 dark:text-zinc-200">{t.originalToggle}</summary>
             <p className="mt-2 whitespace-pre-wrap leading-5">{ask.original}</p>
           </details>
         )}
 
         {replyUrl ? (
-          <div className="mt-4 space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-            <div className="flex items-start gap-2.5 text-emerald-950">
-              <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+          <div className="mt-4 space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800/70 dark:bg-emerald-950/60">
+            <div className="flex items-start gap-2.5 text-emerald-950 dark:text-emerald-200">
+              <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
               <div>
                 <h2 className="text-base font-semibold">{t.readyHeading}</h2>
-                <p className="mt-0.5 text-xs text-emerald-900">{t.readyDesc}</p>
+                <p className="mt-0.5 text-xs text-emerald-900 dark:text-emerald-300">{t.readyDesc}</p>
               </div>
             </div>
 
@@ -318,14 +318,14 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
               <button
                 type="button"
                 onClick={shareOnWhatsApp}
-                className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 {t.whatsappReplyBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setReplyUrl(null)}
-                className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 {t.editAnswersBtn}
               </button>
@@ -333,13 +333,13 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
           </div>
         ) : (
           <div className="mt-4 space-y-4">
-            <p dir="auto" className="text-lg font-semibold leading-snug text-zinc-900">
+            <p dir="auto" className="text-lg font-semibold leading-snug text-zinc-900 dark:text-zinc-100">
               {current.text}
             </p>
 
             {current.options && current.options.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-zinc-600">{t.suggestedTitle}</p>
+                <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">{t.suggestedTitle}</p>
                 <div className="grid gap-2">
                   {current.options.map((opt) => (
                     <button
@@ -351,10 +351,10 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                         setAnswers((prev) => ({ ...prev, [current.id]: opt }));
                       }}
                       aria-pressed={currentVal === opt}
-                      className={`min-h-[44px] rounded-lg border px-4 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                      className={`min-h-[44px] rounded-lg border px-4 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
                         currentVal === opt
                           ? 'border-indigo-600 bg-indigo-600 text-white'
-                          : 'border-zinc-200 bg-white text-zinc-800 hover:border-indigo-300 hover:bg-indigo-50'
+                          : 'border-zinc-200 bg-white text-zinc-800 hover:border-indigo-300 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/60'
                       }`}
                     >
                       {opt}
@@ -365,10 +365,10 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor={`client-q-${current.id}`} className="block text-xs font-medium text-zinc-700">
+              <label htmlFor={`client-q-${current.id}`} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 {t.answerLabel}
               </label>
-              <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600">
+              <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
                 <textarea
                   ref={inputRef}
                   id={`client-q-${current.id}`}
@@ -381,9 +381,9 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                     setAnswers((prev) => ({ ...prev, [current.id]: e.target.value }));
                   }}
                   placeholder={t.answerPlaceholder}
-                  className="block w-full resize-y bg-transparent p-3 pb-1.5 text-base text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+                  className="block w-full resize-y bg-transparent p-3 pb-1.5 text-base text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
                 />
-                <div className="border-t border-zinc-100 bg-zinc-50/50 px-2.5 py-1.5">
+                <div className="border-t border-zinc-100 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/80">
                   <MicButton
                     targetRef={inputRef}
                     value={currentVal}
@@ -401,8 +401,8 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
             </div>
 
             {notice && (
-              <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200">
+                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
                 <span>{notice}</span>
               </p>
             )}
@@ -413,7 +413,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                   <button
                     type="button"
                     onClick={() => setStep((s) => Math.max(0, s - 1))}
-                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     {t.prevBtn}
                   </button>
@@ -422,7 +422,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                   <button
                     type="button"
                     onClick={() => setStep((s) => Math.min(total - 1, s + 1))}
-                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     {t.skipBtn}
                   </button>
@@ -433,7 +433,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                 <button
                   type="button"
                   onClick={() => setStep((s) => Math.min(total - 1, s + 1))}
-                  className="min-h-[44px] rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                  className="min-h-[44px] rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700 dark:hover:bg-indigo-500"
                 >
                   {t.nextBtn}
                 </button>
@@ -442,7 +442,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                   type="button"
                   disabled={replyBusy}
                   onClick={() => void createReply()}
-                  className="min-h-[44px] rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="min-h-[44px] rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 dark:hover:bg-indigo-500"
                 >
                   {replyBusy ? t.creatingReply : t.createReplyBtn}
                 </button>
@@ -454,7 +454,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                 type="button"
                 disabled={replyBusy}
                 onClick={() => void createReply()}
-                className="w-full min-h-[44px] rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100"
+                className="w-full min-h-[44px] rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-900/60"
               >
                 {t.finishBtn}
               </button>

@@ -7,23 +7,23 @@ import { MicButton } from './MicButton';
 function StatusBadge({ kind }: { kind: 'confirmed' | 'unclear' | 'missing' }) {
   if (kind === 'confirmed') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
-        <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600" />
+      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+        <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
         <span>Confirmed</span>
       </span>
     );
   }
   if (kind === 'unclear') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
-        <QuestionCircleIcon className="h-3.5 w-3.5 text-amber-600" />
+      <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+        <QuestionCircleIcon className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
         <span>Unclear</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700">
-      <MinusCircleIcon className="h-3.5 w-3.5 text-zinc-500" />
+    <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+      <MinusCircleIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
       <span>Missing</span>
     </span>
   );
@@ -45,7 +45,7 @@ function AnswerBox({
 
   return (
     <form
-      className="mt-3 border-t border-zinc-200 pt-3"
+      className="mt-3 border-t border-zinc-200 pt-3 dark:border-zinc-800"
       onSubmit={(e) => {
         e.preventDefault();
         if (isNonAnswer(value)) {
@@ -58,9 +58,9 @@ function AnswerBox({
         setHint(null);
       }}
     >
-      <label htmlFor={id} className="block text-xs font-medium text-zinc-700">{label}</label>
+      <label htmlFor={id} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">{label}</label>
       <div className="mt-2 space-y-2">
-        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600">
+        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
           <textarea
             ref={boxRef}
             id={id}
@@ -69,9 +69,9 @@ function AnswerBox({
             value={value}
             onChange={(e) => { setValue(e.target.value); setDictated(false); setHint(null); }}
             placeholder="Type the client's answer…"
-            className="block w-full resize-y bg-transparent px-3 pt-2.5 pb-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+            className="block w-full resize-y bg-transparent px-3 pt-2.5 pb-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
           />
-          <div className="border-t border-zinc-100 bg-zinc-50/50 px-2.5 py-1.5">
+          <div className="border-t border-zinc-100 bg-zinc-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/80">
             <MicButton
               targetRef={boxRef}
               value={value}
@@ -85,14 +85,14 @@ function AnswerBox({
         <button
           type="submit"
           disabled={!value.trim()}
-          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-45"
+          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-indigo-500 dark:focus-visible:outline-indigo-400"
         >
           Use answer
         </button>
       </div>
       {hint && (
-        <p role="status" className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
-          <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+        <p role="status" className="mt-2 flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+          <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
           <span>{hint}</span>
         </p>
       )}
@@ -150,21 +150,21 @@ export function ReviewPanel({
   const progress = total > 0 ? Math.round(((safeIndex + 1) / total) * 100) : 0;
 
   return (
-    <section aria-labelledby="review-heading" className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4">
+    <section aria-labelledby="review-heading" className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
         <div>
-          <h2 id="review-heading" className="text-base font-semibold text-zinc-900 sm:text-lg">Review requirements</h2>
+          <h2 id="review-heading" className="text-base font-semibold text-zinc-900 dark:text-zinc-100 sm:text-lg">Review requirements</h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800">
-              <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600" />
+            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Confirmed {view.confirmed.length}</span>
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
-              <QuestionCircleIcon className="h-3.5 w-3.5 text-amber-600" />
+            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+              <QuestionCircleIcon className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
               <span>Unclear {view.unclear.length}</span>
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700">
-              <MinusCircleIcon className="h-3.5 w-3.5 text-zinc-500" />
+            <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+              <MinusCircleIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
               <span>Missing {view.missing.length}</span>
             </span>
           </div>
@@ -173,7 +173,7 @@ export function ReviewPanel({
           <button
             type="button"
             onClick={onUndo}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
           >
             <UndoIcon className="h-3.5 w-3.5" />
             <span>Undo last answer</span>
@@ -182,12 +182,12 @@ export function ReviewPanel({
       </div>
 
       {total === 0 ? (
-        <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4">
-          <p className="text-sm text-zinc-600">Nothing to review for this request.</p>
+        <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Nothing to review for this request.</p>
           <button
             type="button"
             onClick={onFinish}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-500"
           >
             Next
           </button>
@@ -195,26 +195,26 @@ export function ReviewPanel({
       ) : (
         <>
           <div>
-            <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+            <div className="flex items-center justify-between text-xs font-medium text-zinc-600 dark:text-zinc-400">
               <span>
                 Item {safeIndex + 1} of {total}
               </span>
               <span>{progress}%</span>
             </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-              <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+              <div className="h-full rounded-full bg-indigo-600 transition-all dark:bg-indigo-500" style={{ width: `${progress}%` }} />
             </div>
           </div>
 
           <section
             key={entry.key}
             aria-label="Review item"
-            className={`rounded-lg border bg-zinc-50/60 p-4 [overflow-wrap:anywhere] ${
+            className={`rounded-lg border bg-zinc-50 p-4 [overflow-wrap:anywhere] dark:bg-zinc-950/60 ${
               entry.kind === 'missing'
-                ? 'border-dashed border-zinc-300'
+                ? 'border-dashed border-zinc-300 dark:border-zinc-700'
                 : entry.item.id === activeId
-                  ? 'border-indigo-300'
-                  : 'border-zinc-200'
+                  ? 'border-indigo-300 dark:border-indigo-700'
+                  : 'border-zinc-200 dark:border-zinc-800'
             }`}
           >
             {entry.kind === 'item' ? (
@@ -222,8 +222,8 @@ export function ReviewPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge kind={entry.item.label} />
                 </div>
-                <p className="mt-2 text-base font-medium text-zinc-900">{entry.item.claim}</p>
-                <div className="mt-1.5 text-xs text-zinc-600">
+                <p className="mt-2 text-base font-medium text-zinc-900 dark:text-zinc-100">{entry.item.claim}</p>
+                <div className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400">
                   {entry.item.source === 'client_answer'
                     ? 'Client answer (entered by you)'
                     : entry.item.quote
@@ -231,11 +231,11 @@ export function ReviewPanel({
                       : 'No direct quote'}
                 </div>
                 {entry.item.demotedReason && (
-                  <div className="mt-1 text-xs font-medium text-amber-800">Moved to Unclear: {entry.item.demotedReason}</div>
+                  <div className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300">Moved to Unclear: {entry.item.demotedReason}</div>
                 )}
                 {entry.item.label === 'unclear' && entry.item.question && (
                   <>
-                    <p className="mt-2 text-sm text-zinc-700">Ask: {entry.item.question}</p>
+                    <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">Ask: {entry.item.question}</p>
                     <AnswerBox
                       id={`answer-item-${entry.item.id}`}
                       label="The client's answer"
@@ -249,8 +249,8 @@ export function ReviewPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge kind="missing" />
                 </div>
-                <p className="mt-2 text-base font-medium text-zinc-900">{entry.missing.label}</p>
-                <p className="mt-1.5 text-sm text-zinc-700">Ask: {entry.missing.question}</p>
+                <p className="mt-2 text-base font-medium text-zinc-900 dark:text-zinc-100">{entry.missing.label}</p>
+                <p className="mt-1.5 text-sm text-zinc-700 dark:text-zinc-300">Ask: {entry.missing.question}</p>
                 <AnswerBox
                   id={`answer-decision-${entry.missing.decisionId}`}
                   label="The client's answer"
@@ -265,7 +265,7 @@ export function ReviewPanel({
               type="button"
               disabled={safeIndex === 0}
               onClick={() => setIndex(safeIndex - 1)}
-              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
             >
               ← Previous
             </button>
@@ -273,7 +273,7 @@ export function ReviewPanel({
               <button
                 type="button"
                 onClick={() => setIndex(safeIndex + 1)}
-                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-500"
               >
                 Next
               </button>
@@ -281,7 +281,7 @@ export function ReviewPanel({
               <button
                 type="button"
                 onClick={onFinish}
-                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-500"
               >
                 Next
               </button>

@@ -15,6 +15,10 @@ const CRITICAL_SHELL_CSS = `
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  html.dark body {
+    background-color: #09090b;
+    color: #f4f4f5;
+  }
   h1 { margin: 0; font-size: inherit; font-weight: inherit; }
   img, svg { display: block; vertical-align: middle; }
   button {

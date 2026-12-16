@@ -66,14 +66,14 @@ export function CopyButton({
 
   const base =
     variant === 'primary'
-      ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
-      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50';
+      ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700 dark:hover:bg-indigo-500'
+      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:border-zinc-700 dark:hover:bg-zinc-800';
 
   const statusStyle =
     status === 'copied'
-      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800'
       : status === 'error'
-        ? 'bg-red-50 text-red-800 border-red-300'
+        ? 'bg-red-50 text-red-800 border-red-300 dark:bg-red-950/70 dark:text-red-300 dark:border-red-800'
         : base;
 
   return (

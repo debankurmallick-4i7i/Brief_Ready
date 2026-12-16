@@ -73,3 +73,20 @@ export function CloseIcon({ className = 'h-4 w-4' }: { className?: string }) {
     </svg>
   );
 }
+
+export function SunIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+      <circle cx="10" cy="10" r="3.5" />
+      <path d="M10 2v1.75M10 16.25V18M3.75 10H2M18 10h-1.75M4.4 4.4l1.25 1.25M14.35 14.35l1.25 1.25M15.6 4.4l-1.25 1.25M5.65 14.35 4.4 15.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+      <path d="M16.25 12.15A6.5 6.5 0 0 1 7.85 3.75 6.5 6.5 0 1 0 16.25 12.15Z" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

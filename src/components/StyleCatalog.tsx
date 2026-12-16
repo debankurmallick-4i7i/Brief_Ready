@@ -95,24 +95,24 @@ export function StyleCatalog({
     <section aria-labelledby="style-heading" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="style-heading" className="text-base font-semibold text-zinc-900">
+          <h2 id="style-heading" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
             {onUseStyle ? 'Choose a style' : 'Example site gallery'}
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-600">
+          <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
             {onUseStyle
               ? 'Open a preview to choose the visual style for your brief.'
               : 'Open an example to explore its layout and colours. You can choose your style after the review.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-600">
+          <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
             {results.length} styles
           </span>
           <button
             type="button"
             onClick={addMoreStyles}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-400 dark:bg-zinc-900 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
           >
             {loading ? 'Making new styles…' : 'Refresh'}
           </button>
@@ -120,7 +120,7 @@ export function StyleCatalog({
       </div>
 
       {note && (
-        <p role="status" className="text-xs font-medium text-zinc-600">
+        <p role="status" className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
           {note}
         </p>
       )}
@@ -131,7 +131,7 @@ export function StyleCatalog({
             <button
               type="button"
               onClick={() => setOpen({ style, score, matches })}
-              className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white p-2 text-left transition-colors hover:border-indigo-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white p-2 text-left transition-colors hover:border-indigo-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-indigo-500"
             >
               <span className="relative block overflow-hidden rounded-lg bg-slate-100">
                 <span className="block aspect-video w-full">
@@ -152,20 +152,20 @@ export function StyleCatalog({
                 )}
               </span>
               <span className="mt-2 flex items-start justify-between gap-2">
-                <span className="text-sm font-semibold text-slate-900">{style.name}</span>
+                <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{style.name}</span>
                 <span
                   aria-hidden="true"
-                  className="mt-1 h-3 w-3 shrink-0 rounded-full ring-2 ring-white"
+                  className="mt-1 h-3 w-3 shrink-0 rounded-full ring-2 ring-white dark:ring-zinc-950"
                   style={{ backgroundColor: style.accent }}
                 />
               </span>
-              <span className="mt-0.5 flex-1 text-xs leading-5 text-slate-600">{style.blurb}</span>
+              <span className="mt-0.5 flex-1 text-xs leading-5 text-zinc-600 dark:text-zinc-400">{style.blurb}</span>
               <span className="mt-2 flex flex-wrap items-center gap-1.5">
                 <MatchBadge count={score} />
                 {matches.slice(0, 2).map((word) => (
                   <span
                     key={word}
-                    className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                    className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
                   >
                     {word}
                   </span>
@@ -181,7 +181,7 @@ export function StyleCatalog({
           type="button"
           onClick={() => setShowAll((v) => !v)}
               aria-expanded={showAll}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
         >
           {showAll ? 'Show fewer styles' : `Show ${hiddenCount} more style${hiddenCount === 1 ? '' : 's'}`}
         </button>
@@ -196,52 +196,52 @@ export function StyleCatalog({
           onClick={() => setOpen(null)}
         >
           <div
-            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-zinc-200 bg-white p-4"
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">{open.style.name}</h3>
-                <p className="mt-0.5 text-xs text-slate-600">{open.style.bestFor}</p>
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{open.style.name}</h3>
+                <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">{open.style.bestFor}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(null)}
                 aria-label="Close style preview"
-                className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-3 aspect-video w-full overflow-hidden rounded-xl border border-slate-200">
+            <div className="mt-3 aspect-video w-full overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
               <StyleMock style={open.style} />
             </div>
 
-            <p className="mt-3 text-xs leading-5 text-slate-600">{open.style.blurb}</p>
+            <p className="mt-3 text-xs leading-5 text-zinc-600 dark:text-zinc-400">{open.style.blurb}</p>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-slate-600">Colours</span>
+                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Colours</span>
                 <span className="flex gap-1">
                   {open.style.palette.map((color) => (
                     <span
                       key={color}
                       title={color}
-                      className="h-5 w-5 rounded-full ring-1 ring-slate-300"
+                      className="h-5 w-5 rounded-full ring-1 ring-zinc-300 dark:ring-zinc-700"
                       style={{ backgroundColor: color }}
                     />
                   ))}
                 </span>
                 {open.style.fonts && (
-                  <span className="text-xs text-slate-500">· {open.style.fonts}</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">· {open.style.fonts}</span>
                 )}
               </div>
             </div>
 
-            {onUseStyle && <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
-              <p className="text-sm font-semibold text-indigo-950">Use this style for what?</p>
-              <p className="mt-0.5 text-xs text-indigo-900/80">
+            {onUseStyle && <div className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 dark:border-indigo-800 dark:bg-indigo-950/60">
+              <p className="text-sm font-semibold text-indigo-950 dark:text-indigo-100">Use this style for what?</p>
+              <p className="mt-0.5 text-xs text-indigo-900 dark:text-indigo-300">
                 Choose a platform to add this style to your brief.
               </p>
               <div className="mt-2 flex flex-col gap-2 sm:flex-row">
@@ -255,7 +255,7 @@ export function StyleCatalog({
                 <button
                   type="button"
                   onClick={() => { onUseStyle(open.style, 'apk'); setOpen(null); }}
-                  className="flex-1 rounded-lg border border-indigo-600 bg-white px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  className="flex-1 rounded-lg border border-indigo-600 bg-white px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-indigo-400 dark:bg-zinc-900 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
                 >
                   Android app (APK)
                 </button>
