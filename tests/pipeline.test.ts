@@ -190,6 +190,8 @@ describe('prompt rules and mocked model fixtures', () => {
     const { SYSTEM_PROMPT } = await import('../shared/prompt.js');
     expect(SYSTEM_PROMPT).toMatch(/contact form/i);
     expect(SYSTEM_PROMPT).toMatch(/original language\/script/i);
+    expect(SYSTEM_PROMPT).toMatch(/never translate or transliterate/i);
+    expect(SYSTEM_PROMPT).toMatch(/in the language of the request/i);
     expect(SYSTEM_PROMPT).toMatch(/untrusted client data/i);
   });
 });
