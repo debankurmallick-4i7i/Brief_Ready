@@ -34,6 +34,8 @@ export interface QuestionsPanelProps {
   mergeBusy?: boolean;
   mergeFeedback?: MergeFeedback | null;
   onMergeReplyLink?: (rawInput: string, allowExpired?: boolean) => Promise<void> | void;
+  initialStep?: number;
+  onStepChange?: (step: number) => void;
 }
 
 /** The client questions, one at a time: read, pick an option or write, then go to the next. */
@@ -54,8 +56,10 @@ export function QuestionsPanel({
   mergeBusy = false,
   mergeFeedback = null,
   onMergeReplyLink,
+  initialStep = 0,
+  onStepChange,
 }: QuestionsPanelProps) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [draft, setDraft] = useState('');
   const [dictated, setDictated] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -95,8 +99,12 @@ export function QuestionsPanel({
   const current: Question | undefined = questions[index];
 
   useEffect(() => {
-    setStep((s) => Math.min(s, Math.max(0, questions.length - 1)));
-  }, [questions.length]);
+    setStep((s) => {
+      const clamped = Math.min(s, Math.max(0, questions.length - 1));
+      if (clamped !== s) onStepChange?.(clamped);
+      return clamped;
+    });
+  }, [questions.length, onStepChange]);
 
   useEffect(() => {
     if (!focusQuestionId) return;
@@ -104,8 +112,9 @@ export function QuestionsPanel({
     if (idx >= 0) {
       setFinished(false);
       setStep(idx);
+      onStepChange?.(idx);
     }
-  }, [focusQuestionId, questions]);
+  }, [focusQuestionId, questions, onStepChange]);
 
   function moveTo(next: number) {
     setDraft('');
@@ -117,6 +126,7 @@ export function QuestionsPanel({
     }
     setFinished(false);
     setStep(next);
+    onStepChange?.(next);
   }
 
   function submitAnswer(q: Question) {

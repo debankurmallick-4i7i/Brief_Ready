@@ -9,6 +9,7 @@ import type { MergeFeedback } from './components/QuestionsPanel';
 import { RequestInput } from './components/RequestInput';
 import { AlertIcon, CheckCircleIcon, MoonIcon, SunIcon } from './components/Icons';
 import { applyThemeToDocument, resolveTheme, subscribeToDeviceTheme, toggleTheme, type ThemeMode } from './lib/theme';
+import { clearSession, loadSession, saveSession, SESSION_VERSION, shouldPersistSession, type SavedSession } from './lib/session';
 import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
 
@@ -58,38 +59,31 @@ function formatStatusNotice(notice: string | null | undefined): string | null {
 
 type ResultTab = 'questions' | 'review' | 'brief';
 const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
-const DRAFT_KEY = 'briefready:draft';
-
-function loadDraft(): string {
-  try {
-    return sessionStorage.getItem(DRAFT_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
 
 export default function App() {
+  const [initialSession] = useState<SavedSession | null>(() => loadSession());
   const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme());
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
   useEffect(() => subscribeToDeviceTheme(setTheme), []);
 
-  const [draftText, setDraftText] = useState<string>(loadDraft);
+  const [draftText, setDraftText] = useState<string>(() => initialSession?.draftText ?? '');
   const [images, setImages] = useState<ImageAttachment[]>([]);
-  const [state, setState] = useState<AnalysisState | null>(null);
-  const [history, setHistory] = useState<AnalysisState[]>([]);
+  const [state, setState] = useState<AnalysisState | null>(() => initialSession?.state ?? null);
+  const [history, setHistory] = useState<AnalysisState[]>(() => initialSession?.history ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<ResultTab>('questions');
+  const [activeId, setActiveId] = useState<string | null>(() => initialSession?.activeId ?? null);
+  const [activeTab, setActiveTab] = useState<ResultTab>(() => initialSession?.activeTab ?? 'questions');
+  const [questionStep, setQuestionStep] = useState<number>(() => initialSession?.questionStep ?? 0);
   const [tabDirection, setTabDirection] = useState<'forward' | 'back'>('forward');
-  const [manualEdits, setManualEdits] = useState<Record<string, string[]>>({});
-  const [staleEditedIds, setStaleEditedIds] = useState<Set<string>>(() => new Set());
+  const [manualEdits, setManualEdits] = useState<Record<string, string[]>>(() => initialSession?.manualEdits ?? {});
+  const [staleEditedIds, setStaleEditedIds] = useState<Set<string>>(() => new Set(initialSession?.staleEditedIds ?? []));
   const [confirmingNew, setConfirmingNew] = useState(false);
-  const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(null);
-  const [styleNotes, setStyleNotes] = useState('');
-  const [browsingStyles, setBrowsingStyles] = useState(true);
+  const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(() => initialSession?.chosen ?? null);
+  const [styleNotes, setStyleNotes] = useState(() => initialSession?.styleNotes ?? '');
+  const [browsingStyles, setBrowsingStyles] = useState(() => initialSession?.browsingStyles ?? true);
   const styleNext = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (chosen && !browsingStyles) {
@@ -97,9 +91,9 @@ export default function App() {
       styleNext.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [chosen, browsingStyles]);
-  const [intake, setIntake] = useState<'intro' | 'request' | 'styles' | 'about'>('intro');
-  const [about, setAbout] = useState<AboutInfo>(() => createInitialAboutInfo(''));
-  const [aboutTouched, setAboutTouched] = useState(false);
+  const [intake, setIntake] = useState<'intro' | 'request' | 'styles' | 'about'>(() => initialSession?.intake ?? 'intro');
+  const [about, setAbout] = useState<AboutInfo>(() => initialSession?.about ?? createInitialAboutInfo(''));
+  const [aboutTouched, setAboutTouched] = useState(() => initialSession?.aboutTouched ?? false);
   const [imageWorking, setImageWorking] = useState(false);
   const revealIntake = useCallback(() => {
     setIntake('request');
@@ -123,34 +117,50 @@ export default function App() {
       window.clearTimeout(preloadTimer);
     };
   }, [intake, revealIntake]);
-  const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>({});
-  const [questionRound, setQuestionRound] = useState<Question[]>([]);
-  const [writtenBrief, setWrittenBrief] = useState<WrittenBrief | null>(null);
-  const [writtenBriefText, setWrittenBriefText] = useState('');
+  const [answerOptions, setAnswerOptions] = useState<Record<string, string[]>>(() => initialSession?.answerOptions ?? {});
+  const [questionRound, setQuestionRound] = useState<Question[]>(() => initialSession?.questionRound ?? []);
+  const [writtenBrief, setWrittenBrief] = useState<WrittenBrief | null>(() => initialSession?.writtenBrief ?? null);
+  const [writtenBriefText, setWrittenBriefText] = useState(() => initialSession?.writtenBriefText ?? '');
   const [writtenBriefBusy, setWrittenBriefBusy] = useState(false);
-  const [writtenBriefEdited, setWrittenBriefEdited] = useState(false);
-  const [writtenBriefKey, setWrittenBriefKey] = useState<string | null>(null);
+  const [writtenBriefEdited, setWrittenBriefEdited] = useState(() => initialSession?.writtenBriefEdited ?? false);
+  const [writtenBriefKey, setWrittenBriefKey] = useState<string | null>(() => initialSession?.writtenBriefKey ?? null);
   const briefGenId = useRef(0);
   const [resultsHelpers, setResultsHelpers] = useState<ResultsHelpers | null>(null);
-  const [outputLang, setOutputLang] = useState<OutputLang>('en');
-  const [hourlyRate, setHourlyRate] = useState('');
-  const [hoursPerWeek, setHoursPerWeek] = useState('');
-  const [includeRealityInBrief, setIncludeRealityInBrief] = useState(false);
+  const [outputLang, setOutputLang] = useState<OutputLang>(() => initialSession?.outputLang ?? 'en');
+  const [hourlyRate, setHourlyRate] = useState(() => initialSession?.hourlyRate ?? '');
+  const [hoursPerWeek, setHoursPerWeek] = useState(() => initialSession?.hoursPerWeek ?? '');
+  const [includeRealityInBrief, setIncludeRealityInBrief] = useState(() => initialSession?.includeRealityInBrief ?? false);
   const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null);
   const [clarifyHash, setClarifyHash] = useState<string | null>(() =>
     typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? window.location.hash : null,
+  );
+  const [clarifyKind, setClarifyKind] = useState<'checking' | 'ask' | 'reply' | 'other'>(() =>
+    typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? 'checking' : 'other',
   );
   const [mergeBusy, setMergeBusy] = useState(false);
   const mergeBusyRef = useRef(false);
   const [mergeFeedback, setMergeFeedback] = useState<MergeFeedback | null>(null);
 
   useEffect(() => {
+    if (!state || resultsHelpers) return;
+    let cancelled = false;
+    void loadResultsHelpers().then((helpers) => {
+      if (!cancelled) setResultsHelpers(helpers);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state, resultsHelpers]);
+
+  useEffect(() => {
     const syncHash = () => {
       if (typeof window === 'undefined') return;
       if (/(?:^|[#?&])c=/.test(window.location.hash)) {
         setClarifyHash(window.location.hash);
+        setClarifyKind('checking');
       } else {
         setClarifyHash(null);
+        setClarifyKind('other');
       }
     };
     window.addEventListener('hashchange', syncHash);
@@ -158,12 +168,67 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem(DRAFT_KEY, draftText);
-    } catch {
-      /* sessionStorage unavailable */
+    // Never overwrite or erase the developer's saved brief while viewing a #c= clarify link.
+    if (!shouldPersistSession(clarifyHash)) return;
+    if (!state && !draftText && !chosen && !styleNotes.trim() && !aboutTouched) {
+      if (intake === 'intro') return;
+      clearSession();
+      return;
     }
-  }, [draftText]);
+    saveSession({
+      v: SESSION_VERSION,
+      intake: intake === 'intro' ? 'request' : intake,
+      draftText,
+      state,
+      history,
+      activeTab,
+      activeId,
+      questionStep,
+      questionRound,
+      manualEdits,
+      staleEditedIds: [...staleEditedIds],
+      answerOptions,
+      chosen,
+      styleNotes,
+      browsingStyles,
+      about,
+      aboutTouched,
+      outputLang,
+      hourlyRate,
+      hoursPerWeek,
+      includeRealityInBrief,
+      writtenBrief,
+      writtenBriefText,
+      writtenBriefEdited,
+      writtenBriefKey,
+    });
+  }, [
+    clarifyHash,
+    intake,
+    draftText,
+    state,
+    history,
+    activeTab,
+    activeId,
+    questionStep,
+    questionRound,
+    manualEdits,
+    staleEditedIds,
+    answerOptions,
+    chosen,
+    styleNotes,
+    browsingStyles,
+    about,
+    aboutTouched,
+    outputLang,
+    hourlyRate,
+    hoursPerWeek,
+    includeRealityInBrief,
+    writtenBrief,
+    writtenBriefText,
+    writtenBriefEdited,
+    writtenBriefKey,
+  ]);
 
   const designRefImages = useMemo(
     () => images.filter((img) => img.role === 'design_reference'),
@@ -367,6 +432,7 @@ export default function App() {
       setHistory([]);
       setActiveId(null);
       setActiveTab('questions');
+      setQuestionStep(0);
       setTabDirection('forward');
       setManualEdits({});
       setStaleEditedIds(new Set());
@@ -482,19 +548,30 @@ export default function App() {
     [state, view, resultsHelpers, outputLang, editedIds],
   );
 
-  // Auto-detect and merge a reply #c= link opened while a brief review session is already open.
+  // Inspect #c= links: auto-merge a reply into an open brief, or isolate client ask views without touching saved briefs.
   useEffect(() => {
-    if (!clarifyHash || !state || !resultsHelpers) return;
+    if (!clarifyHash) {
+      setClarifyKind('other');
+      return;
+    }
     let cancelled = false;
-    void resultsHelpers.decodeClarifyLink(clarifyHash, { allowExpired: true }).then((res) => {
+    void import('../shared/clarifyLink').then(({ decodeClarifyLink }) =>
+      decodeClarifyLink(clarifyHash, { allowExpired: true }),
+    ).then((res) => {
       if (cancelled) return;
-      if (res.ok && res.payload.kind === 'reply') {
+      if (res.ok && res.payload.kind === 'reply' && state) {
+        if (!resultsHelpers) return;
+        setClarifyKind('reply');
         if (typeof window !== 'undefined' && window.location.hash) {
           window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
         }
         setClarifyHash(null);
         setActiveTab('questions');
         void handleMergeReplyLink(clarifyHash);
+      } else if (res.ok && res.payload.kind === 'ask') {
+        setClarifyKind('ask');
+      } else {
+        setClarifyKind('other');
       }
     });
     return () => {
@@ -536,18 +613,22 @@ export default function App() {
   }
 
   function confirmResetToNewRequest() {
+    clearSession();
     setAnswerOptions({});
     setQuestionRound([]);
+    setQuestionStep(0);
     setDraftText('');
     setImages([]);
     setState(null);
     setHistory([]);
     setActiveId(null);
+    setActiveTab('questions');
     setManualEdits({});
     setStaleEditedIds(new Set());
     setConfirmingNew(false);
     setChosen(null);
     setStyleNotes('');
+    setBrowsingStyles(true);
     setAbout(createInitialAboutInfo(''));
     setAboutTouched(false);
     setOutputLang('en');
@@ -585,7 +666,9 @@ export default function App() {
 
   const reviewCount = view ? view.confirmed.length + view.unclear.length + view.missing.length : 0;
 
-  const scene = clarifyHash && !state ? 'clarify' : state && view ? 'results' : intake;
+  const waitingReplyCheck = Boolean(clarifyHash && state && clarifyKind === 'checking');
+  const showingClarify = Boolean(clarifyHash) && !waitingReplyCheck && !(state && clarifyKind === 'reply');
+  const scene = showingClarify ? 'clarify' : state && view ? 'results' : state || waitingReplyCheck ? 'loading' : intake;
   useEffect(() => { window.scrollTo(0, 0); }, [scene, activeTab]);
 
   const tabs: { id: ResultTab; label: string; count: number }[] = view
@@ -675,9 +758,11 @@ export default function App() {
                 window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
               }
               setClarifyHash(null);
-              setIntake('request');
+              if (!state) setIntake('request');
             }}
           />
+        ) : scene === 'loading' ? (
+          <StageFallback />
         ) : scene === 'intro' ? (
           <section className="brand-intro relative" aria-label="BriefReady">
             <img src="/favicon.svg" alt="" /><h1 aria-label="BriefReady"><span>Brief</span><span>Ready</span></h1>
@@ -835,6 +920,8 @@ export default function App() {
                       onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                       optionsFor={answerOptionsFor}
                       focusQuestionId={focusQuestionId}
+                      initialStep={questionStep}
+                      onStepChange={setQuestionStep}
                       askId={askId}
                       projectType={state.projectType}
                       outputLang={outputLang}
