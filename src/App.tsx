@@ -20,6 +20,7 @@ const loadQuestionsPanel = () => import('./components/QuestionsPanel').then((m) 
 const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ default: m.ReviewPanel }));
 const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
 const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
+const loadMicButton = () => import('./components/MicButton');
 const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.resultsHelpers);
 
 const StyleCatalog = lazy(loadStyleCatalog);
@@ -71,6 +72,7 @@ export default function App() {
   const [confirmingNew, setConfirmingNew] = useState(false);
   const [shatter, setShatter] = useState(0);
   const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(null);
+  const [styleNotes, setStyleNotes] = useState('');
   const [browsingStyles, setBrowsingStyles] = useState(true);
   const styleNext = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -98,6 +100,7 @@ export default function App() {
       void loadReviewPanel();
       void loadOriginalPanel();
       void loadBriefEditor();
+      void loadMicButton();
     }, 350);
     return () => {
       window.clearTimeout(timer);
@@ -157,21 +160,28 @@ export default function App() {
   const editedIds = useMemo(() => new Set(Object.keys(manualEdits)), [manualEdits]);
   const sections = useMemo(() => {
     const generated = [...(view?.brief.sections ?? [])];
-    if (chosen) {
-      const platformName = chosen.platform === 'apk' ? 'Android app (APK)' : 'Website';
-      generated.push({
-        id: 'style',
-        title: 'Visual style chosen',
-        lines: [
+    if (chosen || styleNotes.trim()) {
+      const styleLines: string[] = [];
+      if (chosen) {
+        const platformName = chosen.platform === 'apk' ? 'Android app (APK)' : 'Website';
+        styleLines.push(
           `Style: ${chosen.style.name}`,
           `Build as: ${platformName}`,
           `Colours: ${chosen.style.palette.join(', ')}`,
           ...(chosen.style.fonts ? [`Fonts: ${chosen.style.fonts}`] : []),
-        ],
+        );
+      }
+      if (styleNotes.trim()) {
+        styleLines.push(`Notes: ${styleNotes.trim()}`);
+      }
+      generated.push({
+        id: 'style',
+        title: 'Visual style chosen',
+        lines: styleLines,
       });
     }
     return resultsHelpers ? resultsHelpers.mergeBriefSections(generated, manualEdits) : generated;
-  }, [view, manualEdits, chosen, resultsHelpers]);
+  }, [view, manualEdits, chosen, styleNotes, resultsHelpers]);
 
   const originalText = state?.original ?? '';
   const openByTarget = new Map(
@@ -407,6 +417,7 @@ export default function App() {
     setStaleEditedIds(new Set());
     setConfirmingNew(false);
     setChosen(null);
+    setStyleNotes('');
     setAbout(createInitialAboutInfo(''));
     setAboutTouched(false);
     setOutputLang('en');
@@ -522,8 +533,16 @@ export default function App() {
                   {chosen || images.length ? 'Next' : 'Skip'}
                 </button>
               </div>
-              <StyleAttachments images={images} onImagesChange={setImages} text={draftText} onTextChange={setDraftText}
-                busy={busy || imageWorking} onWorking={setImageWorking} />
+              <StyleAttachments
+                images={images}
+                onImagesChange={setImages}
+                text={draftText}
+                onTextChange={setDraftText}
+                styleNotes={styleNotes}
+                onStyleNotesChange={setStyleNotes}
+                busy={busy || imageWorking}
+                onWorking={setImageWorking}
+              />
             </section>
           ) : (
             <AboutYou

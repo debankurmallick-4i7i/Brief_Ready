@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isNonAnswer } from '../../shared/pipeline';
 import type { Item, MissingDecision, View } from '../../shared/types';
 import { AlertIcon, CheckCircleIcon, MinusCircleIcon, QuestionCircleIcon, UndoIcon } from './Icons';
+import { MicButton } from './MicButton';
 
 function StatusBadge({ kind }: { kind: 'confirmed' | 'unclear' | 'missing' }) {
   if (kind === 'confirmed') {
@@ -38,7 +39,9 @@ function AnswerBox({
   onSubmit: (t: string) => void;
 }) {
   const [value, setValue] = useState('');
+  const [dictated, setDictated] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
 
   return (
     <form
@@ -51,19 +54,29 @@ function AnswerBox({
         }
         onSubmit(value);
         setValue('');
+        setDictated(false);
         setHint(null);
       }}
     >
       <label htmlFor={id} className="block text-xs font-medium text-slate-700">{label}</label>
       <div className="mt-1.5 space-y-2">
         <textarea
+          ref={boxRef}
           id={id}
           name={id}
           rows={3}
           value={value}
-          onChange={(e) => { setValue(e.target.value); setHint(null); }}
+          onChange={(e) => { setValue(e.target.value); setDictated(false); setHint(null); }}
           placeholder="Type the client's answer…"
           className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
+        />
+        <MicButton
+          targetRef={boxRef}
+          value={value}
+          onChange={(next) => { setValue(next); setHint(null); }}
+          dictated={dictated}
+          onDictatedChange={setDictated}
+          fieldLabel="review answer"
         />
         <button
           type="submit"

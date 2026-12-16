@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isNonAnswer } from '../../shared/pipeline';
 import type { Question } from '../../shared/types';
 import { AlertIcon, CheckCircleIcon, QuestionCircleIcon, UndoIcon } from './Icons';
+import { MicButton } from './MicButton';
 
 export interface QuestionsPanelProps {
   questionRound: Question[];
@@ -28,9 +29,11 @@ export function QuestionsPanel({
 }: QuestionsPanelProps) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState('');
+  const [dictated, setDictated] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -56,6 +59,7 @@ export function QuestionsPanel({
 
   function moveTo(next: number) {
     setDraft('');
+    setDictated(false);
     setHint(null);
     if (next >= questions.length) {
       setFinished(true);
@@ -74,6 +78,7 @@ export function QuestionsPanel({
       if (q.targetItemId) onAnswerItem(q.targetItemId, draft);
       else if (q.targetDecisionId) onAnswerDecision(q.targetDecisionId, draft);
       setDraft('');
+      setDictated(false);
       setHint(null);
     });
   }
@@ -213,17 +218,32 @@ export function QuestionsPanel({
                     The client&apos;s answer
                   </label>
                   <textarea
+                    ref={answerRef}
                     id={`q-answer-${current.id}`}
                     name={`q-answer-${current.id}`}
                     rows={3}
                     value={draft}
                     onChange={(e) => {
                       setDraft(e.target.value);
+                      setDictated(false);
                       setHint(null);
                     }}
                     placeholder="Pick an answer above, or write the client's exact words here…"
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
                   />
+                  <div className="mt-1.5">
+                    <MicButton
+                      targetRef={answerRef}
+                      value={draft}
+                      onChange={(next) => {
+                        setDraft(next);
+                        setHint(null);
+                      }}
+                      dictated={dictated}
+                      onDictatedChange={setDictated}
+                      fieldLabel="question answer"
+                    />
+                  </div>
 
                   {hint && (
                     <p role="status" className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">

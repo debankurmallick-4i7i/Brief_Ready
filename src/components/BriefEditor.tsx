@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { projectSummaryToMarkdown } from '../../shared/render';
 import type { BriefSection } from '../../shared/types';
 import {
@@ -11,6 +11,7 @@ import type { ImageAttachment } from '../lib/images';
 import type { StylePick } from '../lib/styleCatalog';
 import { CopyButton, copyToClipboard } from './CopyButton';
 import { AlertIcon, CheckCircleIcon, PencilIcon, QuestionCircleIcon } from './Icons';
+import { MicButton } from './MicButton';
 import { StyleMock } from './StyleMock';
 import type { StylePlatform } from './StyleCatalog';
 
@@ -54,8 +55,12 @@ export function BriefEditor({
 }: BriefEditorProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [writtenDictated, setWrittenDictated] = useState(false);
+  const [sectionDictated, setSectionDictated] = useState(false);
   const [shareError, setShareError] = useState('');
   const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const writtenRef = useRef<HTMLTextAreaElement>(null);
+  const sectionRef = useRef<HTMLTextAreaElement>(null);
 
   const summaryText = projectSummaryToMarkdown(sections);
 
@@ -101,11 +106,13 @@ export function BriefEditor({
   function startEdit(s: BriefSection) {
     setEditingId(s.id);
     setDraft(s.lines.join('\n'));
+    setSectionDictated(false);
   }
 
   function saveEdit(id: string) {
     onEditSection(id, draft);
     setEditingId(null);
+    setSectionDictated(false);
   }
 
   return (
@@ -211,15 +218,32 @@ export function BriefEditor({
               <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200" />
             </div>
           ) : (
-            <textarea
-              id="written-brief-textarea"
-              name="writtenBrief"
-              value={writtenBriefText}
-              disabled={writtenBriefBusy}
-              onChange={(e) => onChangeWrittenBrief(e.target.value)}
-              rows={Math.min(22, Math.max(11, writtenBriefText.split('\n').length + 1))}
-              className="w-full rounded-lg border border-slate-300 bg-white p-3.5 text-sm leading-6 text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500 disabled:bg-slate-50 disabled:text-slate-500"
-            />
+            <>
+              <textarea
+                ref={writtenRef}
+                id="written-brief-textarea"
+                name="writtenBrief"
+                value={writtenBriefText}
+                disabled={writtenBriefBusy}
+                onChange={(e) => {
+                  setWrittenDictated(false);
+                  onChangeWrittenBrief(e.target.value);
+                }}
+                rows={Math.min(22, Math.max(11, writtenBriefText.split('\n').length + 1))}
+                className="w-full rounded-lg border border-slate-300 bg-white p-3.5 text-sm leading-6 text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500 disabled:bg-slate-50 disabled:text-slate-500"
+              />
+              <div className="mt-2">
+                <MicButton
+                  targetRef={writtenRef}
+                  value={writtenBriefText}
+                  onChange={onChangeWrittenBrief}
+                  dictated={writtenDictated}
+                  onDictatedChange={setWrittenDictated}
+                  disabled={writtenBriefBusy}
+                  fieldLabel="written brief"
+                />
+              </div>
+            </>
           )}
         </div>
       </section>
@@ -391,13 +415,25 @@ export function BriefEditor({
                         Edit {s.title}
                       </label>
                       <textarea
+                        ref={sectionRef}
                         id={textareaId}
                         name={textareaId}
                         autoFocus
                         value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
+                        onChange={(e) => {
+                          setDraft(e.target.value);
+                          setSectionDictated(false);
+                        }}
                         rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))}
                         className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
+                      />
+                      <MicButton
+                        targetRef={sectionRef}
+                        value={draft}
+                        onChange={setDraft}
+                        dictated={sectionDictated}
+                        onDictatedChange={setSectionDictated}
+                        fieldLabel={s.title}
                       />
                       <div className="flex flex-wrap gap-2">
                         <button

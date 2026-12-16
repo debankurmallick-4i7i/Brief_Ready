@@ -1,6 +1,9 @@
+import { Suspense, lazy, useRef, useState } from 'react';
 import { hasPersonalData, MAX_CHARS, PERSONAL_DATA_WARNING } from '../../shared/guard';
 import { AlertIcon } from './Icons';
 import { FollowText, HeroStage } from './fx/HeroStage';
+
+const MicButton = lazy(() => import('./MicButton').then((m) => ({ default: m.MicButton })));
 const EXAMPLES: { id: string; label: string; text: string }[] = [
   {
     id: 'website',
@@ -35,6 +38,8 @@ export function RequestInput({ text, onTextChange, onContinue, live }: {
 }) {
   const overLimit = text.length > MAX_CHARS;
   const personalData = hasPersonalData(text);
+  const reqRef = useRef<HTMLTextAreaElement>(null);
+  const [dictated, setDictated] = useState(false);
   return (
     <section className="space-y-6">
       {/* Hero: silk cloth, setting sun, letters that follow the cursor (desktop only). */}
@@ -87,16 +92,30 @@ export function RequestInput({ text, onTextChange, onContinue, live }: {
           </div>
 
           <textarea
+            ref={reqRef}
             id="req"
             name="request"
             value={text}
-            onChange={(e) => onTextChange(e.target.value)}
+            onChange={(e) => {
+              setDictated(false);
+              onTextChange(e.target.value);
+            }}
             rows={9}
             className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
             placeholder="Paste the client's WhatsApp message, email, or screenshot text here…"
           />
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <Suspense fallback={null}>
+              <MicButton
+                targetRef={reqRef}
+                value={text}
+                onChange={onTextChange}
+                dictated={dictated}
+                onDictatedChange={setDictated}
+                fieldLabel="client request"
+              />
+            </Suspense>
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
               <span className="text-slate-500">Try in:</span>
               {LANGUAGE_EXAMPLES.map((ex) => (
