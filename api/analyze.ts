@@ -23,8 +23,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Never log the request body. Logging is limited to the outcome.
     const state = await analyze(text, withinQuota ? callModel : undefined);
     if (!hasKey) {
-      state.notice =
-        'AI analysis is off on this server (no OPENAI_API_KEY or GEMINI_API_KEY is set), so this review uses rules only.';
+      state.notice = 'AI is off. Using rule-based review.';
     } else if (!withinQuota) {
       state.notice = 'AI analysis is paused on this server (daily AI call cap reached), so this review uses rules only.';
     }

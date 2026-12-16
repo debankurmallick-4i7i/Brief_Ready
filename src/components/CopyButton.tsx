@@ -67,7 +67,7 @@ export function CopyButton({
   const base =
     variant === 'primary'
       ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
-      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50';
+      : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50';
 
   const statusStyle =
     status === 'copied'

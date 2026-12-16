@@ -6,11 +6,8 @@ import { analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './l
 import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
 import type { MergeFeedback } from './components/QuestionsPanel';
-import { useLiveFx, usePageScrollFx } from './lib/effects';
 import { RequestInput } from './components/RequestInput';
 import { AlertIcon, CheckCircleIcon } from './components/Icons';
-import { LiquidPour, PondRipples } from './components/fx/ScrollFx';
-import { ShatterOverlay } from './components/fx/ShatterOverlay';
 import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
 
@@ -41,13 +38,21 @@ function StageFallback() {
     <div
       role="status"
       aria-label="Loading section"
-      className="space-y-3 rounded-2xl border border-slate-200 bg-white/90 p-6 shadow-sm"
+      className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6"
     >
-      <div className="h-5 w-40 animate-pulse rounded bg-slate-200/80" />
-      <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
-      <div className="h-4 w-3/4 animate-pulse rounded bg-slate-100" />
+      <div className="h-5 w-40 animate-pulse rounded bg-zinc-200" />
+      <div className="h-4 w-full animate-pulse rounded bg-zinc-100" />
+      <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
     </div>
   );
+}
+
+function formatStatusNotice(notice: string | null | undefined): string | null {
+  if (!notice) return null;
+  if (/OPENAI_API_KEY|GEMINI_API_KEY|no API key|AI analysis is off/i.test(notice)) {
+    return 'AI is off. Using rule-based review.';
+  }
+  return notice;
 }
 
 type ResultTab = 'questions' | 'review' | 'brief';
@@ -75,7 +80,6 @@ export default function App() {
   const [manualEdits, setManualEdits] = useState<Record<string, string[]>>({});
   const [staleEditedIds, setStaleEditedIds] = useState<Set<string>>(() => new Set());
   const [confirmingNew, setConfirmingNew] = useState(false);
-  const [shatter, setShatter] = useState(0);
   const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(null);
   const [styleNotes, setStyleNotes] = useState('');
   const [browsingStyles, setBrowsingStyles] = useState(true);
@@ -91,7 +95,6 @@ export default function App() {
   const [aboutTouched, setAboutTouched] = useState(false);
   const [imageWorking, setImageWorking] = useState(false);
   const revealIntake = useCallback(() => {
-    setShatter((n) => n + 1);
     setIntake('request');
   }, []);
   useEffect(() => {
@@ -146,23 +149,6 @@ export default function App() {
     window.addEventListener('hashchange', syncHash);
     return () => window.removeEventListener('hashchange', syncHash);
   }, []);
-
-  const live = useLiveFx();
-  usePageScrollFx();
-
-  // Lazy non-blocking font load for Bengali/Devanagari only when Indic script or output language is used.
-  useEffect(() => {
-    if (outputLang === 'en' && !/[\u0900-\u09FF]/.test(draftText) && !/[\u0900-\u09FF]/.test(state?.original ?? '')) {
-      return;
-    }
-    if (typeof document === 'undefined' || document.getElementById('indic-fonts')) return;
-    const link = document.createElement('link');
-    link.id = 'indic-fonts';
-    link.rel = 'stylesheet';
-    link.href =
-      'https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap';
-    document.head.appendChild(link);
-  }, [outputLang, draftText, state?.original]);
 
   useEffect(() => {
     try {
@@ -322,8 +308,6 @@ export default function App() {
     const key = `${outputLang}:${resultsHelpers.questionKey(question.text)}`;
     return answerOptions[key] ?? resultsHelpers.localQuestionOptions([question.text], outputLang)[0]?.options ?? [];
   }
-
-  const clearShatter = useCallback(() => setShatter(0), []);
 
   function openTab(next: ResultTab) {
     if (next !== 'questions') setFocusQuestionId(null);
@@ -606,23 +590,14 @@ export default function App() {
     : [];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <div className="app-canvas" aria-hidden="true">
-        <div className="bg-photo bg-photo-a" />
-        <div className="bg-photo bg-photo-b" />
-        <div className="bg-photo bg-photo-c" />
-      </div>
-      <LiquidPour />
-      <PondRipples live={live} />
-      {shatter > 0 && <ShatterOverlay key={shatter} live={live} onDone={clearShatter} />}
-
-      {scene !== 'intro' && <header className="liquid-glass sticky top-0 z-30">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <img src="/favicon.svg" alt="" className="h-7 w-7 rounded-md" aria-hidden="true" />
-            <span className="text-lg font-bold tracking-tight text-slate-900">BriefReady</span>
-            <span className="hidden truncate border-l border-slate-200 pl-3 text-xs font-medium text-slate-500 lg:block">
-              Clear requirements, before the first line of code.
+    <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] text-zinc-900">
+      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src="/favicon.svg" alt="" className="h-6 w-6 rounded-md" aria-hidden="true" />
+            <span className="text-base font-semibold tracking-tight text-zinc-900">BriefReady</span>
+            <span className="hidden truncate border-l border-zinc-200 pl-3 text-xs text-zinc-500 lg:block">
+              Clear requirements before the first line of code
             </span>
           </div>
 
@@ -635,14 +610,14 @@ export default function App() {
                     <button
                       type="button"
                       onClick={confirmResetToNewRequest}
-                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                     >
                       Yes, start over
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingNew(false)}
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                     >
                       Cancel
                     </button>
@@ -651,7 +626,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setConfirmingNew(true)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                   >
                     New request
                   </button>
@@ -662,9 +637,9 @@ export default function App() {
         </div>
       </header>}
 
-      <main className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         <Suspense fallback={<StageFallback />}>
-        <div key={`scene-${scene}`} className="fx-scene">
+        <div key={`scene-${scene}`}>
         {scene === 'clarify' && clarifyHash ? (
           <ClarifyClientPage
             hash={clarifyHash}
@@ -682,21 +657,28 @@ export default function App() {
             <button type="button" aria-label="Next" className="absolute inset-0 cursor-pointer" onClick={() => revealIntake()} />
           </section>
         ) : scene === 'request' ? (
-          <RequestInput text={draftText} onTextChange={setDraftText} live={live} onContinue={() => setIntake('styles')} />
+          <RequestInput text={draftText} onTextChange={setDraftText} onContinue={() => setIntake('styles')} />
         ) : !state || !view ? (
           intake === 'styles' ? (
-            <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+            <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 sm:p-6">
               <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
                 <StyleCatalog text={draftText} onUseStyle={useStyle} />
               </fieldset>
               {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
-                <p role="status" className="font-medium text-indigo-800">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
+                <p role="status" className="text-sm font-medium text-indigo-700">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
                 {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
                   onClick={() => setBrowsingStyles(true)}>Change style</button>}
               </div>}
-              {error && <p role="alert" className="text-red-700">{error}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button type="button" disabled={busy || imageWorking} onClick={() => revealIntake()}>← Back to request</button>
+              {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+                <button
+                  type="button"
+                  disabled={busy || imageWorking}
+                  onClick={() => revealIntake()}
+                  className="text-sm font-medium text-zinc-600 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                >
+                  ← Back to request
+                </button>
                 <button ref={styleNext} type="button" className="flow-primary" disabled={busy || imageWorking} onClick={openAbout}>
                   {chosen || images.length ? 'Next' : 'Skip'}
                 </button>
@@ -735,30 +717,28 @@ export default function App() {
                 <span>AI-assisted review (every quote verified against the client&apos;s words).</span>
               </p>
             ) : (
-              state.notice && (
-                <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                  <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                  <span>{state.notice}</span>
+              formatStatusNotice(state.notice) && (
+                <p role="status" className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700">
+                  <AlertIcon className="h-4 w-4 shrink-0 text-zinc-500" />
+                  <span>{formatStatusNotice(state.notice)}</span>
                 </p>
               )
             )}
 
             {state.warnings.map((w) => (
-              <p key={w} role="status" className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-100 p-3 text-sm text-slate-800">
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+              <p key={w} role="status" className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700">
+                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
                 <span>{w}</span>
               </p>
             ))}
 
-
-
-            {/* Desktop layout: tabs become a side rail; panels flip like a book page. */}
-            <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
+            {/* Desktop layout: quiet left navigation rail + single/two-column content */}
+            <div className="grid gap-4 lg:grid-cols-[216px_minmax(0,1fr)] lg:gap-6">
               <div
                 role="tablist"
                 aria-label="Brief sections"
                 aria-orientation="vertical"
-                className="flex gap-2 overflow-x-auto pb-1 lg:sticky lg:top-20 lg:h-fit lg:flex-col lg:overflow-visible lg:pb-0"
+                className="flex flex-wrap items-center gap-2 lg:sticky lg:top-16 lg:h-fit lg:flex-col lg:items-stretch"
                 onKeyDown={(e) => {
                   const idx = tabOrder.indexOf(activeTab);
                   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -781,16 +761,16 @@ export default function App() {
                       aria-selected={selected}
                       aria-controls={`panel-${tab.id}`}
                       onClick={() => openTab(tab.id)}
-                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 lg:w-full lg:justify-between ${
+                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 lg:w-full lg:justify-between ${
                         selected
-                          ? 'bg-indigo-600 text-white shadow-sm'
-                          : 'border border-slate-200 bg-white/85 text-slate-700 hover:bg-white'
+                          ? 'border border-indigo-600 bg-indigo-600 text-white'
+                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
                       }`}
                     >
                       <span>{tab.label}</span>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-xs ${
-                          selected ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-700'
+                        className={`rounded-md px-1.5 py-0.5 text-xs ${
+                          selected ? 'bg-indigo-700 text-white' : 'bg-zinc-100 text-zinc-600'
                         }`}
                       >
                         {tab.count}
@@ -798,25 +778,25 @@ export default function App() {
                     </button>
                   );
                 })}
-                <label className="mt-2 block space-y-1 text-xs font-medium text-slate-700">
-                  <span>Output language</span>
+                <label className="w-full space-y-1 pt-1 text-xs font-medium text-zinc-600 sm:ml-auto sm:w-auto sm:pt-0 lg:ml-0 lg:w-full lg:pt-2">
+                  <span className="sr-only lg:not-sr-only">Output language</span>
                   <select
                     aria-label="Output language"
                     value={outputLang}
                     onChange={(e) => setOutputLang(e.target.value as OutputLang)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-normal text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                   >
                     <option value="en">English</option>
                     <option value="bn">বাংলা (Bengali)</option>
                     <option value="hi">हिन्दी (Hindi)</option>
                   </select>
                 </label>
-                <p className="hidden pt-2 text-xs leading-5 text-slate-500 canvas-text-dim lg:block">
+                <p className="hidden pt-2 text-xs leading-5 text-zinc-500 lg:block">
                   AI can miss items or misread context. Review the brief before relying on it.
                 </p>
               </div>
 
-              <div key={activeTab} data-direction={tabDirection} className="fx-panel min-w-0">
+              <div key={activeTab} data-direction={tabDirection} className="min-w-0">
                 {activeTab === 'questions' && (
                   <div id="panel-questions" role="tabpanel" aria-labelledby="tab-questions">
                     <QuestionsPanel
@@ -841,7 +821,16 @@ export default function App() {
                 )}
 
                 {activeTab === 'review' && (
-                  <div id="panel-review" role="tabpanel" aria-labelledby="tab-review" className="space-y-4">
+                  <div
+                    id="panel-review"
+                    role="tabpanel"
+                    aria-labelledby="tab-review"
+                    className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6"
+                  >
+                    <div className="lg:col-span-5 lg:sticky lg:top-16">
+                      <OriginalPanel original={draftText.trim() || state.original} items={state.items} activeId={activeId} />
+                    </div>
+                    <div className="space-y-4 lg:col-span-7">
                       <ReviewPanel
                         view={view}
                         activeId={activeId}
@@ -852,16 +841,16 @@ export default function App() {
                         onAnswerDecision={(id, t) => applyClientAnswer({ decisionId: id }, t)}
                         onFinish={() => openTab('brief')}
                       />
-                    <RealityCheckPanel
-                      state={effectiveState!}
-                      view={view}
-                      hourlyRate={hourlyRate}
-                      hoursPerWeek={hoursPerWeek}
-                      onChangeHourlyRate={setHourlyRate}
-                      onChangeHoursPerWeek={setHoursPerWeek}
-                      onJumpToDecision={jumpToDecisionQuestion}
-                    />
-                    <OriginalPanel original={draftText.trim() || state.original} items={state.items} activeId={activeId} />
+                      <RealityCheckPanel
+                        state={effectiveState!}
+                        view={view}
+                        hourlyRate={hourlyRate}
+                        hoursPerWeek={hoursPerWeek}
+                        onChangeHourlyRate={setHourlyRate}
+                        onChangeHoursPerWeek={setHoursPerWeek}
+                        onJumpToDecision={jumpToDecisionQuestion}
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -902,10 +891,10 @@ export default function App() {
         </Suspense>
       </main>
 
-      {scene !== 'intro' && <footer className="relative z-10 border-t border-slate-200/70">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs sm:px-6 lg:px-8">
-          <span className="font-medium text-slate-500 canvas-text-dim">BriefReady · Team Dry Run</span>
-          <span className="text-slate-500 canvas-text-dim">Nothing is stored on the server.</span>
+      {scene !== 'intro' && <footer className="border-t border-zinc-200 bg-white">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-500 sm:px-6 lg:px-8">
+          <span className="font-medium text-zinc-600">BriefReady · Team Dry Run</span>
+          <span>Nothing is stored on the server.</span>
         </div>
       </footer>}
     </div>

@@ -69,7 +69,7 @@ export function StyleCatalog({
       const res = await requestStyleIdeas(text, names);
       const next = fromIdeas(res.styles.length > 0 ? res.styles : localStyleIdeas(names, 4));
       if (next.length === 0) {
-        setNote('No new style was made. Add OPENAI_API_KEY or GEMINI_API_KEY on the server to get fresh AI styles.');
+        setNote('AI is off, so no extra AI styles were made. Pick one of the styles below.');
       } else {
         add(next);
         setNote(
@@ -95,24 +95,24 @@ export function StyleCatalog({
     <section aria-labelledby="style-heading" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="style-heading" className="text-sm font-semibold text-slate-900">
+          <h2 id="style-heading" className="text-base font-semibold text-zinc-900">
             {onUseStyle ? 'Choose a style' : 'Example site gallery'}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-600">
+          <p className="mt-0.5 text-xs text-zinc-600">
             {onUseStyle
               ? 'Open a preview to choose the visual style for your brief.'
               : 'Open an example to explore its layout and colours. You can choose your style after the review.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+          <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-600">
             {results.length} styles
           </span>
           <button
             type="button"
             onClick={addMoreStyles}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? 'Making new styles…' : 'Refresh'}
           </button>
@@ -120,7 +120,7 @@ export function StyleCatalog({
       </div>
 
       {note && (
-        <p role="status" className="text-xs font-medium text-slate-600">
+        <p role="status" className="text-xs font-medium text-zinc-600">
           {note}
         </p>
       )}
@@ -131,7 +131,7 @@ export function StyleCatalog({
             <button
               type="button"
               onClick={() => setOpen({ style, score, matches })}
-              className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white/90 p-2 text-left shadow-xs hover:border-indigo-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white p-2 text-left transition-colors hover:border-indigo-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             >
               <span className="relative block overflow-hidden rounded-lg bg-slate-100">
                 <span className="block aspect-video w-full">
@@ -192,11 +192,11 @@ export function StyleCatalog({
           role="dialog"
           aria-modal="true"
           aria-label={`${open.style.name} style`}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 p-3 sm:items-center sm:p-6"
           onClick={() => setOpen(null)}
         >
           <div
-            className="fx-pop max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/20 bg-white p-3 shadow-2xl sm:p-4"
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-zinc-200 bg-white p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

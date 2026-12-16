@@ -157,13 +157,13 @@ export function QuestionsPanel({
   }
 
   return (
-    <section aria-label="Questions for the client" className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+    <section aria-label="Questions for the client" className="rounded-lg border border-zinc-200 bg-white p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
-            Questions to ask the client <span className="text-sm font-medium text-slate-500">({questionCount})</span>
+          <h2 className="text-base font-semibold text-zinc-900 sm:text-lg">
+            Questions to ask the client <span className="text-sm font-medium text-zinc-500">({questionCount})</span>
           </h2>
-          <p className="mt-0.5 text-xs text-slate-600">
+          <p className="mt-0.5 text-xs text-zinc-600">
             One question at a time, with example answers made from the client&apos;s own message. Pick one or write your own.
           </p>
         </div>
@@ -173,7 +173,7 @@ export function QuestionsPanel({
               type="button"
               disabled={leaving}
               onClick={() => { setDraft(''); setHint(null); setFinished(false); onUndo(); }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             >
               <UndoIcon className="h-4 w-4" />
               <span>Undo</span>
@@ -191,7 +191,7 @@ export function QuestionsPanel({
           <button
             type="button"
             onClick={onFinish}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            className="flow-primary"
           >
             Next
           </button>
@@ -206,14 +206,14 @@ export function QuestionsPanel({
             <button
               type="button"
               onClick={onFinish}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="flow-primary"
             >
               Next
             </button>
             <button
               type="button"
               onClick={() => moveTo(0)}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="flow-secondary"
             >
               Back to the first question
             </button>
@@ -222,35 +222,35 @@ export function QuestionsPanel({
       ) : (
         <>
           <div className="mt-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+            <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
               <span>
                 Question {number} of {questionCount}
               </span>
               <span>{progress}%</span>
             </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
               <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
             </div>
           </div>
 
           {current && (
-            <div key={current.text} inert={leaving} className={`question-card mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-6 ${leaving ? 'is-leaving' : ''}`}>
+            <div key={current.id || current.text} inert={leaving} className={`question-card mt-4 rounded-lg border border-zinc-200 bg-zinc-50/60 p-4 sm:p-6 ${leaving ? 'is-leaving' : ''}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Q{number}</span>
+                <span className="text-xs font-semibold text-zinc-500">Q{number}</span>
                 {current.tier === 'ask_first' ? (
-                  <span className="inline-flex items-center gap-1 rounded bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-800">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
                     <QuestionCircleIcon className="h-3.5 w-3.5" />
                     <span>Ask first</span>
                   </span>
                 ) : (
-                  <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700">Follow-up</span>
+                  <span className="rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700">Follow-up</span>
                 )}
               </div>
-              <p className="mt-3 text-xl font-semibold text-slate-900 sm:text-2xl">{current.text}</p>
+              <p className="mt-3 text-lg font-semibold text-zinc-900 sm:text-xl">{current.text}</p>
 
               {current.targetItemId || current.targetDecisionId ? (
                 <form
-                  className="mt-3 border-t border-slate-200 pt-3"
+                  className="mt-4 border-t border-zinc-200 pt-4"
                   onSubmit={(e) => {
                     e.preventDefault();
                     submitAnswer(current);
@@ -258,7 +258,7 @@ export function QuestionsPanel({
                 >
                   {options.length > 0 && (
                     <div className="mb-3">
-                      <p className="text-xs font-medium text-slate-600">Suggested answers</p>
+                      <p className="text-xs font-medium text-zinc-600">Suggested answers</p>
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
                         {options.map((option) => (
                           <button
@@ -269,10 +269,10 @@ export function QuestionsPanel({
                               setHint(null);
                             }}
                             aria-pressed={draft === option}
-                            className={`rounded-xl border px-4 py-3 text-left text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                            className={`rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                               draft === option
                                 ? 'border-indigo-600 bg-indigo-600 text-white'
-                                : 'border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50'
+                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50'
                             }`}
                           >
                             {option}
@@ -282,35 +282,37 @@ export function QuestionsPanel({
                     </div>
                   )}
 
-                  <label htmlFor={`q-answer-${current.id}`} className="block text-xs font-medium text-slate-700">
+                  <label htmlFor={`q-answer-${current.id}`} className="block text-xs font-medium text-zinc-700">
                     The client&apos;s answer
                   </label>
-                  <textarea
-                    ref={answerRef}
-                    id={`q-answer-${current.id}`}
-                    name={`q-answer-${current.id}`}
-                    rows={3}
-                    value={draft}
-                    onChange={(e) => {
-                      setDraft(e.target.value);
-                      setDictated(false);
-                      setHint(null);
-                    }}
-                    placeholder="Pick an answer above, or write the client's exact words here…"
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-2 focus:outline-indigo-500"
-                  />
-                  <div className="mt-1.5">
-                    <MicButton
-                      targetRef={answerRef}
+                  <div className="mt-1.5 overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600">
+                    <textarea
+                      ref={answerRef}
+                      id={`q-answer-${current.id}`}
+                      name={`q-answer-${current.id}`}
+                      rows={3}
                       value={draft}
-                      onChange={(next) => {
-                        setDraft(next);
+                      onChange={(e) => {
+                        setDraft(e.target.value);
+                        setDictated(false);
                         setHint(null);
                       }}
-                      dictated={dictated}
-                      onDictatedChange={setDictated}
-                      fieldLabel="question answer"
+                      placeholder="Pick an answer above, or write the client's exact words here…"
+                      className="block w-full resize-y bg-transparent px-3 pt-2.5 pb-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
                     />
+                    <div className="border-t border-zinc-100 bg-zinc-50/50 px-2.5 py-1.5">
+                      <MicButton
+                        targetRef={answerRef}
+                        value={draft}
+                        onChange={(next) => {
+                          setDraft(next);
+                          setHint(null);
+                        }}
+                        dictated={dictated}
+                        onDictatedChange={setDictated}
+                        fieldLabel="question answer"
+                      />
+                    </div>
                   </div>
 
                   {hint && (
@@ -320,18 +322,18 @@ export function QuestionsPanel({
                     </p>
                   )}
 
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="submit"
                       disabled={!draft.trim()}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       Next
                     </button>
                     <button
                       type="button"
                       onClick={() => transition(() => moveTo(index + 1))}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                     >
                       Skip
                     </button>
@@ -341,7 +343,7 @@ export function QuestionsPanel({
                 <button
                   type="button"
                   onClick={() => transition(() => moveTo(index + 1))}
-                  className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  className="mt-3 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                 >
                   Next
                 </button>
@@ -354,14 +356,14 @@ export function QuestionsPanel({
               type="button"
               disabled={index === 0}
               onClick={() => transition(() => moveTo(index - 1))}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-40"
             >
               ← Previous
             </button>
             <button
               type="button"
               onClick={onFinish}
-              className="text-xs font-medium text-indigo-700 hover:text-indigo-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             >
               Skip remaining questions
             </button>
@@ -370,11 +372,11 @@ export function QuestionsPanel({
       )}
 
       {onMergeReplyLink && (
-        <div className="mt-5 space-y-3 border-t border-slate-200 pt-4">
+        <div className="mt-5 space-y-3 border-t border-zinc-200 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Stateless client clarification link</h3>
-              <p className="text-xs text-slate-600">
+              <h3 className="text-sm font-semibold text-zinc-900">Stateless client clarification link</h3>
+              <p className="text-xs text-zinc-600">
                 Send open questions to your client in one URL (#c=…) with zero server storage.
               </p>
             </div>
@@ -383,7 +385,7 @@ export function QuestionsPanel({
                 type="button"
                 disabled={creatingLink || mergeBusy || questions.length === 0}
                 onClick={createClientLinkNow}
-                className="rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {creatingLink ? 'Creating…' : 'Create client link'}
               </button>
@@ -391,14 +393,14 @@ export function QuestionsPanel({
                 type="button"
                 disabled={mergeBusy}
                 onClick={() => setPasteOpen((v) => !v)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
+                className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-45"
               >
                 Paste reply link
               </button>
             </div>
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-700">
             <input
               type="checkbox"
               checked={includeOriginalInLink}
@@ -406,13 +408,13 @@ export function QuestionsPanel({
                 setIncludeOriginalInLink(e.target.checked);
                 setClientLink(null);
               }}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              className="h-3.5 w-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-600"
             />
             <span>Include the original message in the client link</span>
           </label>
 
           {clientLink && (
-            <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs">
+            <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <CopyButton label="Copy link" variant="primary" getText={() => clientLink.url} />
                 <button
@@ -421,11 +423,11 @@ export function QuestionsPanel({
                     const { url } = buildWhatsAppShare(`Could you answer these quick questions for your brief?\n${clientLink.url}`);
                     window.open(url, '_blank', 'noopener,noreferrer');
                   }}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
                 >
                   Share on WhatsApp
                 </button>
-                <span className="text-slate-600">
+                <span className="text-zinc-600">
                   {clientLink.includedCount} question{clientLink.includedCount === 1 ? '' : 's'} included
                   {clientLink.omittedCount > 0 ? ` (${clientLink.omittedCount} omitted to fit link limit)` : ''}
                 </span>
@@ -436,20 +438,20 @@ export function QuestionsPanel({
                 aria-label="Generated client clarification URL"
                 value={clientLink.url}
                 onFocus={(e) => e.currentTarget.select()}
-                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1 font-mono text-[11px] text-slate-700"
+                className="w-full rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-mono text-[11px] text-zinc-700"
               />
             </div>
           )}
 
           {pasteOpen && (
             <form
-              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+              className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!mergeBusy && replyInput.trim()) void onMergeReplyLink(replyInput);
               }}
             >
-              <label htmlFor="paste-reply-link" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="paste-reply-link" className="block text-xs font-medium text-zinc-700">
                 Paste the reply link or #c= token from your client
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -460,12 +462,12 @@ export function QuestionsPanel({
                   disabled={mergeBusy}
                   onChange={(e) => setReplyInput(e.target.value)}
                   placeholder="https://…/#c=…"
-                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
+                  className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600"
                 />
                 <button
                   type="submit"
                   disabled={mergeBusy || !replyInput.trim()}
-                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {mergeBusy ? 'Merging…' : 'Merge answers'}
                 </button>
@@ -478,12 +480,12 @@ export function QuestionsPanel({
               ref={mergeFocusRef}
               tabIndex={-1}
               role="status"
-              className={`rounded-lg border p-3 text-xs outline-none focus:ring-2 focus:ring-indigo-500 ${
+              className={`rounded-lg border p-3 text-xs outline-none focus:ring-2 focus:ring-indigo-600 ${
                 mergeFeedback.kind === 'success'
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
                   : mergeFeedback.kind === 'error' || mergeFeedback.kind === 'expired'
                     ? 'border-amber-200 bg-amber-50 text-amber-950'
-                    : 'border-slate-200 bg-slate-50 text-slate-800'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-800'
               }`}
             >
               <p className="font-semibold">{mergeFeedback.message}</p>
@@ -499,7 +501,7 @@ export function QuestionsPanel({
                   type="button"
                   disabled={mergeBusy}
                   onClick={() => void onMergeReplyLink(mergeFeedback.rawInput!, true)}
-                  className="mt-2 rounded-md border border-indigo-600 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                  className="mt-2 rounded-md border border-indigo-600 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
                 >
                   Merge expired reply anyway
                 </button>

@@ -38,39 +38,39 @@ export function StartPage({
         </span>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white/90 p-4 shadow-sm backdrop-blur-sm sm:p-6">
+      <div className="rounded-lg border border-zinc-200 bg-white p-4 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Your start</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+        <h2 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
           {isApp ? 'Android app' : 'Website'} in {style.name}
         </h2>
-        <p className="mt-1 max-w-2xl text-sm text-slate-600">{style.blurb}</p>
+        <p className="mt-1 max-w-2xl text-sm text-zinc-600">{style.blurb}</p>
 
         <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           {/* Live picture of the chosen style in its frame */}
           <div>
             {isApp ? (
-              <div className="mx-auto w-full max-w-[300px] rounded-[2rem] border-[8px] border-slate-900 bg-slate-900 shadow-xl">
-                <div className="relative overflow-hidden rounded-[1.4rem] bg-white">
-                  <div className="flex h-5 items-center justify-center bg-slate-900">
-                    <span className="h-1 w-10 rounded-full bg-slate-700" />
+              <div className="mx-auto w-full max-w-[300px] rounded-[1.5rem] border-[6px] border-zinc-900 bg-zinc-900">
+                <div className="relative overflow-hidden rounded-[1.1rem] bg-white">
+                  <div className="flex h-5 items-center justify-center bg-zinc-900">
+                    <span className="h-1 w-10 rounded-full bg-zinc-700" />
                   </div>
                   <div className="aspect-[9/16] w-full">
                     <StyleMock style={style} />
                   </div>
-                  <div className="flex items-center justify-around border-t border-slate-200 bg-white py-1.5">
+                  <div className="flex items-center justify-around border-t border-zinc-200 bg-white py-1.5">
                     <span className="h-1.5 w-6 rounded-full" style={{ backgroundColor: style.accent }} />
-                    <span className="h-1.5 w-6 rounded-full bg-slate-300" />
-                    <span className="h-1.5 w-6 rounded-full bg-slate-300" />
+                    <span className="h-1.5 w-6 rounded-full bg-zinc-300" />
+                    <span className="h-1.5 w-6 rounded-full bg-zinc-300" />
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg">
-                <div className="flex items-center gap-1.5 border-b border-slate-200 bg-slate-100 px-3 py-2">
+              <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+                <div className="flex items-center gap-1.5 border-b border-zinc-200 bg-zinc-100 px-3 py-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                  <span className="ml-2 flex-1 truncate rounded bg-white px-2 py-0.5 text-[10px] text-slate-500">
+                  <span className="ml-2 flex-1 truncate rounded bg-white px-2 py-0.5 text-[10px] text-zinc-500">
                     yoursite.com
                   </span>
                 </div>

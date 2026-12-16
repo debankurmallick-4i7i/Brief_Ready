@@ -72,22 +72,19 @@ export function AboutYou({
   return (
     <section
       aria-label="About you"
-      className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+      className="mx-auto max-w-2xl space-y-5 rounded-lg border border-zinc-200 bg-white p-4 sm:p-6"
     >
-      <div className="space-y-1">
-        <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-800 ring-1 ring-indigo-200">
-          Almost ready
-        </span>
-        <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">About you</h2>
-        <p className="text-sm text-slate-600">
+      <div className="space-y-1 border-b border-zinc-100 pb-3">
+        <h2 className="text-lg font-semibold tracking-tight text-zinc-900 sm:text-xl">About you</h2>
+        <p className="text-sm text-zinc-600">
           Used only to sign your written brief and tell the developer how to reach you. Nothing is stored on our server.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label htmlFor="about-name" className="block text-sm font-semibold text-slate-900">
-            Your name <span className="text-xs font-normal text-slate-500">(used for the sign-off)</span>
+          <label htmlFor="about-name" className="block text-sm font-medium text-zinc-900">
+            Your name <span className="text-xs font-normal text-zinc-500">(used for the sign-off)</span>
           </label>
           <input
             id="about-name"
@@ -101,7 +98,7 @@ export function AboutYou({
               onChange({ ...value, name: e.target.value });
             }}
             placeholder="e.g. Priya Sen"
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
+            className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600"
           />
           {nameError && (
             <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-800">
@@ -112,8 +109,8 @@ export function AboutYou({
         </div>
 
         <div>
-          <label htmlFor="about-email" className="block text-sm font-semibold text-slate-900">
-            Your email <span className="text-xs font-normal text-slate-500">(optional)</span>
+          <label htmlFor="about-email" className="block text-sm font-medium text-zinc-900">
+            Your email <span className="text-xs font-normal text-zinc-500">(optional)</span>
           </label>
           <input
             id="about-email"
@@ -127,7 +124,7 @@ export function AboutYou({
               onChange({ ...value, email: e.target.value });
             }}
             placeholder="you@example.com"
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
+            className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600"
           />
           {emailError && (
             <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs text-red-700">
@@ -138,7 +135,7 @@ export function AboutYou({
         </div>
 
         <fieldset disabled={busy} className="space-y-2">
-          <legend className="text-sm font-semibold text-slate-900">How should the developer contact you?</legend>
+          <legend className="text-sm font-medium text-zinc-900">How should the developer contact you?</legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {CONTACT_OPTIONS.map((opt) => {
               const active = value.contactMethod === opt.id;
@@ -148,7 +145,7 @@ export function AboutYou({
                   className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                     active
                       ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                   }`}
                 >
                   <input
@@ -168,8 +165,8 @@ export function AboutYou({
 
         {showPhone && (
           <div>
-            <label htmlFor="about-phone" className="block text-sm font-semibold text-slate-900">
-              Phone or WhatsApp number <span className="text-xs font-normal text-slate-500">(optional)</span>
+            <label htmlFor="about-phone" className="block text-sm font-medium text-zinc-900">
+              Phone or WhatsApp number <span className="text-xs font-normal text-zinc-500">(optional)</span>
             </label>
             <input
               id="about-phone"
@@ -180,13 +177,13 @@ export function AboutYou({
               value={value.phone}
               onChange={(e) => onChange({ ...value, phone: e.target.value })}
               placeholder="+91 98765 43210"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
+              className="mt-1.5 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600"
             />
           </div>
         )}
 
         <fieldset disabled={busy} className="space-y-2">
-          <legend className="text-sm font-semibold text-slate-900">Writing tone</legend>
+          <legend className="text-sm font-medium text-zinc-900">Writing tone</legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {TONE_OPTIONS.map((opt) => {
               const active = value.tone === opt.id;
@@ -196,7 +193,7 @@ export function AboutYou({
                   className={`flex cursor-pointer flex-col rounded-lg border p-3 text-left transition-colors ${
                     active
                       ? 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-1 ring-indigo-600'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                   }`}
                 >
                   <input
@@ -207,8 +204,8 @@ export function AboutYou({
                     onChange={() => onChange({ ...value, tone: opt.id })}
                     className="sr-only"
                   />
-                  <span className="text-sm font-semibold">{opt.label}</span>
-                  <span className="text-xs text-slate-600">{opt.hint}</span>
+                  <span className="text-sm font-medium">{opt.label}</span>
+                  <span className="text-xs text-zinc-600">{opt.hint}</span>
                 </label>
               );
             })}
@@ -221,12 +218,12 @@ export function AboutYou({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
           <button
             type="button"
             disabled={busy}
             onClick={onBack}
-            className="text-sm font-medium text-slate-700 hover:text-slate-900"
+            className="text-sm font-medium text-zinc-600 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
           >
             ← Back to styles
           </button>

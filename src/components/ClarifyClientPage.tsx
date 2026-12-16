@@ -281,30 +281,30 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
 
   return (
     <section aria-label={ask.projectTitle || t.titleFallback} className="mx-auto max-w-xl space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      <div className="rounded-lg border border-zinc-200 bg-white p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
           <div>
-            <h1 className="text-lg font-bold text-slate-900">{ask.projectTitle || t.titleFallback}</h1>
+            <h1 className="text-lg font-semibold text-zinc-900">{ask.projectTitle || t.titleFallback}</h1>
             <p className="text-xs font-medium text-indigo-700">{t.progress(answeredCount, total)}</p>
           </div>
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+          <span className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700">
             {t.stepOf(Math.min(step + 1, total), total)}
           </span>
         </div>
 
-        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
           <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${progressPct}%` }} />
         </div>
 
         {ask.original && (
-          <details className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <summary className="cursor-pointer font-semibold text-slate-800">{t.originalToggle}</summary>
+          <details className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700">
+            <summary className="cursor-pointer font-medium text-zinc-800">{t.originalToggle}</summary>
             <p className="mt-2 whitespace-pre-wrap leading-5">{ask.original}</p>
           </details>
         )}
 
         {replyUrl ? (
-          <div className="mt-4 space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+          <div className="mt-4 space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
             <div className="flex items-start gap-2.5 text-emerald-950">
               <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
               <div>
@@ -318,14 +318,14 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
               <button
                 type="button"
                 onClick={shareOnWhatsApp}
-                className="min-h-[48px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
               >
                 {t.whatsappReplyBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setReplyUrl(null)}
-                className="min-h-[48px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
               >
                 {t.editAnswersBtn}
               </button>
@@ -333,13 +333,13 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
           </div>
         ) : (
           <div className="mt-4 space-y-4">
-            <p dir="auto" className="text-lg font-semibold leading-snug text-slate-900">
+            <p dir="auto" className="text-lg font-semibold leading-snug text-zinc-900">
               {current.text}
             </p>
 
             {current.options && current.options.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-slate-600">{t.suggestedTitle}</p>
+                <p className="text-xs font-medium text-zinc-600">{t.suggestedTitle}</p>
                 <div className="grid gap-2">
                   {current.options.map((opt) => (
                     <button
@@ -351,10 +351,10 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                         setAnswers((prev) => ({ ...prev, [current.id]: opt }));
                       }}
                       aria-pressed={currentVal === opt}
-                      className={`min-h-[48px] rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                      className={`min-h-[44px] rounded-lg border px-4 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                         currentVal === opt
                           ? 'border-indigo-600 bg-indigo-600 text-white'
-                          : 'border-slate-300 bg-white text-slate-800 hover:border-indigo-300 hover:bg-indigo-50'
+                          : 'border-zinc-200 bg-white text-zinc-800 hover:border-indigo-300 hover:bg-indigo-50'
                       }`}
                     >
                       {opt}
@@ -365,35 +365,39 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor={`client-q-${current.id}`} className="block text-xs font-medium text-slate-700">
+              <label htmlFor={`client-q-${current.id}`} className="block text-xs font-medium text-zinc-700">
                 {t.answerLabel}
               </label>
-              <textarea
-                ref={inputRef}
-                id={`client-q-${current.id}`}
-                rows={3}
-                maxLength={MAX_CLARIFY_ANSWER_CHARS}
-                value={currentVal}
-                onChange={(e) => {
-                  setNotice(null);
-                  setDictatedIds((prev) => ({ ...prev, [current.id]: false }));
-                  setAnswers((prev) => ({ ...prev, [current.id]: e.target.value }));
-                }}
-                placeholder={t.answerPlaceholder}
-                className="w-full rounded-xl border border-slate-300 bg-white p-3 text-base text-slate-900 focus:border-indigo-500 focus:outline-2 focus:outline-indigo-500"
-              />
-              <MicButton
-                targetRef={inputRef}
-                value={currentVal}
-                onChange={(next) => {
-                  setNotice(null);
-                  setAnswers((prev) => ({ ...prev, [current.id]: next.slice(0, MAX_CLARIFY_ANSWER_CHARS) }));
-                }}
-                dictated={Boolean(dictatedIds[current.id])}
-                onDictatedChange={(flag) => setDictatedIds((prev) => ({ ...prev, [current.id]: flag }))}
-                defaultLang={uiLang}
-                fieldLabel="your answer"
-              />
+              <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600">
+                <textarea
+                  ref={inputRef}
+                  id={`client-q-${current.id}`}
+                  rows={3}
+                  maxLength={MAX_CLARIFY_ANSWER_CHARS}
+                  value={currentVal}
+                  onChange={(e) => {
+                    setNotice(null);
+                    setDictatedIds((prev) => ({ ...prev, [current.id]: false }));
+                    setAnswers((prev) => ({ ...prev, [current.id]: e.target.value }));
+                  }}
+                  placeholder={t.answerPlaceholder}
+                  className="block w-full resize-y bg-transparent p-3 pb-1.5 text-base text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+                />
+                <div className="border-t border-zinc-100 bg-zinc-50/50 px-2.5 py-1.5">
+                  <MicButton
+                    targetRef={inputRef}
+                    value={currentVal}
+                    onChange={(next) => {
+                      setNotice(null);
+                      setAnswers((prev) => ({ ...prev, [current.id]: next.slice(0, MAX_CLARIFY_ANSWER_CHARS) }));
+                    }}
+                    dictated={Boolean(dictatedIds[current.id])}
+                    onDictatedChange={(flag) => setDictatedIds((prev) => ({ ...prev, [current.id]: flag }))}
+                    defaultLang={uiLang}
+                    fieldLabel="your answer"
+                  />
+                </div>
+              </div>
             </div>
 
             {notice && (
@@ -409,7 +413,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                   <button
                     type="button"
                     onClick={() => setStep((s) => Math.max(0, s - 1))}
-                    className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
                   >
                     {t.prevBtn}
                   </button>
@@ -418,7 +422,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                   <button
                     type="button"
                     onClick={() => setStep((s) => Math.min(total - 1, s + 1))}
-                    className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
                   >
                     {t.skipBtn}
                   </button>
@@ -429,7 +433,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                 <button
                   type="button"
                   onClick={() => setStep((s) => Math.min(total - 1, s + 1))}
-                  className="min-h-[48px] rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                  className="min-h-[44px] rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
                 >
                   {t.nextBtn}
                 </button>
@@ -438,7 +442,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                   type="button"
                   disabled={replyBusy}
                   onClick={() => void createReply()}
-                  className="min-h-[48px] rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="min-h-[44px] rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
                 >
                   {replyBusy ? t.creatingReply : t.createReplyBtn}
                 </button>
@@ -450,7 +454,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                 type="button"
                 disabled={replyBusy}
                 onClick={() => void createReply()}
-                className="w-full min-h-[44px] rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100"
+                className="w-full min-h-[44px] rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100"
               >
                 {t.finishBtn}
               </button>

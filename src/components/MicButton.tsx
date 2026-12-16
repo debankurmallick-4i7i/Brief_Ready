@@ -132,53 +132,61 @@ export function MicButton({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <select
-          aria-label={`Voice input language for ${fieldLabel}`}
-          value={lang}
-          disabled={disabled || listening}
-          onChange={(e) => setLang(e.target.value as SpeechLang)}
-          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
-        >
-          {SPEECH_LANGUAGES.map((opt) => (
-            <option key={opt.code} value={opt.code}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-
-        <button
-          type="button"
-          disabled={disabled}
-          aria-pressed={listening}
-          aria-label={listening ? `Stop listening for ${fieldLabel}` : `Dictate ${fieldLabel}`}
-          onClick={handleMicClick}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={`inline-flex items-center divide-x divide-zinc-200 overflow-hidden rounded-md border text-xs transition-colors ${
             listening
-              ? 'border-red-300 bg-red-50 text-red-800 hover:bg-red-100'
-              : 'border-slate-300 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700'
+              ? 'border-red-300 bg-red-50 text-red-800'
+              : 'border-zinc-200 bg-zinc-50 text-zinc-700'
           }`}
         >
-          {listening ? (
-            <>
-              <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
-              <span>Listening · Stop</span>
-            </>
-          ) : (
-            <>
-              <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="h-3.5 w-3.5">
-                <path d="M10 2a3 3 0 0 0-3 3v5a3 3 0 1 0 6 0V5a3 3 0 0 0-3-3Z" />
-                <path d="M5 9.5a.75.75 0 0 0-1.5 0 6.5 6.5 0 0 0 5.75 6.45V18H7.25a.75.75 0 0 0 0 1.5h5.5a.75.75 0 0 0 0-1.5H10.75v-2.05A6.5 6.5 0 0 0 16.5 9.5a.75.75 0 0 0-1.5 0 5 5 0 0 1-10 0Z" />
-              </svg>
-              <span>Voice</span>
-            </>
-          )}
-        </button>
+          <select
+            aria-label={`Voice input language for ${fieldLabel}`}
+            value={lang}
+            disabled={disabled || listening}
+            onChange={(e) => setLang(e.target.value as SpeechLang)}
+            className="bg-transparent py-1 pl-2 pr-1 text-[11px] font-medium text-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-600 disabled:opacity-50"
+          >
+            {SPEECH_LANGUAGES.map((opt) => (
+              <option key={opt.code} value={opt.code}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            disabled={disabled}
+            aria-pressed={listening}
+            aria-label={listening ? `Stop listening for ${fieldLabel}` : `Dictate ${fieldLabel}`}
+            onClick={handleMicClick}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+              listening
+                ? 'bg-red-50 text-red-800 hover:bg-red-100'
+                : 'bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+            }`}
+          >
+            {listening ? (
+              <>
+                <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
+                <span>Listening · Stop</span>
+              </>
+            ) : (
+              <>
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="h-3.5 w-3.5 text-zinc-500">
+                  <path d="M10 2a3 3 0 0 0-3 3v5a3 3 0 1 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M5 9.5a.75.75 0 0 0-1.5 0 6.5 6.5 0 0 0 5.75 6.45V18H7.25a.75.75 0 0 0 0 1.5h5.5a.75.75 0 0 0 0-1.5H10.75v-2.05A6.5 6.5 0 0 0 16.5 9.5a.75.75 0 0 0-1.5 0 5 5 0 0 1-10 0Z" />
+                </svg>
+                <span>Voice</span>
+              </>
+            )}
+          </button>
+        </div>
 
         {dictated && (
           <span
             role="status"
-            className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200"
+            className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
           >
             dictated
           </span>
@@ -189,10 +197,10 @@ export function MicButton({
         <div
           role="dialog"
           aria-label="Browser voice input notice"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-950"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-800"
         >
           <span>{CHROME_SPEECH_NOTICE}</span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -200,14 +208,14 @@ export function MicButton({
                 setAskingConsent(false);
                 beginRecognition();
               }}
-              className="rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             >
               Continue
             </button>
             <button
               type="button"
               onClick={() => setAskingConsent(false)}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              className="rounded-md border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             >
               Cancel
             </button>
@@ -216,7 +224,7 @@ export function MicButton({
       )}
 
       {listening && interim && (
-        <p aria-live="polite" className="text-xs italic text-slate-600">
+        <p aria-live="polite" className="text-xs italic text-zinc-600">
           Hearing: &ldquo;{interim}&rdquo;
         </p>
       )}

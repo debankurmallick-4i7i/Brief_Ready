@@ -15,7 +15,7 @@ import { fallbackItems } from './fallback.js';
 export type ModelCaller = (text: string, hints: string) => Promise<unknown>;
 
 const FALLBACK_NOTICE = 'AI analysis failed or timed out, so this review uses rules only. It finds fewer items but invents nothing.';
-const NO_AI_NOTICE = 'AI analysis is off on this server (no API key or daily cap reached), so this review uses rules only.';
+const NO_AI_NOTICE = 'AI is off. Using rule-based review.';
 
 function overlaps(a: Item, b: Item): boolean {
   return a.start !== null && a.end !== null && b.start !== null && b.end !== null && a.start < b.end && b.start < a.end;

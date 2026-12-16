@@ -9,9 +9,9 @@ const CRITICAL_SHELL_CSS = `
   html { line-height: 1.5; -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background-color: #fafafa;
+    color: #18181b;
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", "Noto Sans Devanagari", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -78,7 +78,7 @@ export function criticalCssPlugin(): Plugin {
         const rawCritical = extractCriticalCss(cssSource);
         const { code: minified } = await transform(rawCritical, { loader: 'css', minify: true });
 
-        const styleLinkRe = /<link\s+rel="stylesheet"([^>]*)href="([^"]+)"([^>]*)>/g;
+        const styleLinkRe = /<link\s+rel="stylesheet"([^>]*)href="(\/assets\/[^"]+)"([^>]*)>/g;
         let inlined = false;
         const nextHtml = html.replace(styleLinkRe, (_full, before: string, href: string, after: string) => {
           const styleTag = inlined ? '' : `<style>${minified.trim()}</style>\n    `;
