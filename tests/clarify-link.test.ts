@@ -11,6 +11,7 @@ import {
   MAX_CLARIFY_TOKEN_CHARS,
   payloadSignature,
 } from '../shared/clarifyLink.js';
+import { analyze, buildView, mergeClarifyReply } from '../shared/pipeline.js';
 import type { Question } from '../shared/types.js';
 
 describe('Stateless clarification link codec (C1)', () => {
@@ -243,5 +244,56 @@ describe('Clarification link validation, error states, and fuzzing (C2)', () => 
         if (!res.ok) expect(['malformed', 'tampered']).toContain(res.code);
       }
     }
+  });
+});
+
+describe('Clarification reply merge logic (C3)', () => {
+  it('confirms real answers with client_answer source, keeps non-answers unclear, and is idempotent', async () => {
+    const req = 'Build a modern website for my bakery as soon as possible.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    const deadlineQ = view.questions.find((q) => q.targetItemId && /date/i.test(q.text))!;
+    const styleQ = view.questions.find((q) => q.targetItemId && /look|example/i.test(q.text))!;
+    const askId = computeBriefAskId(state.original, state.projectType);
+
+    const encodedReply = await encodeReplyLink({
+      askId,
+      lang: 'en',
+      answers: [
+        { questionId: deadlineQ.id, targetItemId: deadlineQ.targetItemId, answer: '20 December 2026' },
+        { questionId: styleQ.id, targetItemId: styleQ.targetItemId, answer: "don't know" },
+        { questionId: 'q_pages', targetDecisionId: 'pages', answer: '5 pages total' },
+        { questionId: 'q_budget', targetDecisionId: 'budget', answer: 'Not sure yet' },
+      ],
+    });
+
+    const decoded = await decodeClarifyLink(encodedReply.hash, { expectedAskId: askId });
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok || decoded.payload.kind !== 'reply') throw new Error('expected reply');
+
+    const first = mergeClarifyReply(state, decoded.payload);
+    expect(first.mergedCount).toBe(2);
+    expect(first.skippedNonAnswers).toBe(2);
+    expect(first.changedItemIds).toContain(deadlineQ.targetItemId);
+
+    const mergedView = buildView(first.nextState);
+    expect(
+      mergedView.confirmed.some(
+        (i) => i.id === deadlineQ.targetItemId && i.source === 'client_answer' && i.claim === '20 December 2026',
+      ),
+    ).toBe(true);
+    expect(
+      mergedView.confirmed.some(
+        (i) => i.decisionId === 'pages' && i.source === 'client_answer' && i.claim === 'Page count and names: 5 pages total',
+      ),
+    ).toBe(true);
+    // Non-answers stayed Unclear / Missing
+    expect(mergedView.unclear.some((i) => i.id === styleQ.targetItemId)).toBe(true);
+    expect(mergedView.missing.some((m) => m.decisionId === 'budget')).toBe(true);
+
+    // Merging the same reply a second time is strictly idempotent
+    const second = mergeClarifyReply(first.nextState, decoded.payload);
+    expect(second.mergedCount).toBe(0);
+    expect(second.nextState).toBe(first.nextState);
   });
 });

@@ -1,4 +1,5 @@
 import type { AnalysisState, Category, Item, OutputLang, ProjectType, View } from './types.js';
+import type { ClarifyReplyPayload } from './clarifyLink.js';
 import { guard } from './guard.js';
 import { dominantLanguage } from './lang.js';
 import { localizeDecision } from './i18n.js';
@@ -106,12 +107,87 @@ export function buildView(state: AnalysisState, langOverride?: OutputLang): View
 }
 
 const NON_ANSWER_RE =
-  /^(idk|(i\s*)?don'?t\s*know|dunno|not\s*sure|unsure|no\s*idea|later|maybe\s*later|tbd|to\s*be\s*decided|to\s*be\s*confirmed|tbc|will\s*(tell|decide|let\s*you\s*know)\s*later|not\s*decided(\s*yet)?|haven'?t\s*decided|n\/?a|none|skip)$/i;
+  /^(idk|(i\s*)?don'?t\s*know|dunno|not\s*sure(\s+yet)?|unsure|no\s*idea|later|maybe\s*later|tbd|to\s*be\s*decided|to\s*be\s*confirmed|tbc|will\s*(tell|decide|let\s*you\s*know)\s*later|not\s*decided(\s*yet)?|haven'?t\s*decided|n\/?a|none|skip)$|^(?:জানি\s*না|এখনও\s*ঠিক\s*করিনি|ঠিক\s*নেই|পরে\s*বলব|পতা\s*নেই|पता\s*नहीं|अभी\s*तय\s*नहीं(\s*है)?|बाद\s*में(\s*बताऊँगा)?)$/iu;
 
 /** Reject vague non-answers like "idk", "not sure", or "later" so they never become Confirmed. */
 export function isNonAnswer(answer: string): boolean {
-  const cleaned = answer.trim().replace(/[.!?]+$/g, '').trim();
+  const cleaned = answer.trim().replace(/[.!?\u0964\u0965]+$/g, '').trim();
   return !cleaned || NON_ANSWER_RE.test(cleaned);
+}
+
+export interface ClarifyMergeResult {
+  nextState: AnalysisState;
+  mergedCount: number;
+  skippedNonAnswers: number;
+  changedItemIds: string[];
+}
+
+/**
+ * Idempotently merge validated client reply answers into an existing AnalysisState
+ * using applyAnswer() and isNonAnswer(). Makes zero network or AI calls.
+ */
+export function mergeClarifyReply(
+  state: AnalysisState,
+  reply: ClarifyReplyPayload,
+): ClarifyMergeResult {
+  let current = state;
+  let mergedCount = 0;
+  let skippedNonAnswers = 0;
+  const changedItemIds: string[] = [];
+  const checklist = checklistFor(state.projectType);
+
+  for (const entry of reply.answers) {
+    const clean = entry.answer.trim();
+    if (!clean || isNonAnswer(clean)) {
+      if (clean) skippedNonAnswers++;
+      continue;
+    }
+
+    if (entry.targetItemId) {
+      const existing = current.items.find((i) => i.id === entry.targetItemId);
+      if (existing) {
+        if (existing.source === 'client_answer' && existing.label === 'confirmed' && existing.claim === clean) {
+          continue;
+        }
+        const updated = applyAnswer(current, { itemId: entry.targetItemId }, clean);
+        if (updated !== current) {
+          current = updated;
+          mergedCount++;
+          changedItemIds.push(existing.id);
+        }
+        continue;
+      }
+    }
+
+    if (entry.targetDecisionId) {
+      const label = checklist.find((d) => d.id === entry.targetDecisionId)?.label ?? 'Answer';
+      const expectedClaim = `${label}: ${clean}`;
+      const alreadyPresent = current.items.some(
+        (i) =>
+          i.source === 'client_answer' &&
+          i.label === 'confirmed' &&
+          i.decisionId === entry.targetDecisionId &&
+          (i.claim === expectedClaim || i.claim === clean),
+      );
+      if (alreadyPresent) continue;
+
+      const beforeLen = current.items.length;
+      const updated = applyAnswer(current, { decisionId: entry.targetDecisionId }, clean);
+      if (updated !== current) {
+        current = updated;
+        mergedCount++;
+        const added = current.items[beforeLen];
+        if (added) changedItemIds.push(added.id);
+      }
+    }
+  }
+
+  return {
+    nextState: mergedCount > 0 ? current : state,
+    mergedCount,
+    skippedNonAnswers,
+    changedItemIds,
+  };
 }
 
 /** The user typed the client's answer. No second AI call: the item simply becomes Confirmed. */
