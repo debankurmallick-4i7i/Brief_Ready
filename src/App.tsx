@@ -40,7 +40,7 @@ function StageFallback() {
     <div
       role="status"
       aria-label="Loading section"
-      className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+      className="ui-card mx-auto w-full max-w-2xl space-y-3 rounded-lg p-6"
     >
       <div className="h-5 w-40 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
       <div className="h-4 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
@@ -680,8 +680,8 @@ export default function App() {
     : [];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#F4F4F5] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100">
+      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-6 w-6 rounded-md" aria-hidden="true" />
@@ -747,9 +747,18 @@ export default function App() {
         </div>
       </header>}
 
-      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         <Suspense fallback={<StageFallback />}>
-        <div key={`scene-${scene}`}>
+        <div
+          key={`scene-${scene}`}
+          className={
+            scene === 'about' || scene === 'clarify' || scene === 'loading'
+              ? 'flex min-h-[calc(100svh-11rem)] w-full flex-col items-center justify-center'
+              : scene === 'request'
+                ? 'flex w-full flex-col items-center'
+                : undefined
+          }
+        >
         {scene === 'clarify' && clarifyHash ? (
           <ClarifyClientPage
             hash={clarifyHash}
@@ -772,17 +781,17 @@ export default function App() {
           <RequestInput text={draftText} onTextChange={setDraftText} onContinue={() => setIntake('styles')} />
         ) : !state || !view ? (
           intake === 'styles' ? (
-            <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+            <section className="ui-card mx-auto w-full max-w-6xl space-y-4 rounded-lg p-4 sm:p-6">
               <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
                 <StyleCatalog text={draftText} onUseStyle={useStyle} />
               </fieldset>
-              {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
+              {chosen && <div className="ui-tile flex flex-wrap items-center justify-between gap-3 rounded-lg p-3">
                 <p role="status" className="text-sm font-medium text-indigo-700 dark:text-indigo-400">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
                 {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
                   onClick={() => setBrowsingStyles(true)}>Change style</button>}
               </div>}
               {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D4D4D8] pt-4 dark:border-[#3A3A44]">
                 <button
                   type="button"
                   disabled={busy || imageWorking}
@@ -876,7 +885,7 @@ export default function App() {
                       className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
                         selected
                           ? 'border border-indigo-600 bg-indigo-600 text-white'
-                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                          : 'border border-[#D4D4D8] bg-white text-zinc-700 hover:border-indigo-500 hover:bg-zinc-50 hover:text-zinc-900 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-300 dark:hover:border-indigo-400 dark:hover:bg-[#1C1C21] dark:hover:text-zinc-100'
                       }`}
                     >
                       <span>{tab.label}</span>
@@ -1005,9 +1014,9 @@ export default function App() {
         </Suspense>
       </main>
 
-      {scene !== 'intro' && <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400 sm:px-6 lg:px-8">
-          <span className="font-medium text-zinc-600 dark:text-zinc-300">BriefReady · Team Dry Run</span>
+      {scene !== 'intro' && <footer className="border-t border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 sm:px-6 lg:px-8">
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">BriefReady · Team Dry Run</span>
           <span>Data stays in this browser tab and is cleared when the tab closes.</span>
         </div>
       </footer>}

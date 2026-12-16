@@ -72,9 +72,9 @@ export function AboutYou({
   return (
     <section
       aria-label="About you"
-      className="mx-auto max-w-2xl space-y-5 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6"
+      className="ui-card mx-auto w-full max-w-2xl space-y-5 rounded-lg p-4 sm:p-6"
     >
-      <div className="space-y-1 border-b border-zinc-100 pb-3 dark:border-zinc-800">
+      <div className="ui-header-divider space-y-1">
         <h2 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-xl">About you</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Used only to sign your written brief and tell the developer how to reach you. Nothing is stored on our server.
@@ -145,7 +145,7 @@ export function AboutYou({
                   className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                     active
                       ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-200 dark:ring-indigo-400'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                      : 'ui-tile text-zinc-700 dark:text-zinc-200'
                   }`}
                 >
                   <input
@@ -193,7 +193,7 @@ export function AboutYou({
                   className={`flex cursor-pointer flex-col rounded-lg border p-3 text-left transition-colors ${
                     active
                       ? 'border-indigo-600 bg-indigo-50 text-indigo-950 ring-1 ring-indigo-600 dark:border-indigo-400 dark:bg-indigo-950/70 dark:text-indigo-100 dark:ring-indigo-400'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                      : 'ui-tile text-zinc-700 dark:text-zinc-200'
                   }`}
                 >
                   <input

@@ -60,7 +60,7 @@ function AnswerBox({
     >
       <label htmlFor={id} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">{label}</label>
       <div className="mt-2 space-y-2">
-        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+        <div className="ui-tile overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
           <textarea
             ref={boxRef}
             id={id}
@@ -150,8 +150,8 @@ export function ReviewPanel({
   const progress = total > 0 ? Math.round(((safeIndex + 1) / total) * 100) : 0;
 
   return (
-    <section aria-labelledby="review-heading" className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+    <section aria-labelledby="review-heading" className="ui-card space-y-4 rounded-lg p-4 sm:p-6">
+      <div className="ui-header-divider flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="review-heading" className="text-base font-semibold text-zinc-900 dark:text-zinc-100 sm:text-lg">Review requirements</h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
@@ -209,13 +209,13 @@ export function ReviewPanel({
           <section
             key={entry.key}
             aria-label="Review item"
-            className={`rounded-lg border bg-zinc-50 p-4 [overflow-wrap:anywhere] dark:bg-zinc-950/60 ${
+            className={`ui-tile rounded-lg p-4 [overflow-wrap:anywhere] ${
               entry.kind === 'missing'
-                ? 'border-dashed border-zinc-300 dark:border-zinc-700'
-                : entry.item.id === activeId
-                  ? 'border-indigo-300 dark:border-indigo-700'
-                  : 'border-zinc-200 dark:border-zinc-800'
-            }`}
+                ? 'edge-missing'
+                : entry.item.label === 'confirmed'
+                  ? 'edge-confirmed'
+                  : 'edge-unclear'
+            } ${entry.kind === 'item' && entry.item.id === activeId ? 'ring-1 ring-indigo-500/40' : ''}`}
           >
             {entry.kind === 'item' ? (
               <>

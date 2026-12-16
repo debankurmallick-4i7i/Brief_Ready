@@ -93,7 +93,7 @@ export function StyleCatalog({
 
   return (
     <section aria-labelledby="style-heading" className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="ui-header-divider flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="style-heading" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
             {onUseStyle ? 'Choose a style' : 'Example site gallery'}
@@ -131,7 +131,7 @@ export function StyleCatalog({
             <button
               type="button"
               onClick={() => setOpen({ style, score, matches })}
-              className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white p-2 text-left transition-colors hover:border-indigo-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-indigo-500"
+              className="ui-tile group flex h-full w-full flex-col overflow-hidden rounded-lg bg-white p-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-[#1C1C21] dark:focus-visible:outline-indigo-400"
             >
               <span className="relative block overflow-hidden rounded-lg bg-slate-100">
                 <span className="block aspect-video w-full">

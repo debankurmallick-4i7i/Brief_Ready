@@ -103,9 +103,9 @@ export function RealityCheckPanel({
   return (
     <section
       aria-label="Scope, budget, and deadline reality check"
-      className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6"
+      className="ui-card rounded-lg p-4 sm:p-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-100 pb-3 dark:border-zinc-800">
+      <div className="ui-header-divider flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Reality check</h2>
@@ -140,7 +140,7 @@ export function RealityCheckPanel({
             value={hourlyRate}
             onChange={(e) => onChangeHourlyRate(e.target.value)}
             placeholder={ratePlaceholder}
-            className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm text-zinc-900 focus:border-indigo-600 focus:bg-white focus:outline-2 focus:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-indigo-400 dark:focus:bg-zinc-950 dark:focus:outline-indigo-400"
+            className="mt-1 w-full rounded-lg border border-[#D4D4D8] bg-[#FAFAFA] px-3 py-1.5 text-sm text-zinc-900 focus:border-indigo-600 focus:bg-white focus:outline-2 focus:outline-indigo-600 dark:border-[#3A3A44] dark:bg-[#1C1C21] dark:text-zinc-100 dark:focus:border-indigo-400 dark:focus:bg-[#1C1C21] dark:focus:outline-indigo-400"
           />
         </label>
         <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -153,7 +153,7 @@ export function RealityCheckPanel({
             value={hoursPerWeek}
             onChange={(e) => onChangeHoursPerWeek(e.target.value)}
             placeholder="e.g. 25 (optional)"
-            className="mt-1 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm text-zinc-900 focus:border-indigo-600 focus:bg-white focus:outline-2 focus:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-indigo-400 dark:focus:bg-zinc-950 dark:focus:outline-indigo-400"
+            className="mt-1 w-full rounded-lg border border-[#D4D4D8] bg-[#FAFAFA] px-3 py-1.5 text-sm text-zinc-900 focus:border-indigo-600 focus:bg-white focus:outline-2 focus:outline-indigo-600 dark:border-[#3A3A44] dark:bg-[#1C1C21] dark:text-zinc-100 dark:focus:border-indigo-400 dark:focus:bg-[#1C1C21] dark:focus:outline-indigo-400"
           />
         </label>
       </div>
@@ -164,7 +164,7 @@ export function RealityCheckPanel({
           { title: 'Budget check', check: report.budgetCheck, jumpLabel: 'Answer budget question' },
           { title: 'Deadline check', check: report.deadlineCheck, jumpLabel: 'Answer deadline question' },
         ].map(({ title, check, jumpLabel }) => (
-          <div key={title} className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+          <div key={title} className="ui-tile rounded-lg p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300">{title}</h3>
               <VerdictBadge verdict={check.verdict} />
@@ -200,7 +200,7 @@ export function RealityCheckPanel({
       )}
 
       {/* Collapsed by default details */}
-      <details className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/60">
+      <details className="ui-tile mt-3 rounded-lg">
         <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-zinc-700 hover:text-indigo-700 dark:text-zinc-300 dark:hover:text-indigo-400">
           Effort breakdown &amp; assumptions ({report.effort.items.length} item
           {report.effort.items.length === 1 ? '' : 's'})

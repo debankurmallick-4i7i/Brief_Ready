@@ -168,8 +168,8 @@ export function QuestionsPanel({
   }
 
   return (
-    <section aria-label="Questions for the client" className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+    <section aria-label="Questions for the client" className="ui-card rounded-lg p-4 sm:p-6">
+      <div className="ui-header-divider flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 sm:text-lg">
             Questions to ask the client <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">({questionCount})</span>
@@ -245,7 +245,7 @@ export function QuestionsPanel({
           </div>
 
           {current && (
-            <div key={current.id || current.text} inert={leaving} className={`question-card mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/60 sm:p-6 ${leaving ? 'is-leaving' : ''}`}>
+            <div key={current.id || current.text} inert={leaving} className={`question-card ui-tile mt-4 rounded-lg p-4 sm:p-6 ${leaving ? 'is-leaving' : ''}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">Q{number}</span>
                 {current.tier === 'ask_first' ? (
@@ -283,7 +283,7 @@ export function QuestionsPanel({
                             className={`rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
                               draft === option
                                 ? 'border-indigo-600 bg-indigo-600 text-white'
-                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/60'
+                                : 'ui-tile bg-white text-zinc-700 dark:bg-[#1C1C21] dark:text-zinc-200'
                             }`}
                           >
                             {option}
@@ -296,7 +296,7 @@ export function QuestionsPanel({
                   <label htmlFor={`q-answer-${current.id}`} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     The client&apos;s answer
                   </label>
-                  <div className="mt-1.5 overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+                  <div className="ui-tile mt-1.5 overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
                     <textarea
                       ref={answerRef}
                       id={`q-answer-${current.id}`}
@@ -388,7 +388,7 @@ export function QuestionsPanel({
       )}
 
       {onMergeReplyLink && (
-        <div className="mt-5 space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+        <div className="mt-5 space-y-3 border-t border-[#D4D4D8] pt-4 dark:border-[#3A3A44]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Stateless client clarification link</h3>
@@ -461,7 +461,7 @@ export function QuestionsPanel({
 
           {pasteOpen && (
             <form
-              className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60"
+              className="ui-tile space-y-2 rounded-lg p-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!mergeBusy && replyInput.trim()) void onMergeReplyLink(replyInput);

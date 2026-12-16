@@ -9,7 +9,7 @@ const CRITICAL_SHELL_CSS = `
   html { line-height: 1.5; -webkit-text-size-adjust: 100%; }
   body {
     margin: 0;
-    background-color: #fafafa;
+    background-color: #f4f4f5;
     color: #18181b;
     font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", "Noto Sans Devanagari", sans-serif;
     -webkit-font-smoothing: antialiased;

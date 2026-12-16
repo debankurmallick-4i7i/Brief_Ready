@@ -179,7 +179,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
 
   if (!decoded) {
     return (
-      <section className="mx-auto max-w-xl rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+      <section className="ui-card mx-auto w-full max-w-xl rounded-lg p-6">
         <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">Opening questions…</p>
       </section>
     );
@@ -187,7 +187,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
 
   if (!decoded.ok) {
     return (
-      <section aria-label="Clarification link problem" className="mx-auto max-w-xl space-y-4 rounded-lg border border-amber-200 bg-white p-5 dark:border-amber-800/70 dark:bg-zinc-900 sm:p-6">
+      <section aria-label="Clarification link problem" className="ui-card mx-auto w-full max-w-xl space-y-4 rounded-lg border-amber-300 p-5 dark:border-amber-800/70 sm:p-6">
         <div className="flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
           <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" />
           <div className="space-y-1">
@@ -219,8 +219,8 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
 
   if (decoded.payload.kind === 'reply') {
     return (
-      <section aria-label={t.replyNoticeHeading} className="mx-auto max-w-xl space-y-4 rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{t.replyNoticeHeading}</h1>
+      <section aria-label={t.replyNoticeHeading} className="ui-card mx-auto w-full max-w-xl space-y-4 rounded-lg p-5 sm:p-6">
+        <h1 className="ui-header-divider text-lg font-semibold text-zinc-900 dark:text-zinc-100">{t.replyNoticeHeading}</h1>
         <p className="text-sm text-zinc-700 dark:text-zinc-300">{t.replyNoticeBody}</p>
         <div className="flex flex-wrap gap-2">
           <CopyButton label={t.copyReplyBtn} variant="primary" getText={() => window.location.href} />
@@ -280,9 +280,9 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
   }
 
   return (
-    <section aria-label={ask.projectTitle || t.titleFallback} className="mx-auto max-w-xl space-y-4">
-      <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3 dark:border-zinc-800">
+    <section aria-label={ask.projectTitle || t.titleFallback} className="mx-auto w-full max-w-xl space-y-4">
+      <div className="ui-card rounded-lg p-4 sm:p-6">
+        <div className="ui-header-divider flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{ask.projectTitle || t.titleFallback}</h1>
             <p className="text-xs font-medium text-indigo-700 dark:text-indigo-400">{t.progress(answeredCount, total)}</p>
@@ -354,7 +354,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
                       className={`min-h-[44px] rounded-lg border px-4 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
                         currentVal === opt
                           ? 'border-indigo-600 bg-indigo-600 text-white'
-                          : 'border-zinc-200 bg-white text-zinc-800 hover:border-indigo-300 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/60'
+                          : 'ui-tile bg-white text-zinc-800 dark:bg-[#1C1C21] dark:text-zinc-200'
                       }`}
                     >
                       {opt}
@@ -368,7 +368,7 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
               <label htmlFor={`client-q-${current.id}`} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 {t.answerLabel}
               </label>
-              <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+              <div className="ui-tile overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
                 <textarea
                   ref={inputRef}
                   id={`client-q-${current.id}`}

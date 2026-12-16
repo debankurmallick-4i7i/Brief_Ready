@@ -113,7 +113,13 @@ export function StyleAttachments({
   }
 
   return (
-    <fieldset disabled={busy}>
+    <fieldset disabled={busy} className="space-y-3 pt-2">
+          <div className="ui-header-divider">
+            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Reference images &amp; notes</h3>
+            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+              Optional screenshots, mockups, or extra styling notes.
+            </p>
+          </div>
           {/* Image attachments dropzone */}
           <div
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -123,8 +129,8 @@ export function StyleAttachments({
               setDragging(false);
               if (e.dataTransfer?.files?.length) void addFiles(e.dataTransfer.files);
             }}
-            className={`mt-4 rounded-lg border border-dashed p-3 transition-colors ${
-              dragging ? 'border-indigo-600 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-950/60' : 'border-zinc-300 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950/60'
+            className={`mt-3 rounded-lg border border-dashed p-3 transition-colors ${
+              dragging ? 'border-indigo-600 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-950/60' : 'border-[#D4D4D8] bg-[#FAFAFA] dark:border-[#3A3A44] dark:bg-[#1C1C21]'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -162,7 +168,7 @@ export function StyleAttachments({
             {images.length > 0 && (
               <ul className="mt-3 grid gap-3 sm:grid-cols-3">
                 {images.map((img) => (
-                  <li key={img.id} className="flex flex-col justify-between rounded-lg border border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900">
+                  <li key={img.id} className="ui-tile flex flex-col justify-between rounded-lg p-2">
                     <div className="relative flex h-24 items-center justify-center overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-950">
                       <img src={img.dataUrl} alt={img.name} className="h-full w-full object-contain" />
                       <button
@@ -233,7 +239,7 @@ export function StyleAttachments({
           <label htmlFor="style-notes" className="block text-xs font-medium text-zinc-800 dark:text-zinc-200">
             Style notes (optional)
           </label>
-          <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+          <div className="ui-tile overflow-hidden rounded-lg focus-within:ring-1 focus-within:ring-indigo-600 dark:focus-within:ring-indigo-400">
             <textarea
               ref={styleNotesRef}
               id="style-notes"

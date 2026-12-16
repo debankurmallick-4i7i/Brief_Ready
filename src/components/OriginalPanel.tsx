@@ -15,8 +15,8 @@ export function OriginalPanel({ original, items, activeId }: { original: string;
   const textFontClass = HAS_INDIC_SCRIPT.test(original) ? 'font-sans' : 'font-mono';
 
   return (
-    <section aria-label="Original request" className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3 dark:border-zinc-800">
+    <section aria-label="Original request" className="ui-card rounded-lg p-4 sm:p-5">
+      <div className="ui-header-divider flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400">Client&apos;s exact words</h2>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">

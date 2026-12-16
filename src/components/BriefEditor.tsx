@@ -10,7 +10,7 @@ import {
 import type { ImageAttachment } from '../lib/images';
 import type { StylePick } from '../lib/styleCatalog';
 import { CopyButton, copyToClipboard } from './CopyButton';
-import { AlertIcon, CheckCircleIcon, PencilIcon, QuestionCircleIcon } from './Icons';
+import { AlertIcon, CheckCircleIcon, MinusCircleIcon, PencilIcon, QuestionCircleIcon } from './Icons';
 import { MicButton } from './MicButton';
 import { StyleMock } from './StyleMock';
 import type { StylePlatform } from './StyleCatalog';
@@ -128,8 +128,8 @@ export function BriefEditor({
 
   return (
     <div className="space-y-4">
-      <section aria-label="Written brief" className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+      <section aria-label="Written brief" className="ui-card rounded-lg p-4 sm:p-6">
+        <div className="ui-header-divider flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 sm:text-lg">Written brief</h2>
@@ -230,7 +230,7 @@ export function BriefEditor({
             </div>
           ) : (
             <>
-              <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+              <div className="ui-tile overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
                 <textarea
                   ref={writtenRef}
                   id="written-brief-textarea"
@@ -279,8 +279,8 @@ export function BriefEditor({
         </div>
       </section>
 
-      <details className="group rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-zinc-800/70 sm:px-6">
+      <details className="ui-card group rounded-lg">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-[#1C1C21] sm:px-6">
           <span>Structured summary (verified requirements &amp; evidence)</span>
           <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
             {confirmedLines.length} confirmed · {openQuestions.length} open question{openQuestions.length === 1 ? '' : 's'}
@@ -289,8 +289,8 @@ export function BriefEditor({
           </span>
         </summary>
 
-        <section aria-label="Draft brief" className="border-t border-zinc-200 p-4 dark:border-zinc-800 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+        <section aria-label="Draft brief" className="border-t border-[#D4D4D8] p-4 dark:border-[#3A3A44] sm:p-6">
+          <div className="ui-header-divider flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Structured breakdown</h3>
               <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
@@ -321,8 +321,8 @@ export function BriefEditor({
             </div>
           </div>
 
-          <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Brief at a glance</h4>
+          <div className="ui-tile mt-4 rounded-lg p-4">
+            <h4 className="ui-header-divider text-sm font-semibold text-zinc-900 dark:text-zinc-100">Brief at a glance</h4>
             <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
               <div>
                 <ul className="space-y-1 text-sm text-zinc-800 dark:text-zinc-200">
@@ -374,17 +374,43 @@ export function BriefEditor({
             </div>
           </div>
 
-          <div className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+          <div className="mt-4 space-y-3">
             {sections.map((s) => {
               const isEdited = editedIds.has(s.id);
               const isStale = staleEditedIds.has(s.id);
               const isEditing = editingId === s.id;
               const textareaId = `sec-${s.id}`;
+              const edgeClass =
+                s.id === 'confirmed'
+                  ? 'edge-confirmed'
+                  : s.id === 'unclear'
+                    ? 'edge-unclear'
+                    : s.id === 'missing'
+                      ? 'edge-missing'
+                      : '';
 
               return (
-                <article key={s.id} className="py-4 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <article key={s.id} className={`ui-tile rounded-lg p-4 ${edgeClass}`}>
+                  <div className="ui-header-divider flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
+                      {s.id === 'confirmed' && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>Confirmed</span>
+                        </span>
+                      )}
+                      {s.id === 'unclear' && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+                          <QuestionCircleIcon className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>Unclear</span>
+                        </span>
+                      )}
+                      {s.id === 'missing' && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          <MinusCircleIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+                          <span>Missing</span>
+                        </span>
+                      )}
                       <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{s.title}</h4>
                       {isEdited && (
                         <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
@@ -445,7 +471,7 @@ export function BriefEditor({
                       <label htmlFor={textareaId} className="sr-only">
                         Edit {s.title}
                       </label>
-                      <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+                      <div className="ui-tile overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
                         <textarea
                           ref={sectionRef}
                           id={textareaId}
