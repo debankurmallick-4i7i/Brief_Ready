@@ -8,7 +8,15 @@ import type { ImageAttachment } from './lib/images';
 import type { MergeFeedback } from './components/QuestionsPanel';
 import { RequestInput } from './components/RequestInput';
 import { AlertIcon, CheckCircleIcon, MoonIcon, SunIcon } from './components/Icons';
-import { applyThemeToDocument, resolveTheme, subscribeToDeviceTheme, toggleTheme, type ThemeMode } from './lib/theme';
+import {
+  applyThemeToDocument,
+  getAnimationEnabled,
+  resolveTheme,
+  saveAnimationEnabled,
+  subscribeToDeviceTheme,
+  toggleTheme,
+  type ThemeMode,
+} from './lib/theme';
 import { clearSession, loadSession, saveSession, SESSION_VERSION, shouldPersistSession, type SavedSession } from './lib/session';
 import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
@@ -22,6 +30,7 @@ const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) =>
 const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
 const loadRealityCheckPanel = () => import('./components/RealityCheckPanel').then((m) => ({ default: m.RealityCheckPanel }));
 const loadClarifyClientPage = () => import('./components/ClarifyClientPage').then((m) => ({ default: m.ClarifyClientPage }));
+const loadBackground3D = () => import('./components/Background3D').then((m) => ({ default: m.Background3D }));
 const loadMicButton = () => import('./components/MicButton');
 const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.resultsHelpers);
 
@@ -34,6 +43,7 @@ const OriginalPanel = lazy(loadOriginalPanel);
 const BriefEditor = lazy(loadBriefEditor);
 const RealityCheckPanel = lazy(loadRealityCheckPanel);
 const ClarifyClientPage = lazy(loadClarifyClientPage);
+const Background3D = lazy(loadBackground3D);
 
 function StageFallback() {
   return (
@@ -63,6 +73,7 @@ const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
 export default function App() {
   const [initialSession] = useState<SavedSession | null>(() => loadSession());
   const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme());
+  const [bgAnimEnabled, setBgAnimEnabled] = useState<boolean>(() => getAnimationEnabled());
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
@@ -681,6 +692,11 @@ export default function App() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#F4F4F5] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100">
+      {theme === 'dark' && (
+        <Suspense fallback={null}>
+          <Background3D enabled={bgAnimEnabled} />
+        </Suspense>
+      )}
       {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -723,6 +739,22 @@ export default function App() {
                 )}
               </>
             )}
+            {theme === 'dark' && (
+              <button
+                type="button"
+                aria-pressed={bgAnimEnabled}
+                onClick={() =>
+                  setBgAnimEnabled((prev) => {
+                    const next = !prev;
+                    saveAnimationEnabled(next);
+                    return next;
+                  })
+                }
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#3A3A44] bg-[#1C1C21] px-2.5 text-xs font-medium text-zinc-200 hover:border-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+              >
+                {bgAnimEnabled ? 'Animation on' : 'Animation off'}
+              </button>
+            )}
             <button
               type="button"
               data-theme-toggle="true"
@@ -747,7 +779,7 @@ export default function App() {
         </div>
       </header>}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         <Suspense fallback={<StageFallback />}>
         <div
           key={`scene-${scene}`}
@@ -1014,7 +1046,7 @@ export default function App() {
         </Suspense>
       </main>
 
-      {scene !== 'intro' && <footer className="border-t border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
+      {scene !== 'intro' && <footer className="relative z-10 border-t border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 sm:px-6 lg:px-8">
           <span className="font-medium text-zinc-700 dark:text-zinc-300">BriefReady · Team Dry Run</span>
           <span>Data stays in this browser tab and is cleared when the tab closes.</span>
