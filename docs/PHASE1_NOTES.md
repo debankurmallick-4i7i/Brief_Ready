@@ -16,7 +16,15 @@
 
 ## Bugs / Notes Observed Outside Phase 1 Scope
 
-- Note: Baseline `docs/gold-results.md` shows `1 (of 21)` confirmed items failing claim check on the pre-existing gold set (will check whether A4 affects this or if it is an existing English baseline item).
+- Note: Baseline `docs/gold-results.md` shows `1 (of 21)` confirmed items failing claim check on the pre-existing gold set (`g09`, where `"Build an Android app... maybe by next month."` includes `"maybe by next month"` inside the fallback sentence quote).
+
+## End-to-End Stateless Clarification Link Check (Step C6)
+
+- Covered automatically in `tests/clarify-link.test.ts` (`End-to-end clarification link round trip on 3 gold-set requests (C6)`).
+- Scenarios verified across 3 gold-set requests (`g01` English, `g21` Bengali, `g24` Hindi mixed):
+  1. `analyze` -> `buildView` -> `encodeAskLink` (`#c=...`, `includeOriginal: false`, under token cap).
+  2. `decodeClarifyLink` -> client answers Q1 (real answer) + Q2 (non-answer `"not sure"` / `"জানি না"` / `"पता नहीं"`) -> `encodeReplyLink`.
+  3. `decodeClarifyLink(..., { expectedAskId })` -> `mergeClarifyReply`: verifies Q1 enters `confirmed` with `source: 'client_answer'`, Q2 stays Unclear/Missing, repeat merge is idempotent (`mergedCount === 0`), and a `vi.stubGlobal('fetch', ...)` spy proves **zero** network/server calls are ever made.
 
 ## Reviewer Rating Checklist (Improvement B — Manual Team Rating)
 

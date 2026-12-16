@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import gold from './gold/requests.json';
 import {
   computeBriefAskId,
   decodeClarifyLink,
@@ -298,5 +299,88 @@ describe('Clarification reply merge logic (C3)', () => {
     const second = mergeClarifyReply(first.nextState, decoded.payload);
     expect(second.mergedCount).toBe(0);
     expect(second.nextState).toBe(first.nextState);
+  });
+});
+
+describe('End-to-end clarification link round trip on 3 gold-set requests (C6)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('completes create link -> client answer -> reply link -> merge on 3 gold requests (en, bn, hi) with zero network/server calls', async () => {
+    const scenarios = [
+      { id: 'g01', answerText: '15 January 2027', nonAnswer: 'not sure' },
+      { id: 'g21', answerText: '২০ ডিসেম্বর ২০২৬', nonAnswer: 'জানি না' },
+      { id: 'g24', answerText: '২५ दिसंबर २०२६', nonAnswer: 'पता नहीं' },
+    ];
+
+    const fetchSpy = vi.fn().mockRejectedValue(new Error('Network call forbidden during stateless link flow'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    for (const sc of scenarios) {
+      const req = gold.find((g) => g.id === sc.id)!;
+      expect(req).toBeDefined();
+
+      const state = await analyze(req.text);
+      const view = buildView(state);
+      expect(view.questions.length).toBeGreaterThanOrEqual(2);
+
+      const askId = computeBriefAskId(state.original, state.projectType);
+      fetchSpy.mockClear();
+
+      // 1. Developer creates ask link (default: original excluded, zero network calls)
+      const askLink = await encodeAskLink({
+        askId,
+        projectType: state.projectType,
+        projectTitle: `${state.projectType} brief`,
+        lang: state.outputLang ?? 'en',
+        questions: view.questions,
+        original: state.original,
+        includeOriginal: false,
+      });
+      expect(askLink.hash.startsWith('#c=')).toBe(true);
+      expect(askLink.token.length).toBeLessThanOrEqual(MAX_CLARIFY_TOKEN_CHARS);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // 2. Client opens link & decodes payload offline
+      const decodedAsk = await decodeClarifyLink(askLink.url);
+      expect(decodedAsk.ok).toBe(true);
+      if (!decodedAsk.ok || decodedAsk.payload.kind !== 'ask') throw new Error('expected ask');
+      expect(decodedAsk.payload.original).toBeUndefined();
+
+      // 3. Client answers first question and writes a non-answer on second question
+      const q1 = decodedAsk.payload.questions[0];
+      const q2 = decodedAsk.payload.questions[1];
+      const replyLink = await encodeReplyLink({
+        askId: decodedAsk.payload.askId,
+        lang: decodedAsk.payload.lang,
+        answers: [
+          { questionId: q1.id, targetItemId: q1.targetItemId, targetDecisionId: q1.targetDecisionId, answer: sc.answerText },
+          { questionId: q2.id, targetItemId: q2.targetItemId, targetDecisionId: q2.targetDecisionId, answer: sc.nonAnswer },
+        ],
+      });
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // 4. Developer pastes / opens reply link and merges idempotently
+      const decodedReply = await decodeClarifyLink(replyLink.hash, { expectedAskId: askId });
+      expect(decodedReply.ok).toBe(true);
+      if (!decodedReply.ok || decodedReply.payload.kind !== 'reply') throw new Error('expected reply');
+
+      const merged = mergeClarifyReply(state, decodedReply.payload);
+      expect(merged.mergedCount).toBe(1);
+      expect(merged.skippedNonAnswers).toBe(1);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      const updatedView = buildView(merged.nextState);
+      expect(
+        updatedView.confirmed.some((i) => i.source === 'client_answer' && i.claim.includes(sc.answerText)),
+      ).toBe(true);
+
+      // Re-merging is idempotent and makes no server call
+      const reMerged = mergeClarifyReply(merged.nextState, decodedReply.payload);
+      expect(reMerged.mergedCount).toBe(0);
+      expect(reMerged.nextState).toBe(merged.nextState);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }
   });
 });
