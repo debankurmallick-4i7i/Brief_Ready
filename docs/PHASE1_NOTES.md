@@ -18,6 +18,13 @@
 
 - Note: Baseline `docs/gold-results.md` shows `1 (of 21)` confirmed items failing claim check on the pre-existing gold set (`g09`, where `"Build an Android app... maybe by next month."` includes `"maybe by next month"` inside the fallback sentence quote).
 
+## Live Gemini Indic Smoke Test (Task 4)
+
+- Script: `scripts/test-indic-gemini.ts` (`npx tsx scripts/test-indic-gemini.ts`)
+- Model tested: `gemini-3.5-flash-lite` (key read from `.env.local` via `ensureLocalEnv()`, never logged)
+- Requests tested: 3 Bengali (`bn1`–`bn3`) and 3 Hindi (`hi1`–`hi3`), including mixed English technical terms (`Android`, `iOS`, `website`, `WhatsApp`, `UPI`) and Bengali/Devanagari digits (`৫`, `২০,০০০`, `५`, `१५,०००`, `२५,०००`, `१०`).
+- Result: **6/6 succeeded in `ai` mode (`Failure count: 0`)** for both `analyze` and `write-brief` (`schema=ok`, `briefVerify=PASS`). All confirmed quotes matched the original text verbatim without translation or demotions.
+
 ## End-to-End Stateless Clarification Link Check (Step C6)
 
 - Covered automatically in `tests/clarify-link.test.ts` (`End-to-end clarification link round trip on 3 gold-set requests (C6)`).
