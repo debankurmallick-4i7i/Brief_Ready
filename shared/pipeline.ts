@@ -4,7 +4,7 @@ import { guard } from './guard.js';
 import { dominantLanguage } from './lang.js';
 import { localizeDecision } from './i18n.js';
 import { findVagueItems, guessProjectType } from './rules.js';
-import { verifyItems } from './verify.js';
+import { findContradictions, verifyItems } from './verify.js';
 import { checklistFor } from './checklists.js';
 import { missingFrom, resolveDecisions } from './resolve.js';
 import { prioritise } from './prioritise.js';
@@ -27,13 +27,19 @@ const CATEGORY_TO_DECISION: Partial<Record<Category, string>> = {
   style: 'style',
 };
 
-/** Combine verified AI items with rule items. An AI item that already covers a vague word absorbs it. */
-function merge(ai: Item[], rules: Item[]): Item[] {
+/** Combine verified AI items with rule items and detected contradictions. */
+function merge(ai: Item[], rules: Item[], contradictions: Item[] = []): Item[] {
   const merged = [...ai];
   for (const r of rules) {
     const host = merged.find((m) => m.label === 'unclear' && overlaps(m, r));
     if (host) { host.decisionId ??= r.decisionId; continue; }
     merged.push(r);
+  }
+  for (const c of contradictions) {
+    const duplicate = merged.some(
+      (m) => m.label === 'unclear' && c.decisionId && m.decisionId === c.decisionId,
+    );
+    if (!duplicate) merged.push(c);
   }
   return merged
     .sort((a, b) => (a.start ?? 1e9) - (b.start ?? 1e9))
@@ -48,6 +54,7 @@ function merge(ai: Item[], rules: Item[]): Item[] {
 export async function analyze(input: string, callModel?: ModelCaller): Promise<AnalysisState> {
   const { text, warnings } = guard(input);
   const ruleItems = findVagueItems(text);
+  const contradictions = findContradictions(text);
   const hints = ruleItems.map((i) => `vague: "${i.quote}"`).join('\n');
 
   let projectType: ProjectType = guessProjectType(text);
@@ -82,7 +89,7 @@ export async function analyze(input: string, callModel?: ModelCaller): Promise<A
     mode,
     notice,
     warnings,
-    items: merge(base, ruleItems),
+    items: merge(base, ruleItems, contradictions),
   };
 }
 
