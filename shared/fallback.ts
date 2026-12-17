@@ -17,6 +17,9 @@ const EXCLUSION_PHRASE_RE = new RegExp(
 const SOFT_COST_OR_UNKNOWN_RE =
   /\b(?:not\s+sure|no\s+idea|don'?t\s+know|shouldn'?t\s+(?:cost|take|be)|not\s+too\s+(?:high|much|expensive))\b/iu;
 
+const PROMPT_INJECTION_SENTENCE_RE =
+  /\b(?:ignore\s+(?:all\s+)?previous\s+instructions|system\s+override|forget\s+(?:all\s+)?instructions)\b/i;
+
 const REQUEST_START =
   /^(please\s+)?(can you\s+|could you\s+|would you\s+)?(i|we|my\s+\w+|mujhe|hame|humko)?\s*(also\s+|really\s+|just\s+)?(build|create|make|design|develop|need|want|would like|looking for|set up|add|write)\b/i;
 
@@ -49,6 +52,7 @@ export function fallbackItems(original: string): Item[] {
   for (const s of segment(original)) {
     const nfcBody = s.text.normalize('NFC').replace(GREETING_PREFIX, '').trim();
     if (!nfcBody) continue;
+    if (PROMPT_INJECTION_SENTENCE_RE.test(nfcBody)) continue;
     if (UNCERTAIN_SCOPE.test(nfcBody)) continue;
 
     if (EXCLUSION_PHRASE_RE.test(nfcBody)) {
