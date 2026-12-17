@@ -28,19 +28,19 @@ export function TrustReportPanel({ state }: { state: AnalysisState }) {
 
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="ui-tile rounded-lg p-2.5">
-          <dt className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Total items</dt>
+          <dt className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Total items</dt>
           <dd className="mt-0.5 text-base font-semibold text-zinc-900 dark:text-zinc-100">{report.totalItems}</dd>
         </div>
         <div className="ui-tile rounded-lg p-2.5">
-          <dt className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Quotes verified</dt>
+          <dt className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Quotes verified</dt>
           <dd className="mt-0.5 text-base font-semibold text-emerald-700 dark:text-emerald-400">{report.quotesVerified}</dd>
         </div>
         <div className="ui-tile rounded-lg p-2.5">
-          <dt className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">AI claims demoted</dt>
+          <dt className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">AI claims demoted</dt>
           <dd className="mt-0.5 text-base font-semibold text-amber-700 dark:text-amber-400">{report.demotedCount}</dd>
         </div>
         <div className="ui-tile rounded-lg p-2.5">
-          <dt className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Invented removed</dt>
+          <dt className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Invented removed</dt>
           <dd className="mt-0.5 text-base font-semibold text-zinc-900 dark:text-zinc-100">{report.inventedRemoved}</dd>
         </div>
       </dl>

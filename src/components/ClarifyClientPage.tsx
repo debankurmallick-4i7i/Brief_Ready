@@ -298,8 +298,8 @@ export function ClarifyClientPage({ hash, onExitToApp }: ClarifyClientPageProps)
         </div>
 
         {ask.original && (
-          <details className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
-            <summary className="cursor-pointer font-medium text-zinc-800 dark:text-zinc-200">{t.originalToggle}</summary>
+          <details className="ui-tile mt-3 rounded-lg px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300">
+            <summary className="cursor-pointer rounded font-medium text-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-200 dark:focus-visible:outline-indigo-400">{t.originalToggle}</summary>
             <p className="mt-2 whitespace-pre-wrap leading-5">{ask.original}</p>
           </details>
         )}

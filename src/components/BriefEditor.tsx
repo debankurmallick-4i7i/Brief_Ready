@@ -306,7 +306,7 @@ export function BriefEditor({
       </section>
 
       <details className="ui-card group rounded-lg">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-[#1C1C21] sm:px-6">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-100 dark:hover:bg-[#1C1C21] dark:focus-visible:outline-indigo-400 sm:px-6">
           <span>Structured summary (verified requirements &amp; evidence)</span>
           <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
             {confirmedLines.length} confirmed · {openQuestions.length} open question{openQuestions.length === 1 ? '' : 's'}
@@ -376,7 +376,7 @@ export function BriefEditor({
                 )}
               </div>
               <div className="rounded-lg border border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Style chosen</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400">Style chosen</p>
                 {chosen ? (
                   <>
                     <div className="mt-1 aspect-video w-full overflow-hidden rounded-md">

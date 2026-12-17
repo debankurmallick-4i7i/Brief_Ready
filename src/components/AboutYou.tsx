@@ -11,6 +11,7 @@ export interface AboutYouProps {
   onBack: () => void;
   onContinue: () => void;
   onSkip: () => void;
+  onFallbackAnalyse?: () => void;
 }
 
 const CONTACT_OPTIONS: { id: ContactMethod; label: string }[] = [
@@ -33,6 +34,7 @@ export function AboutYou({
   onBack,
   onContinue,
   onSkip,
+  onFallbackAnalyse,
 }: AboutYouProps) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -223,9 +225,19 @@ export function AboutYou({
         )}
 
         {error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300">
-            {error}
-          </p>
+          <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300">
+            <p>{error}</p>
+            {onFallbackAnalyse && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onFallbackAnalyse}
+                className="rounded-md border border-indigo-600 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-400 dark:bg-zinc-900 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
+              >
+                Use rule-based review instead
+              </button>
+            )}
+          </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">

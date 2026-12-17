@@ -53,7 +53,7 @@ export function OriginalPanel({ original, items, activeId }: { original: string;
           );
         })}
       </p>
-      <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">Each step of the review highlights its quote here.</p>
+      <p className="mt-3 text-xs text-zinc-600 dark:text-zinc-400">Each step of the review highlights its quote here.</p>
     </section>
   );
 }
