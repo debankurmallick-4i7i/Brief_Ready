@@ -112,4 +112,22 @@ describe('Multilingual output, templates, and question bank (A7)', () => {
     });
     expect(rejectedNum.ok).toBe(false);
   });
+
+  it('matches "modern" look/screenshots questions to visual style options instead of screen counts', async () => {
+    const req =
+      'Hi, I need a website for my bakery. Should look modern, people can order cakes online. Budget is Rs 20,000. Need it in 3 weeks. No login needed.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    const modernQ = view.questions.find((q) => /modern/i.test(q.text));
+    expect(modernQ).toBeDefined();
+
+    const [modernOpts, screenOpts] = localQuestionOptions(
+      [modernQ!.text, 'What are the main screens, and what does the user do on each?'],
+      'en',
+      req,
+    );
+    expect(modernOpts.options).toContain('I will send examples');
+    expect(modernOpts.options.some((o) => /screens/i.test(o))).toBe(false);
+    expect(screenOpts.options).toContain('3–5 screens');
+  });
 });
