@@ -746,20 +746,20 @@ export default function App() {
         </Suspense>
       )}
       {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518] print:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <img src="/favicon.svg" alt="" className="h-6 w-6 rounded-md" aria-hidden="true" />
-            <span className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">BriefReady</span>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-1 sm:gap-4 sm:px-6 sm:py-1.5 lg:px-8">
+          <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
+            <img src="/favicon.svg" alt="" className="h-5 w-5 rounded-md sm:h-6 sm:w-6" aria-hidden="true" />
+            <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-base">BriefReady</span>
             <span className="hidden truncate border-l border-zinc-200 pl-3 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 lg:block">
               Clear requirements before the first line of code
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className={confirmingNew ? 'flex flex-wrap items-center justify-end gap-1.5 sm:gap-2' : 'flex shrink-0 items-center justify-end gap-1.5 sm:gap-2'}>
             {state && (
               <>
                 {confirmingNew ? (
-                  <div role="alertdialog" aria-label="Confirm new request" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs dark:border-amber-800/70 dark:bg-amber-950/60">
+                  <div role="alertdialog" aria-label="Confirm new request" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs dark:border-amber-800/70 dark:bg-amber-950/60 sm:px-3 sm:py-1.5">
                     <span className="font-medium text-amber-900 dark:text-amber-200">Clear current brief and start over?</span>
                     <button
                       type="button"
@@ -780,9 +780,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setConfirmingNew(true)}
-                    className="min-h-[44px] rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
+                    className="inline-flex min-h-[36px] shrink-0 items-center rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400 sm:min-h-[44px] sm:px-3 sm:py-1.5"
                   >
-                    New request
+                    <span className="sm:hidden">New</span>
+                    <span className="hidden sm:inline">New request</span>
                   </button>
                 )}
               </>
@@ -798,9 +799,10 @@ export default function App() {
                     return next;
                   })
                 }
-                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#3A3A44] bg-[#1C1C21] px-2.5 text-xs font-medium text-zinc-200 hover:border-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+                className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg border border-[#3A3A44] bg-[#1C1C21] px-2 text-xs font-medium text-zinc-200 hover:border-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 sm:min-h-[44px] sm:px-2.5"
               >
-                {bgAnimEnabled ? 'Animation on' : 'Animation off'}
+                <span className="sm:hidden">{bgAnimEnabled ? '3D on' : '3D off'}</span>
+                <span className="hidden sm:inline">{bgAnimEnabled ? 'Animation on' : 'Animation off'}</span>
               </button>
             )}
             <button
@@ -809,7 +811,7 @@ export default function App() {
               onClick={() => setTheme((prev) => toggleTheme(prev))}
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
+              className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400 sm:min-h-[44px] sm:min-w-[44px] sm:px-2.5"
             >
               {theme === 'dark' ? (
                 <>
@@ -867,8 +869,45 @@ export default function App() {
             }
           };
           return (
-            <nav aria-label="Brief steps" className="mb-4 w-full print:hidden">
-              <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
+            <nav
+              aria-label="Brief steps"
+              className={state ? 'mb-4 hidden w-full lg:block print:hidden' : 'mb-3 w-full sm:mb-4 print:hidden'}
+            >
+              {/* Mobile intake: compact single-row step strip (results tabs replace this nav below lg). */}
+              {!state && (
+                <ol className="grid grid-cols-3 gap-1 sm:hidden">
+                  {steps.slice(0, 3).map((stepItem, idx) => {
+                    const isCurrent = idx === activeStepIdx;
+                    const isDone = idx < activeStepIdx;
+                    const clickable = idx === 0 || draftText.trim().length > 0;
+                    return (
+                      <li key={stepItem.id} className="min-w-0">
+                        <button
+                          type="button"
+                          disabled={!clickable}
+                          onClick={() => handleStepClick(idx)}
+                          aria-current={isCurrent ? 'step' : undefined}
+                          className={`flex w-full items-center justify-center gap-1 truncate rounded-md border px-1.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
+                            isCurrent
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : isDone
+                                ? 'border-[#D4D4D8] bg-white text-zinc-800 hover:border-indigo-500 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-200 dark:hover:border-indigo-400'
+                                : 'border-[#D4D4D8] bg-zinc-50 text-zinc-600 disabled:cursor-default dark:border-[#3A3A44] dark:bg-[#1C1C21]/90 dark:text-zinc-400'
+                          }`}
+                        >
+                          {isDone ? (
+                            <CheckCircleIcon className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <span className="shrink-0 font-semibold">{idx + 1}.</span>
+                          )}
+                          <span className="truncate">{stepItem.label}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              <ol className="hidden sm:grid sm:grid-cols-6 sm:gap-2">
                 {steps.map((stepItem, idx) => {
                   const isCurrent = idx === activeStepIdx;
                   const isDone = idx < activeStepIdx;
@@ -1015,7 +1054,7 @@ export default function App() {
                   role="tablist"
                   aria-label="Brief sections"
                   aria-orientation="vertical"
-                  className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch"
+                  className="flex flex-wrap items-center gap-1.5 sm:gap-2 lg:flex-col lg:items-stretch"
                   onKeyDown={(e) => {
                     const idx = tabOrder.indexOf(activeTab);
                     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -1039,7 +1078,7 @@ export default function App() {
                         aria-controls={`panel-${tab.id}`}
                         onClick={() => openTab(tab.id)}
                         {...tileTiltHandlers}
-                        className={`interactive-tile inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
+                        className={`interactive-tile inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 sm:gap-2 sm:px-3 sm:py-2 sm:text-sm lg:w-full lg:justify-between ${
                           selected
                             ? 'border border-indigo-600 bg-indigo-600 text-white'
                             : 'border border-[#D4D4D8] bg-white text-zinc-700 hover:border-indigo-500 hover:bg-zinc-50 hover:text-zinc-900 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-300 dark:hover:border-indigo-400 dark:hover:bg-[#1C1C21] dark:hover:text-zinc-100'
