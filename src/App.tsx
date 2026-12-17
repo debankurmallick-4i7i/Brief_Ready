@@ -745,7 +745,7 @@ export default function App() {
           <Background3D enabled={bgAnimEnabled} />
         </Suspense>
       )}
-      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
+      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518] print:hidden">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-6 w-6 rounded-md" aria-hidden="true" />
@@ -867,7 +867,7 @@ export default function App() {
             }
           };
           return (
-            <nav aria-label="Brief steps" className="mb-4 w-full">
+            <nav aria-label="Brief steps" className="mb-4 w-full print:hidden">
               <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
                 {steps.map((stepItem, idx) => {
                   const isCurrent = idx === activeStepIdx;
@@ -1014,7 +1014,7 @@ export default function App() {
                 role="tablist"
                 aria-label="Brief sections"
                 aria-orientation="vertical"
-                className="flex flex-wrap items-center gap-2 lg:sticky lg:top-16 lg:h-fit lg:flex-col lg:items-stretch"
+                className="flex flex-wrap items-center gap-2 lg:sticky lg:top-16 lg:h-fit lg:flex-col lg:items-stretch print:hidden"
                 onKeyDown={(e) => {
                   const idx = tabOrder.indexOf(activeTab);
                   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -1162,7 +1162,9 @@ export default function App() {
                       includeRealityCheck={includeRealityInBrief}
                       onToggleIncludeRealityCheck={setIncludeRealityInBrief}
                     />
-                    <TrustReportPanel state={effectiveState!} />
+                    <div className="print:hidden">
+                      <TrustReportPanel state={effectiveState!} />
+                    </div>
                   </div>
                 )}
               </div>
@@ -1173,7 +1175,7 @@ export default function App() {
         </Suspense>
       </main>
 
-      {scene !== 'intro' && <footer className="relative z-10 border-t border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
+      {scene !== 'intro' && <footer className="relative z-10 border-t border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518] print:hidden">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 sm:px-6 lg:px-8">
           <span className="font-medium text-zinc-700 dark:text-zinc-300">BriefReady · Team Dry Run</span>
           <span>Data stays in this browser tab and is cleared when the tab closes.</span>

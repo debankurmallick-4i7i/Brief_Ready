@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { buildExportMarkdown } from '../../shared/exportBrief';
 import {
   parseStructuredLines,
   projectSummaryToPlainText,
@@ -9,8 +10,10 @@ import {
   buildGmailCompose,
   buildMailtoHref,
   buildWhatsAppShare,
+  parseWrittenBriefText,
   type WrittenBrief,
 } from '../../shared/writtenBrief';
+import { downloadMarkdownFile, triggerPrintPdf } from '../lib/exportClient';
 import type { ImageAttachment } from '../lib/images';
 import type { StylePick } from '../lib/styleCatalog';
 import { CopyButton, copyToClipboard } from './CopyButton';
@@ -70,10 +73,29 @@ export function BriefEditor({
   const [shareError, setShareError] = useState('');
   const [shareNotice, setShareNotice] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [downloadedNotice, setDownloadedNotice] = useState(false);
   const writtenRef = useRef<HTMLTextAreaElement>(null);
   const sectionRef = useRef<HTMLTextAreaElement>(null);
   const savedTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(savedTimer.current), []);
+  const downloadTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    window.clearTimeout(savedTimer.current);
+    window.clearTimeout(downloadTimer.current);
+  }, []);
+
+  // Ensure Bengali/Devanagari print fonts are available whenever the brief uses Indic scripts.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const sample = `${writtenBriefText}\n${sections.map((s) => s.lines.join(' ')).join(' ')}`;
+    if (!/[\u0900-\u09FF]/.test(sample)) return;
+    if (document.getElementById('briefready-indic-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'briefready-indic-fonts';
+    link.rel = 'stylesheet';
+    link.href =
+      'https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap';
+    document.head.appendChild(link);
+  }, [writtenBriefText, sections]);
 
   const summaryText = projectSummaryToPlainText(sections);
 
@@ -137,9 +159,34 @@ export function BriefEditor({
     savedTimer.current = window.setTimeout(() => setSavedNotice(false), 2000);
   }
 
+  function handleDownloadMarkdown() {
+    const { filename, content } = buildExportMarkdown({
+      writtenBriefText,
+      fallbackSubject: writtenBrief?.subject ?? 'Project brief',
+      sections,
+      includeRealityCheck,
+      realityCheckAppendix,
+    });
+    if (downloadMarkdownFile(filename, content)) {
+      setDownloadedNotice(true);
+      window.clearTimeout(downloadTimer.current);
+      downloadTimer.current = window.setTimeout(() => setDownloadedNotice(false), 2000);
+    } else {
+      setShareNotice('Could not download the Markdown file in this browser.');
+    }
+  }
+
+  function handlePrintPdf() {
+    if (!triggerPrintPdf()) {
+      setShareNotice('Print / PDF export is unavailable here. Use Download .md instead.');
+    }
+  }
+
+  const parsedPrint = parseWrittenBriefText(writtenBriefText, writtenBrief?.subject ?? 'Project brief');
+
   return (
     <div className="space-y-4">
-      <section aria-label="Written brief" className="ui-card rounded-lg p-4 sm:p-6">
+      <section aria-label="Written brief" className="ui-card rounded-lg p-4 sm:p-6 print:hidden">
         <div className="ui-header-divider flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -189,6 +236,20 @@ export function BriefEditor({
             >
               Open in my email app
             </a>
+            <button
+              type="button"
+              onClick={handleDownloadMarkdown}
+              className="inline-flex items-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              {downloadedNotice ? 'Downloaded .md' : 'Download .md'}
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintPdf}
+              className="inline-flex items-center rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              Print / PDF
+            </button>
             <button
               type="button"
               disabled={writtenBriefBusy}
@@ -305,7 +366,7 @@ export function BriefEditor({
         </div>
       </section>
 
-      <details className="ui-card group rounded-lg">
+      <details className="ui-card group rounded-lg print:hidden">
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-100 dark:hover:bg-[#1C1C21] dark:focus-visible:outline-indigo-400 sm:px-6">
           <span>Structured summary (verified requirements &amp; evidence)</span>
           <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
@@ -634,6 +695,56 @@ export function BriefEditor({
           </div>
         </section>
       </details>
+
+      {/* Dedicated clean white-paper view for browser Print / Save as PDF */}
+      <article
+        aria-label="Printable project brief"
+        className="print-only-brief hidden bg-white text-zinc-900 print:block"
+      >
+        <header className="border-b border-zinc-300 pb-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-600">Project Brief · BriefReady</p>
+          <h1 dir="auto" className="mt-1 text-xl font-bold text-zinc-900">{parsedPrint.subject}</h1>
+        </header>
+
+        {parsedPrint.body && (
+          <section className="mt-4 space-y-3 border-b border-zinc-200 pb-4">
+            <div dir="auto" className="whitespace-pre-wrap text-sm leading-6 text-zinc-900">
+              {parsedPrint.body}
+            </div>
+          </section>
+        )}
+
+        {includeRealityCheck && realityCheckAppendix && (
+          <section className="print-break-avoid mt-4 rounded border border-zinc-300 bg-zinc-50 p-3">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-zinc-800">
+              Planning Reality Check (Estimate, not a requirement)
+            </h2>
+            <p dir="auto" className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-zinc-800">
+              {realityCheckAppendix}
+            </p>
+          </section>
+        )}
+
+        <section className="mt-5 space-y-3">
+          <h2 className="border-b border-zinc-300 pb-1 text-sm font-bold text-zinc-900">
+            Verified Scope &amp; Evidence Summary
+          </h2>
+          {sections
+            .filter((s) => s.id !== 'original')
+            .map((s) => (
+              <div key={s.id} className="print-break-avoid space-y-1">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-800">{s.title}</h3>
+                <ul className="list-disc space-y-0.5 pl-5 text-xs leading-5 text-zinc-800">
+                  {parseStructuredLines(s.lines).map((b, i) => (
+                    <li key={i} dir="auto">
+                      {b.text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+        </section>
+      </article>
     </div>
   );
 }
