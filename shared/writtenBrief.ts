@@ -267,6 +267,23 @@ function cleanSentence(raw: string, lang: OutputLang): string {
   return `${trimmed}${lang === 'en' ? '.' : '।'}`;
 }
 
+const BRIEF_GREETING_RE =
+  /^(hi+|hello+|hey+|dear(?:\s+\w+)?|namaste|good\s+(?:morning|afternoon|evening)|নমস্কার|হ্যালো|হাই|নমস্তে|नमस्ते|नमस्कार|हैलो|हेलो)[\s,!:.।\u0965-]+/iu;
+
+function stripLeadingGreeting(raw: string): string {
+  return raw.trim().replace(BRIEF_GREETING_RE, '').trim();
+}
+
+function formatBudgetStatement(raw: string, lang: OutputLang): string {
+  const trimmed = raw.trim();
+  if (lang !== 'en') return cleanSentence(trimmed, lang);
+  const stripped = trimmed.replace(/^(?:(?:my|our|the)\s+)?budget\s*(?:is|of|:|=)\s*/i, '').trim();
+  if (stripped && stripped !== trimmed) {
+    return cleanSentence(`my budget is ${stripped}`, lang);
+  }
+  return cleanSentence(trimmed, lang);
+}
+
 function unclearToStatement(item: Item, lang: OutputLang): string {
   const quote = item.quote?.trim();
   const id = item.decisionId;
@@ -387,7 +404,10 @@ export function writeFallbackBrief(input: {
 
   const whatWhySentences = [opener];
   if (leadItem) {
-    whatWhySentences.push(w.leadCore(tone, cleanSentence(leadItem.claim, lang)));
+    const cleanLead = stripLeadingGreeting(leadItem.claim);
+    if (cleanLead) {
+      whatWhySentences.push(w.leadCore(tone, cleanSentence(cleanLead, lang)));
+    }
   }
   paragraphs.push(whatWhySentences.join(' '));
 
@@ -414,10 +434,11 @@ export function writeFallbackBrief(input: {
     view.unclear.some((u) => u.decisionId === 'budget');
 
   if (budgetText && deadlineText) {
-    paragraphs.push(w.budgetAndDeadline(cleanSentence(budgetText, lang), cleanSentence(deadlineText, lang)));
+    paragraphs.push(w.budgetAndDeadline(formatBudgetStatement(budgetText, lang), cleanSentence(deadlineText, lang)));
   } else if (budgetText) {
+    const formattedBudget = formatBudgetStatement(budgetText, lang);
     paragraphs.push(
-      deadlineIsOpen ? w.budgetOnly(cleanSentence(budgetText, lang)) : cleanSentence(budgetText, lang),
+      deadlineIsOpen ? w.budgetOnly(formattedBudget) : cleanSentence(formattedBudget, lang),
     );
   } else if (deadlineText) {
     paragraphs.push(

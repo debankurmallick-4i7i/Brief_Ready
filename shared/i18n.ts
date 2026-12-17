@@ -296,8 +296,12 @@ const EN: I18nBundle = {
     },
     styleNotesLine: (notes) => `For the visual direction: ${notes.join(' ')}`,
     attachedRefsLine: (refs) => `I have attached visual reference files (${refs.join(', ')}).`,
-    budgetAndDeadline: (b, d) => `Regarding budget and timeline, ${b} ${d}`,
-    budgetOnly: (b) => `On budget, ${b} The target timeline is still open to discuss.`,
+    budgetAndDeadline: (b, d) =>
+      `Regarding budget and timeline, ${b.replace(/^My budget is /i, 'my budget is ')} ${d}`,
+    budgetOnly: (b) =>
+      /^my budget is /i.test(b)
+        ? `${b.replace(/^./, (c) => c.toUpperCase())} The target timeline is still open to discuss.`
+        : `On budget, ${b} The target timeline is still open to discuss.`,
     deadlineOnly: (d) => `On timing, ${d} The budget is still open to discuss.`,
     budgetDeadlineOpen: (tone) =>
       tone === 'formal'

@@ -68,7 +68,10 @@ export function fallbackItems(original: string): Item[] {
     const isRequest = hasDeliveryStatement || (!isHedged && CONCRETE_STATEMENT.test(nfcBody));
     if (!isRequest) continue;
 
-    const rawQuote = s.text.replace(/[.!?\u0964\u0965]+$/, '');
+    const rawStartMatch = s.text.match(GREETING_PREFIX);
+    const trimOffset = rawStartMatch ? rawStartMatch[0].length : 0;
+    const trimmedSource = s.text.slice(trimOffset);
+    const rawQuote = trimmedSource.replace(/[.!?\u0964\u0965]+$/, '');
     const strippedTail = rawQuote
       .replace(/,\s*(?:maybe|perhaps|possibly|ideally|preferably|around|roughly|hopefully)\b[^,]*$/i, '')
       .trimEnd();
@@ -88,8 +91,8 @@ export function fallbackItems(original: string): Item[] {
       category,
       claim: quote,
       quote,
-      start: s.start,
-      end: s.start + quote.length,
+      start: s.start + trimOffset,
+      end: s.start + trimOffset + quote.length,
       source: 'fallback',
     });
   }

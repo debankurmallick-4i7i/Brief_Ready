@@ -177,6 +177,33 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     expect(brief.body).not.toMatch(/timeline is still open|target timeline have not been finalised/i);
   });
 
+  it('strips greeting from the requirement sentence and avoids "On budget, Budget is"', async () => {
+    const req =
+      'Hi, I need a website for my bakery. Should look modern, people can order cakes online. Budget is Rs 20,000. Need it in 3 weeks. No login needed.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    expect(view.confirmed[0]?.quote).toBe('I need a website for my bakery');
+
+    const brief = writeFallbackBrief({
+      state,
+      view,
+      about: { name: 'Priya', email: '', contactMethod: 'email', phone: '', tone: 'friendly' },
+    });
+    expect(brief.body).toContain('looking for: I need a website for my bakery.');
+    expect(brief.body).not.toContain('looking for: Hi,');
+    expect(brief.body).not.toMatch(/on budget,\s*budget is/i);
+
+    const budgetOnlyState = await analyze('Build a bakery website. Budget is Rs 20,000.');
+    const budgetOnlyView = buildView(budgetOnlyState);
+    const budgetOnlyBrief = writeFallbackBrief({
+      state: budgetOnlyState,
+      view: budgetOnlyView,
+      about: { name: 'Priya', email: '', contactMethod: 'email', phone: '', tone: 'friendly' },
+    });
+    expect(budgetOnlyBrief.body).toContain('My budget is Rs 20,000.');
+    expect(budgetOnlyBrief.body).not.toMatch(/on budget,\s*budget is/i);
+  });
+
   it('caps model-returned open points at 6 and splits single-line sign-off onto two lines', () => {
     const assembled = assembleWrittenBrief(
       {
