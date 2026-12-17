@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createInitialAboutInfo, inferContactFromRequest, type AboutInfo } from '../shared/about';
 import type { StyleChoiceSummary, WrittenBrief } from '../shared/writtenBrief';
 import type { AnalysisState, OutputLang, Question } from '../shared/types';
-import { analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './lib/api';
+import { analyzeOffline, analyzeRequest, requestQuestionOptions, requestWrittenBrief } from './lib/api';
 import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
 import type { MergeFeedback } from './components/QuestionsPanel';
@@ -152,6 +152,21 @@ export default function App() {
     typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? 'checking' : 'other',
   );
   const [mergeBusy, setMergeBusy] = useState(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+  const analyseBusyRef = useRef(false);
   const [optionsLoading, setOptionsLoading] = useState(false);
   const mergeBusyRef = useRef(false);
   const [mergeFeedback, setMergeFeedback] = useState<MergeFeedback | null>(null);
@@ -435,43 +450,61 @@ export default function App() {
     setIntake('about');
   }
 
-  async function onAnalyse() {
+  async function applyAnalyzedState(next: AnalysisState, helpers: ResultsHelpers) {
+    const detectedLang = next.outputLang ?? 'en';
+    setOutputLang(detectedLang);
+    setResultsHelpers(helpers);
+    setQuestionRound(helpers.buildView(next, detectedLang).questions);
+    const refs = designRefImages.map((img) => img.name);
+    setState(refs.length > 0 ? { ...next, designReferences: refs } : next);
+    setHistory([]);
+    setActiveId(null);
+    setActiveTab('questions');
+    setQuestionStep(0);
+    setTabDirection('forward');
+    setManualEdits({});
+    setStaleEditedIds(new Set());
+    setConfirmingNew(false);
+    briefGenId.current += 1;
+    setWrittenBrief(null);
+    setWrittenBriefText('');
+    setWrittenBriefBusy(false);
+    setMergeFeedback(null);
+    setHourlyRate('');
+    setHoursPerWeek('');
+    setIncludeRealityInBrief(false);
+    setWrittenBriefEdited(false);
+    setWrittenBriefKey(null);
+  }
+
+  async function runAnalysis(forceRulesOnly = false) {
+    if (analyseBusyRef.current) return;
+    if (!draftText.trim()) {
+      setError('Please enter a client request first before analysing.');
+      revealIntake();
+      return;
+    }
+    analyseBusyRef.current = true;
     setBusy(true);
     setError(null);
     try {
       const [next, helpers] = await Promise.all([
-        analyzeRequest(draftText),
+        forceRulesOnly
+          ? analyzeOffline(draftText, 'Using rule-based review in your browser (no AI needed).')
+          : analyzeRequest(draftText),
         resultsHelpers ? Promise.resolve(resultsHelpers) : loadResultsHelpers(),
       ]);
-      const detectedLang = next.outputLang ?? 'en';
-      setOutputLang(detectedLang);
-      setResultsHelpers(helpers);
-      setQuestionRound(helpers.buildView(next, detectedLang).questions);
-      const refs = designRefImages.map((img) => img.name);
-      setState(refs.length > 0 ? { ...next, designReferences: refs } : next);
-      setHistory([]);
-      setActiveId(null);
-      setActiveTab('questions');
-      setQuestionStep(0);
-      setTabDirection('forward');
-      setManualEdits({});
-      setStaleEditedIds(new Set());
-      setConfirmingNew(false);
-      briefGenId.current += 1;
-      setWrittenBrief(null);
-      setWrittenBriefText('');
-      setWrittenBriefBusy(false);
-      setMergeFeedback(null);
-      setHourlyRate('');
-      setHoursPerWeek('');
-      setIncludeRealityInBrief(false);
-      setWrittenBriefEdited(false);
-      setWrittenBriefKey(null);
+      await applyAnalyzedState(next, helpers);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     } finally {
+      analyseBusyRef.current = false;
       setBusy(false);
     }
+  }
+
+  function onAnalyse() {
+    return runAnalysis(false);
   }
 
   function applyClientAnswer(target: { itemId: string } | { decisionId: string }, answer: string) {
@@ -789,6 +822,12 @@ export default function App() {
       </header>}
 
       <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        {isOffline && scene !== 'intro' && (
+          <div role="status" className="mb-3 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200">
+            <AlertIcon className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+            <span>You are offline — AI calls are paused, and rule-based review, local options, and clarification links still work in this tab.</span>
+          </div>
+        )}
         {scene !== 'intro' && scene !== 'clarify' && (() => {
           const steps = [
             { id: 'request', label: 'Request' },
@@ -929,6 +968,7 @@ export default function App() {
               value={about}
               busy={busy}
               error={error}
+              onFallbackAnalyse={() => void runAnalysis(true)}
               onChange={(next) => {
                 setAboutTouched(true);
                 setAbout(next);
