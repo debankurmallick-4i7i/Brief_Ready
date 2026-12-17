@@ -10,6 +10,7 @@ import {
   buildGmailCompose,
   buildMailtoHref,
   buildWhatsAppShare,
+  formatUnresolvedStatusNotice,
   parseWrittenBriefText,
   type WrittenBrief,
 } from '../../shared/writtenBrief';
@@ -28,6 +29,7 @@ export interface BriefEditorProps {
   writtenBriefBusy: boolean;
   writtenBriefEdited: boolean;
   unresolvedQuestionCount: number;
+  missingDecisionCount?: number;
   onChangeWrittenBrief: (nextText: string) => void;
   onRegenerate: () => void;
   onReviewQuestions?: () => void;
@@ -51,6 +53,7 @@ export function BriefEditor({
   writtenBriefBusy,
   writtenBriefEdited,
   unresolvedQuestionCount,
+  missingDecisionCount = 0,
   onChangeWrittenBrief,
   onRegenerate,
   onReviewQuestions,
@@ -106,6 +109,10 @@ export function BriefEditor({
   const openQuestions = (sections.find((s) => s.id === 'questions')?.lines ?? []).filter(
     (line) => line !== 'No open questions.',
   );
+  const missingDecisionLines = (sections.find((s) => s.id === 'missing')?.lines ?? []).filter(
+    (line) => line !== 'Every checklist decision is covered.',
+  );
+  const unresolvedBanner = formatUnresolvedStatusNotice(unresolvedQuestionCount, missingDecisionCount);
 
   const rawShareText =
     includeRealityCheck && realityCheckAppendix
@@ -275,13 +282,11 @@ export function BriefEditor({
           </p>
         )}
 
-        {unresolvedQuestionCount > 0 && (
+        {unresolvedBanner && (
           <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
             <span className="flex items-center gap-1.5">
               <QuestionCircleIcon className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-              <span>
-                {unresolvedQuestionCount} unresolved question{unresolvedQuestionCount === 1 ? '' : 's'} remain — polite follow-ups are included in the brief.
-              </span>
+              <span>{unresolvedBanner}</span>
             </span>
             {onReviewQuestions && (
               <button
@@ -370,7 +375,8 @@ export function BriefEditor({
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-100 dark:hover:bg-[#1C1C21] dark:focus-visible:outline-indigo-400 sm:px-6">
           <span>Structured summary (verified requirements &amp; evidence)</span>
           <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-            {confirmedLines.length} confirmed · {openQuestions.length} open question{openQuestions.length === 1 ? '' : 's'}
+            {confirmedLines.length} confirmed · {openQuestions.length} follow-up{openQuestions.length === 1 ? '' : 's'}
+            {missingDecisionLines.length > 0 ? ` · ${missingDecisionLines.length} missing` : ''}
             <span className="ml-2 text-indigo-600 group-open:hidden dark:text-indigo-400">Show</span>
             <span className="ml-2 hidden text-indigo-600 group-open:inline dark:text-indigo-400">Hide</span>
           </span>

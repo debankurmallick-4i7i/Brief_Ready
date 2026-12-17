@@ -1145,7 +1145,8 @@ export default function App() {
                       writtenBriefText={writtenBriefText}
                       writtenBriefBusy={writtenBriefBusy}
                       writtenBriefEdited={writtenBriefEdited}
-                      unresolvedQuestionCount={view.unclear.length + view.missing.length}
+                      unresolvedQuestionCount={roundQuestions.length}
+                      missingDecisionCount={view.missing.length}
                       onChangeWrittenBrief={(nextText) => {
                         setWrittenBriefText(nextText);
                         setWrittenBriefEdited(true);

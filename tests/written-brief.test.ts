@@ -15,6 +15,7 @@ import {
   buildGmailCompose,
   buildMailtoHref,
   buildWhatsAppShare,
+  formatUnresolvedStatusNotice,
   formatWrittenBriefText,
   MAX_SHARE_URL_LENGTH,
   parseWrittenBriefText,
@@ -202,6 +203,20 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     });
     expect(budgetOnlyBrief.body).toContain('My budget is Rs 20,000.');
     expect(budgetOnlyBrief.body).not.toMatch(/on budget,\s*budget is/i);
+  });
+
+  it('labels follow-up question counts and missing checklist decisions distinctly without contradiction', async () => {
+    const req =
+      'Hi, I need a website for my bakery. Should look modern, people can order cakes online. Budget is Rs 20,000. Need it in 3 weeks. No login needed.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    const msg = formatUnresolvedStatusNotice(view.questions.length, view.missing.length);
+    expect(msg).toContain(`${view.questions.length} follow-up question`);
+    expect(msg).toContain(`${view.missing.length} missing checklist decision`);
+    expect(formatUnresolvedStatusNotice(3, 0)).toBe(
+      '3 unresolved questions remain — polite follow-ups are included in the brief.',
+    );
+    expect(formatUnresolvedStatusNotice(0, 0)).toBeNull();
   });
 
   it('caps model-returned open points at 6 and splits single-line sign-off onto two lines', () => {

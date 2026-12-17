@@ -32,6 +32,20 @@ export function formatWrittenBriefText(subject: string, body: string): string {
   return cleanBody ? `Subject: ${cleanSubject}\n\n${cleanBody}` : `Subject: ${cleanSubject}`;
 }
 
+/** Label follow-up questions vs missing checklist decisions consistently with the Questions tab count. */
+export function formatUnresolvedStatusNotice(questionCount: number, missingDecisionCount = 0): string | null {
+  const q = Math.max(0, questionCount);
+  const m = Math.max(0, missingDecisionCount);
+  if (q === 0 && m === 0) return null;
+  if (q > 0 && m > 0) {
+    return `${q} follow-up question${q === 1 ? '' : 's'} and ${m} missing checklist decision${m === 1 ? '' : 's'} remain open — polite points are included in the brief.`;
+  }
+  if (q > 0) {
+    return `${q} unresolved question${q === 1 ? '' : 's'} remain — polite follow-ups are included in the brief.`;
+  }
+  return `${m} missing checklist decision${m === 1 ? '' : 's'} remain open — polite points are included in the brief.`;
+}
+
 /** Split an edited plain-text brief into subject and body. */
 export function parseWrittenBriefText(
   text: string,
