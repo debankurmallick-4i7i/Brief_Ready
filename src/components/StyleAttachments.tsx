@@ -137,7 +137,7 @@ export function StyleAttachments({
               <div className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
                 <ImageUploadIcon className="h-5 w-5 shrink-0 text-zinc-500 dark:text-zinc-400" />
                 <span>
-                  Attach up to {MAX_ATTACHMENT_COUNT} images <span className="text-xs text-zinc-500 dark:text-zinc-400">(JPG, PNG, WEBP)</span>
+                  Attach up to {MAX_ATTACHMENT_COUNT} images <span className="text-xs text-zinc-600 dark:text-zinc-400">(JPG, PNG, WEBP)</span>
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -148,6 +148,7 @@ export function StyleAttachments({
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   multiple
+                  aria-label="Attach up to 3 images (JPG, PNG, WEBP)"
                   className="sr-only"
                   onChange={(e) => {
                     if (e.target.files?.length) void addFiles(e.target.files);
@@ -182,7 +183,7 @@ export function StyleAttachments({
                     </div>
                     <div className="mt-2 space-y-1.5">
                       <p className="truncate text-xs font-medium text-zinc-800 dark:text-zinc-200" title={img.name}>
-                        {img.name} <span className="font-normal text-zinc-500 dark:text-zinc-400">({formatBytes(img.sizeBytes)})</span>
+                        {img.name} <span className="font-normal text-zinc-600 dark:text-zinc-400">({formatBytes(img.sizeBytes)})</span>
                       </p>
                       <label htmlFor={`role-${img.id}`} className="sr-only">
                         Image type for {img.name}

@@ -734,6 +734,12 @@ export default function App() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#F4F4F5] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-indigo-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:outline-2 focus:outline-offset-2 focus:outline-white"
+      >
+        Skip to main content
+      </a>
       {theme === 'dark' && (
         <Suspense fallback={null}>
           <Background3D enabled={bgAnimEnabled} />
@@ -821,7 +827,7 @@ export default function App() {
         </div>
       </header>}
 
-      <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <main id="main-content" className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         {isOffline && scene !== 'intro' && (
           <div role="status" className="mb-3 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200">
             <AlertIcon className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
@@ -879,7 +885,7 @@ export default function App() {
                             ? 'border-indigo-600 bg-indigo-600 text-white'
                             : isDone
                               ? 'border-[#D4D4D8] bg-white text-zinc-800 hover:border-indigo-500 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-200 dark:hover:border-indigo-400'
-                              : 'border-[#D4D4D8] bg-zinc-50 text-zinc-500 disabled:cursor-default dark:border-[#3A3A44] dark:bg-[#1C1C21]/70 dark:text-zinc-400'
+                              : 'border-[#D4D4D8] bg-zinc-50 text-zinc-600 disabled:cursor-default dark:border-[#3A3A44] dark:bg-[#1C1C21]/90 dark:text-zinc-400'
                         }`}
                       >
                         {isDone ? (

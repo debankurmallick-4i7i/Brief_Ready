@@ -120,7 +120,7 @@ export function RealityCheckPanel({
         </div>
 
         <div className="shrink-0 text-left">
-          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Confirmed scope effort</p>
+          <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Confirmed scope effort</p>
           <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
             {report.effort.totalMinHours}–{report.effort.totalMaxHours} hrs{' '}
             <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">(est.)</span>
@@ -201,7 +201,7 @@ export function RealityCheckPanel({
 
       {/* Collapsed by default details */}
       <details className="ui-tile mt-3 rounded-lg">
-        <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-zinc-700 hover:text-indigo-700 dark:text-zinc-300 dark:hover:text-indigo-400">
+        <summary className="cursor-pointer rounded-lg px-3 py-2 text-xs font-medium text-zinc-700 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-300 dark:hover:text-indigo-400 dark:focus-visible:outline-indigo-400">
           Effort breakdown &amp; assumptions ({report.effort.items.length} item
           {report.effort.items.length === 1 ? '' : 's'})
         </summary>
