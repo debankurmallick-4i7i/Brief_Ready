@@ -5,6 +5,8 @@ import {
   ambientLifeFactor,
   ambientShapeCount,
   BG_ANIM_STORAGE_KEY,
+  BURST_DURATION_SEC,
+  burstAlpha,
   CURSOR_INTERACT_RADIUS_PX,
   detectConicType,
   getAnimationEnabled,
@@ -17,7 +19,9 @@ import {
   saveAnimationEnabled,
   SHAPE_SEQUENCE,
   spawnAmbientShape,
+  spawnBurstShape,
   stepAmbientShapes,
+  stepBurstShapes,
 } from '../src/lib/background3d.js';
 
 describe('interactive 3D background math & preferences', () => {
@@ -180,5 +184,25 @@ describe('interactive 3D background math & preferences', () => {
     stepAmbientShapes(list, { dtSec: 0.05, width: 1366, height: 768, pointerX: null, pointerY: null });
     expect(list[0]).not.toBe(sNear);
     expect(list[0].age).toBe(0);
+  });
+
+  it('spawns tap/click burst shapes at target coordinates that rotate and fade out in ~3 seconds', () => {
+    expect(BURST_DURATION_SEC).toBe(3.0);
+    const b = spawnBurstShape(180, 420, () => 0.4);
+    expect(b.x).toBe(180);
+    expect(b.y).toBe(420);
+    expect(b.age).toBe(0);
+    expect(burstAlpha(b)).toBeCloseTo(0.78, 2);
+
+    const bursts = [b];
+    const startRx = b.rx;
+    stepBurstShapes(bursts, 1.5);
+    expect(bursts).toHaveLength(1);
+    expect(b.rx).not.toBe(startRx);
+    expect(burstAlpha(b)).toBeGreaterThan(0.1);
+    expect(burstAlpha(b)).toBeLessThan(0.5);
+
+    stepBurstShapes(bursts, 1.6);
+    expect(bursts).toHaveLength(0);
   });
 });

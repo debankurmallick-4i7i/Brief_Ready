@@ -3,8 +3,10 @@ import {
   ambientGeometry,
   ambientLifeFactor,
   ambientShapeCount,
+  burstAlpha,
   detectConicType,
   interpolateVertices,
+  MAX_BURST_SHAPES,
   MAX_TRAIL_SHAPES,
   MORPH_DISTANCE_PX,
   nextShapeAfter,
@@ -12,8 +14,11 @@ import {
   rotate3D,
   SHAPES,
   spawnAmbientShape,
+  spawnBurstShape,
   stepAmbientShapes,
+  stepBurstShapes,
   type AmbientShapeState,
+  type BurstShapeState,
   type ConicKind,
   type Point2D,
   type ShapeKind,
@@ -91,7 +96,7 @@ function drawMorphShape(
   morphT: number,
   alpha: number,
   strokeRgb: string,
-  lineWidth = 1.0,
+  lineWidth = 1.15,
 ) {
   if (alpha <= 0.005) return;
   const verts = interpolateVertices(from, to, morphT).map((v) =>
@@ -122,7 +127,7 @@ function drawMorphShape(
   }
 }
 
-/** Draw a subtle 3D wireframe cone with the matched conic section cut through it. */
+/** Draw a faint 3D wireframe cone with the matched conic section cut through it. */
 function drawConicSection(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -138,11 +143,11 @@ function drawConicSection(
   const coneRadius = 1.05;
   const coneHalfH = 1.15;
   const steps = 12;
-  const scale = 30;
+  const scale = 34;
 
   ctx.save();
-  ctx.lineWidth = 0.9;
-  ctx.strokeStyle = `rgba(148, 163, 184, ${(alpha * 0.4).toFixed(3)})`;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = `rgba(148, 163, 184, ${(alpha * 0.45).toFixed(3)})`;
   ctx.beginPath();
 
   const drawNappe = (sign: 1 | -1) => {
@@ -172,8 +177,8 @@ function drawConicSection(
   if (kind === 'hyperbola') drawNappe(-1);
   ctx.stroke();
 
-  ctx.strokeStyle = `rgba(34, 211, 238, ${(alpha * 0.85).toFixed(3)})`;
-  ctx.lineWidth = 1.15;
+  ctx.strokeStyle = `rgba(129, 140, 248, ${(alpha * 0.95).toFixed(3)})`;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
 
   if (kind === 'circle' || kind === 'ellipse') {
@@ -344,6 +349,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
     let distanceSinceTrail = 0;
 
     const trail: TrailSnapshot[] = [];
+    const burstShapes: BurstShapeState[] = [];
     const pathSamples: (Point2D & { t: number })[] = [];
     let activeConic: ConicKind = null;
     let conicCenter: Point2D = { x: trailX, y: trailY };
@@ -381,10 +387,11 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       if (step < 0.5) return;
 
       lastMoveAt = now;
-      cursorAlpha = Math.min(0.28, cursorAlpha + 0.12);
+      cursorAlpha = Math.min(0.62, cursorAlpha + 0.22);
 
-      velX = Math.max(-0.16, Math.min(0.16, dx * 0.007));
-      velY = Math.max(-0.16, Math.min(0.16, dy * 0.007));
+      // Drive 3D rotation velocity directly from pointer movement vector
+      velX = Math.max(-0.18, Math.min(0.18, dx * 0.008));
+      velY = Math.max(-0.18, Math.min(0.18, dy * 0.008));
 
       distanceSinceMorph += step;
       if (distanceSinceMorph >= MORPH_DISTANCE_PX) {
@@ -395,7 +402,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       }
 
       distanceSinceTrail += step;
-      if (distanceSinceTrail >= 56) {
+      if (distanceSinceTrail >= 46) {
         distanceSinceTrail = 0;
         trail.push({
           x,
@@ -406,8 +413,8 @@ export function Background3D({ enabled }: { enabled: boolean }) {
           from: shapeFrom,
           to: shapeTo,
           morphT,
-          alpha: 0.18,
-          scale: 16,
+          alpha: 0.34,
+          scale: 20,
         });
         while (trail.length > MAX_TRAIL_SHAPES) trail.shift();
       }
@@ -421,8 +428,15 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       if (detected) {
         activeConic = detected;
         conicCenter = { x: x + 28, y: y - 22 };
-        conicAlpha = Math.min(0.24, conicAlpha + 0.1);
+        conicAlpha = Math.min(0.42, conicAlpha + 0.16);
       }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (reducedMotion || e.isPrimary === false || e.button > 0) return;
+      if (isOverContent(e.target)) return;
+      burstShapes.push(spawnBurstShape(e.clientX, e.clientY));
+      while (burstShapes.length > MAX_BURST_SHAPES) burstShapes.shift();
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -483,9 +497,32 @@ export function Background3D({ enabled }: { enabled: boolean }) {
         conicRot += dt * 0.45;
       }
 
+      stepBurstShapes(burstShapes, dt);
+      for (const b of burstShapes) {
+        const a = burstAlpha(b);
+        if (a <= 0.005) continue;
+        const geom = ambientGeometry(b.kind);
+        const expand = 1 + (b.age / b.maxLife) * 0.18;
+        drawWireframe(
+          ctx,
+          geom.vertices,
+          geom.edges,
+          b.x,
+          b.y,
+          b.baseScale * expand,
+          b.rx,
+          b.ry,
+          b.rz,
+          a,
+          b.color,
+          1.35,
+          Math.min(1, a * 0.8),
+        );
+      }
+
       for (let i = trail.length - 1; i >= 0; i--) {
-        trail[i].alpha -= dt * 0.55;
-        if (trail[i].alpha <= 0.008) {
+        trail[i].alpha -= dt * 0.72;
+        if (trail[i].alpha <= 0.01) {
           trail.splice(i, 1);
         } else {
           const item = trail[i];
@@ -502,7 +539,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
             item.morphT,
             item.alpha,
             '129, 140, 248',
-            0.85,
+            0.9,
           );
         }
       }
@@ -516,7 +553,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
           ctx,
           trailX,
           trailY,
-          19,
+          24,
           rotX,
           rotY,
           rotZ,
@@ -524,8 +561,8 @@ export function Background3D({ enabled }: { enabled: boolean }) {
           shapeTo,
           morphT,
           cursorAlpha,
-          '34, 211, 238',
-          1.0,
+          '129, 140, 248',
+          1.25,
         );
       }
 
@@ -570,6 +607,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
 
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('pointerleave', onPointerClear);
     window.addEventListener('blur', onPointerClear);
     window.addEventListener('touchmove', onTouchMove, { passive: true });
@@ -584,6 +622,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerleave', onPointerClear);
       window.removeEventListener('blur', onPointerClear);
       window.removeEventListener('touchmove', onTouchMove);

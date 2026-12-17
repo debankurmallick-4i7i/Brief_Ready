@@ -8,6 +8,8 @@ export { BG_ANIM_STORAGE_KEY, getAnimationEnabled, saveAnimationEnabled };
 export const MORPH_DISTANCE_PX = 200;
 export const MAX_TRAIL_SHAPES = 8;
 export const CURSOR_INTERACT_RADIUS_PX = 180;
+export const BURST_DURATION_SEC = 3.0;
+export const MAX_BURST_SHAPES = 16;
 
 export type ShapeKind = 'prism' | 'pyramid' | 'cube' | 'octahedron' | 'triangle';
 export type AmbientShapeKind = ShapeKind | 'circle' | 'ellipse' | 'cone';
@@ -528,5 +530,73 @@ export function stepAmbientShapes(shapes: AmbientShapeState[], params: StepAmbie
     s.hoverBoost += (targetBoost - s.hoverBoost) * lerpRate;
     s.tiltX += (targetTiltX - s.tiltX) * lerpRate;
     s.tiltY += (targetTiltY - s.tiltY) * lerpRate;
+  }
+}
+
+export interface BurstShapeState {
+  kind: AmbientShapeKind;
+  x: number;
+  y: number;
+  baseScale: number;
+  initialAlpha: number;
+  color: AmbientColor;
+  rx: number;
+  ry: number;
+  rz: number;
+  vrx: number;
+  vry: number;
+  vrz: number;
+  age: number;
+  maxLife: number;
+}
+
+export function spawnBurstShape(
+  x: number,
+  y: number,
+  rand: () => number = Math.random,
+): BurstShapeState {
+  const kind = AMBIENT_SHAPES[Math.floor(rand() * AMBIENT_SHAPES.length) % AMBIENT_SHAPES.length];
+  const color: AmbientColor = rand() < 0.55 ? '129, 140, 248' : '34, 211, 238';
+  const ax = rand() * 2 - 1;
+  const ay = rand() * 2 - 1;
+  const az = rand() * 2 - 1;
+  const norm = Math.hypot(ax, ay, az) || 1;
+  const spinMag = 0.85 + rand() * 0.65;
+
+  return {
+    kind,
+    x,
+    y,
+    baseScale: 24 + rand() * 8,
+    initialAlpha: 0.78,
+    color,
+    rx: rand() * Math.PI * 2,
+    ry: rand() * Math.PI * 2,
+    rz: rand() * Math.PI * 2,
+    vrx: (ax / norm) * spinMag,
+    vry: (ay / norm) * spinMag,
+    vrz: (az / norm) * spinMag,
+    age: 0,
+    maxLife: BURST_DURATION_SEC,
+  };
+}
+
+export function burstAlpha(b: Pick<BurstShapeState, 'initialAlpha' | 'age' | 'maxLife'>): number {
+  if (b.age >= b.maxLife || b.maxLife <= 0) return 0;
+  const t = Math.max(0, 1 - b.age / b.maxLife);
+  return b.initialAlpha * Math.pow(t, 1.35);
+}
+
+export function stepBurstShapes(bursts: BurstShapeState[], dtSec: number): void {
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i];
+    b.age += dtSec;
+    if (b.age >= b.maxLife) {
+      bursts.splice(i, 1);
+      continue;
+    }
+    b.rx += b.vrx * dtSec;
+    b.ry += b.vry * dtSec;
+    b.rz += b.vrz * dtSec;
   }
 }
