@@ -209,7 +209,11 @@ export const EFFORT_RULES: Record<ProjectType, EffortRule[]> = {
  */
 export function estimateEffort(projectType: ProjectType, confirmed: readonly Item[]): EffortEstimate {
   const confirmedOnly = confirmed.filter(
-    (i) => i.label === 'confirmed' && i.category !== 'budget' && i.category !== 'deadline',
+    (i) =>
+      i.label === 'confirmed' &&
+      i.category !== 'budget' &&
+      i.category !== 'deadline' &&
+      !(i.category === 'constraint' && /^excluded:/i.test(i.claim.trim())),
   );
   if (confirmedOnly.length === 0) {
     return {

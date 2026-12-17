@@ -58,7 +58,7 @@ function numbersIn(s: string): Set<string> {
 
 // NEEDS NATIVE REVIEW: English, Bengali, and Hindi negation words with Unicode boundaries.
 const NEGATION_WORD_RE =
-  /(?<![\p{L}\p{M}\p{N}])(?:not|no|never|none|nothing|neither|nor|without|don't|doesn't|didn't|won't|wouldn't|can't|cannot|couldn't|shouldn't|needn't|isn't|aren't|skip|exclude|excluding|avoid|nhi|nahi|bina|mat|না|নয়|নয়|নেই|নাই|ছাড়া|ছাড়া|বিহীন|বাদ|নहीं|नही|ना|बिना|बगैर|बग़ैर|मत)(?![\p{L}\p{M}\p{N}])/iu;
+  /(?<![\p{L}\p{M}\p{N}])(?:not|no|never|none|nothing|neither|nor|without|don't|doesn't|didn't|won't|wouldn't|can't|cannot|couldn't|shouldn't|needn't|isn't|aren't|skip|exclude|excluded|excluding|avoid|nhi|nahi|bina|mat|না|নয়|নয়|নেই|নাই|ছাড়া|ছাড়া|বিহীন|বাদ|নहीं|नही|ना|बिना|बगैर|बग़ैर|मत)(?![\p{L}\p{M}\p{N}])/iu;
 
 const NEGATION_PHRASE_RE =
   /(?<![\p{L}\p{M}\p{N}])(?:লাগবে\s+না|দরকার\s+নেই|প্রয়োজন\s+নেই|চাই\s+না|করবেন\s+না|থাকবে\s+না|ज़रूरत\s+नहीं|जरूरत\s+नहीं|नहीं\s+चाहिए|no\s+need)(?![\p{L}\p{M}\p{N}])/iu;

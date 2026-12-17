@@ -9,6 +9,14 @@ const GREETING_PREFIX =
 const NEGATION_RE =
   /\b(don'?t|do\s+not|doesn'?t|does\s+not|didn'?t|did\s+not|won'?t|will\s+not|cannot|can'?t|never|without|not\s+(needed|required|looking\s+for|wanting)|no\s+need\s+(for|to)|skip|nhi|nahi|mat)\b|(?<![\p{L}\p{M}\p{N}])(দরকার\s+নেই|চাই\s+না|লাগবে\s+না|করবেন\s+না|বাদ\s+দিন|नहीं\s+चाहिए|मत\s+(?:बनाओ|बनाइए)|ज़रूरत\s+नहीं|जरूरत\s+नहीं)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
 
+const EXCLUSION_PHRASE_RE = new RegExp(
+  `${NEGATION_RE.source}|^\\s*(?:no|without)\\s+[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N}\\s-]{1,40}(?:\\s+(?:needed|required|wanted|necessary))?[.!?\\u0964\\u0965]*$|\\b[\\p{L}\\p{M}\\p{N}\\s-]{1,30}\\s+not\\s+(?:needed|required|wanted)\\b`,
+  'iu',
+);
+
+const SOFT_COST_OR_UNKNOWN_RE =
+  /\b(?:not\s+sure|no\s+idea|don'?t\s+know|shouldn'?t\s+(?:cost|take|be)|not\s+too\s+(?:high|much|expensive))\b/iu;
+
 const REQUEST_START =
   /^(please\s+)?(can you\s+|could you\s+|would you\s+)?(i|we|my\s+\w+|mujhe|hame|humko)?\s*(also\s+|really\s+|just\s+)?(build|create|make|design|develop|need|want|would like|looking for|set up|add|write)\b/i;
 
@@ -41,8 +49,29 @@ export function fallbackItems(original: string): Item[] {
   for (const s of segment(original)) {
     const nfcBody = s.text.normalize('NFC').replace(GREETING_PREFIX, '').trim();
     if (!nfcBody) continue;
-    if (NEGATION_RE.test(nfcBody)) continue;
     if (UNCERTAIN_SCOPE.test(nfcBody)) continue;
+
+    if (EXCLUSION_PHRASE_RE.test(nfcBody)) {
+      const isHedgedExclusion = Boolean(findHedgeWord(nfcBody) || FUZZY_DEADLINE.test(nfcBody));
+      if (!isHedgedExclusion && !SOFT_COST_OR_UNKNOWN_RE.test(nfcBody)) {
+        const rawStartMatch = s.text.match(GREETING_PREFIX);
+        const trimOffset = rawStartMatch ? rawStartMatch[0].length : 0;
+        const quote = s.text.slice(trimOffset).replace(/[.!?\u0964\u0965]+$/, '').trim();
+        if (quote) {
+          items.push({
+            id: '',
+            label: 'confirmed',
+            category: 'constraint',
+            claim: `Excluded: ${quote}`,
+            quote,
+            start: s.start + trimOffset,
+            end: s.start + trimOffset + quote.length,
+            source: 'fallback',
+          });
+        }
+      }
+      continue;
+    }
 
     // A sentence that is purely a soft/fuzzy deadline (e.g. "Need it before Diwali.") is unclear, not confirmed.
     if (
