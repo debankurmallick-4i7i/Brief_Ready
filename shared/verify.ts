@@ -1,6 +1,13 @@
 import type { Item, RawItem } from './types.js';
 import { findQuote } from './quote.js';
+import { LEXICON } from './lexicon.js';
 import { FUZZY_DEADLINE, findHedgeWord } from './rules.js';
+import {
+  evaluateClaimSupport,
+  verifyBatchSemantically,
+  type SemanticJudge,
+  type SemanticJudgeResult,
+} from './support.js';
 
 /** Convert Bengali (`০-৯`) and Devanagari (`०-९`) digits into ASCII `0-9`. */
 export function digitsToAscii(s: string): string {
@@ -245,16 +252,27 @@ export function findContradictions(original: string): Item[] {
  * Only an item with a real quote and a claim that adds nothing can stay Confirmed.
  * Everything else is demoted to Unclear and becomes a question. Nothing is silently kept.
  */
-export function verifyItems(original: string, raw: RawItem[]): Item[] {
-  return raw.map((r) => {
+export function verifyItems(
+  original: string,
+  raw: RawItem[],
+  semanticMap?: Map<string, SemanticJudgeResult>,
+): Item[] {
+  return raw.map((r, idx) => {
     const hit = findQuote(original, r.quote);
     const base = {
       id: '',
       category: r.category,
       source: 'ai' as const,
+      aiClaim: r.claim,
       question: r.question ?? `What exactly do you mean by "${r.quote}"?`,
     };
     if (!hit) {
+      const support = evaluateClaimSupport(r.claim, r.quote, {
+        detailReason: 'The quote was not found in the original request.',
+      });
+      support.status = 'unverified';
+      support.reason = 'The quote was not found in the original request.';
+      support.failedInvariants = ['missing_quote'];
       return {
         ...base,
         label: 'unclear' as const,
@@ -262,25 +280,37 @@ export function verifyItems(original: string, raw: RawItem[]): Item[] {
         quote: null,
         start: null,
         end: null,
+        certainty: 'tentative_preference' as const,
+        support,
         demotedReason: 'The quote was not found in the original request.',
       };
     }
     const exact = original.slice(hit.start, hit.end);
+    const semantic = semanticMap?.get(`p${idx}`);
+
     if (r.kind === 'confirmed') {
-      const problem = claimAddsDetail(r.claim, exact) ?? negationMismatch(r.claim, exact);
-      if (problem) {
-        return {
-          ...base,
-          label: 'unclear' as const,
-          claim: r.claim,
-          quote: exact,
-          start: hit.start,
-          end: hit.end,
-          demotedReason: problem,
-        };
-      }
+      const detailProblem = claimAddsDetail(r.claim, exact);
+      const polarityProblem = negationMismatch(r.claim, exact);
+      const support = evaluateClaimSupport(r.claim, exact, {
+        semantic,
+        detailReason: detailProblem,
+        polarityMismatchReason: polarityProblem,
+      });
+
       const hedge = findHedgeWord(exact) ?? findHedgeWord(r.claim);
       if (hedge) {
+        const hedgeReason = `Contains hedge word "${hedge}", so it is not settled.`;
+        const certainty = LEXICON.deferral.test(exact)
+          ? ('possible_future' as const)
+          : LEXICON.estimate.test(exact)
+            ? ('estimate' as const)
+            : ('tentative_preference' as const);
+        support.status = 'unverified';
+        if (!support.failedInvariants.includes('certainty_modality')) {
+          support.failedInvariants.push('certainty_modality');
+        }
+        support.modification = 'demoted_to_unclear';
+        support.reason = hedgeReason;
         const question =
           r.question ??
           (r.category === 'deadline'
@@ -294,10 +324,20 @@ export function verifyItems(original: string, raw: RawItem[]): Item[] {
           start: hit.start,
           end: hit.end,
           question,
-          demotedReason: `Contains hedge word "${hedge}", so it is not settled.`,
+          certainty,
+          support,
+          demotedReason: hedgeReason,
         };
       }
+
       if (r.category === 'deadline' && FUZZY_DEADLINE.test(exact) && !/\d/.test(digitsToAscii(exact))) {
+        const deadlineReason = 'Needs an exact calendar date.';
+        support.status = 'unverified';
+        if (!support.failedInvariants.includes('certainty_modality')) {
+          support.failedInvariants.push('certainty_modality');
+        }
+        support.modification = 'demoted_to_unclear';
+        support.reason = deadlineReason;
         return {
           ...base,
           label: 'unclear' as const,
@@ -306,19 +346,41 @@ export function verifyItems(original: string, raw: RawItem[]): Item[] {
           start: hit.start,
           end: hit.end,
           question: r.question ?? 'What exact date does this need to be ready by?',
-          demotedReason: 'Needs an exact calendar date.',
+          certainty: 'tentative_preference' as const,
+          support,
+          demotedReason: deadlineReason,
         };
       }
+
+      if (support.status === 'unverified' || support.status === 'contradicted') {
+        return {
+          ...base,
+          label: 'unclear' as const,
+          claim: r.claim,
+          quote: exact,
+          start: hit.start,
+          end: hit.end,
+          certainty: LEXICON.negationPhrase.test(exact) || LEXICON.negationWord.test(exact)
+            ? ('excluded' as const)
+            : ('tentative_preference' as const),
+          support,
+          demotedReason: support.reason,
+        };
+      }
+
       return {
         ...base,
         label: 'confirmed' as const,
-        claim: r.claim,
+        claim: support.finalText, // Keep AI's verified paraphrase rather than silently overwriting with raw quote
         quote: exact,
         start: hit.start,
         end: hit.end,
+        certainty: 'confirmed' as const,
+        support,
         question: undefined,
       };
     }
+
     return {
       ...base,
       label: 'unclear' as const,
@@ -326,6 +388,37 @@ export function verifyItems(original: string, raw: RawItem[]): Item[] {
       quote: exact,
       start: hit.start,
       end: hit.end,
+      certainty: LEXICON.deferral.test(exact)
+        ? ('possible_future' as const)
+        : LEXICON.estimate.test(exact)
+          ? ('estimate' as const)
+          : ('tentative_preference' as const),
     };
   });
+}
+
+/**
+ * Verify AI items asynchronously using batched Layer 1 semantic checks (when available)
+ * followed by strict Layer 2 deterministic guards.
+ */
+export async function verifyItemsAsync(
+  original: string,
+  raw: RawItem[],
+  semanticJudge?: SemanticJudge,
+  options: { model?: string; timeoutMs?: number } = {},
+): Promise<Item[]> {
+  if (!semanticJudge) {
+    return verifyItems(original, raw);
+  }
+  const pairs = raw
+    .map((r, idx) => {
+      if (r.kind !== 'confirmed') return null;
+      const hit = findQuote(original, r.quote);
+      if (!hit) return null;
+      return { id: `p${idx}`, quote: original.slice(hit.start, hit.end), claim: r.claim };
+    })
+    .filter((p): p is { id: string; quote: string; claim: string } => p !== null);
+
+  const semanticMap = await verifyBatchSemantically(pairs, semanticJudge, options);
+  return verifyItems(original, raw, semanticMap);
 }

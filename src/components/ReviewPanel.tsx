@@ -4,12 +4,28 @@ import type { Item, MissingDecision, View } from '../../shared/types';
 import { AlertIcon, CheckCircleIcon, MinusCircleIcon, QuestionCircleIcon, UndoIcon } from './Icons';
 import { MicButton } from './MicButton';
 
-function StatusBadge({ kind }: { kind: 'confirmed' | 'unclear' | 'missing' }) {
+function StatusBadge({ kind }: { kind: 'confirmed' | 'unclear' | 'missing' | 'excluded' | 'superseded' }) {
   if (kind === 'confirmed') {
     return (
       <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
         <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
         <span>Confirmed</span>
+      </span>
+    );
+  }
+  if (kind === 'excluded') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-300">
+        <MinusCircleIcon className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+        <span>Excluded</span>
+      </span>
+    );
+  }
+  if (kind === 'superseded') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+        <MinusCircleIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+        <span>Superseded</span>
       </span>
     );
   }
@@ -126,8 +142,10 @@ export function ReviewPanel({
   onAnswerDecision,
   onFinish,
 }: ReviewProps) {
+  const excludedItems = view.excluded ?? [];
   const entries: Entry[] = [
     ...view.confirmed.map((item) => ({ kind: 'item' as const, key: `c-${item.id}`, item })),
+    ...excludedItems.map((item) => ({ kind: 'item' as const, key: `x-${item.id}`, item })),
     ...view.unclear.map((item) => ({ kind: 'item' as const, key: `u-${item.id}`, item })),
     ...view.missing.map((missing) => ({ kind: 'missing' as const, key: `m-${missing.decisionId}`, missing })),
   ];
@@ -176,6 +194,11 @@ export function ReviewPanel({
               <MinusCircleIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
               <span>Missing {view.missing.length}</span>
             </span>
+            {excludedItems.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-medium text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-300">
+                <span>Excluded {excludedItems.length}</span>
+              </span>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -239,20 +262,41 @@ export function ReviewPanel({
             {entry.kind === 'item' ? (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge kind={entry.item.label} />
+                  <StatusBadge
+                    kind={
+                      entry.item.certainty === 'excluded'
+                        ? 'excluded'
+                        : entry.item.certainty === 'superseded'
+                          ? 'superseded'
+                          : entry.item.label
+                    }
+                  />
+                  {entry.item.support?.status && entry.item.label === 'confirmed' && (
+                    <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                      Status: {entry.item.support.status} · Source: {entry.item.source}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-2 text-base font-medium text-zinc-900 dark:text-zinc-100">{entry.item.claim}</p>
-                <div className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                  {entry.item.source === 'client_answer'
-                    ? 'Client answer (entered by you)'
-                    : entry.item.quote
-                      ? `Quote: “${entry.item.quote}”`
-                      : 'No direct quote'}
+                <div className="mt-1.5 space-y-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                  <div>
+                    {entry.item.source === 'client_answer'
+                      ? 'Client answer (entered by you)'
+                      : entry.item.quote
+                        ? `Quote: “${entry.item.quote}”`
+                        : 'No direct quote'}
+                  </div>
+                  {entry.item.aiClaim && entry.item.aiClaim !== entry.item.quote && (
+                    <div>AI wording: {entry.item.aiClaim}</div>
+                  )}
+                  {entry.item.support?.reason && entry.item.label === 'confirmed' && (
+                    <div>Note: {entry.item.support.reason}</div>
+                  )}
                 </div>
                 {entry.item.demotedReason && (
                   <div className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300">Moved to Unclear: {entry.item.demotedReason}</div>
                 )}
-                {entry.item.label === 'unclear' && entry.item.question && (
+                {entry.item.label === 'unclear' && entry.item.certainty !== 'excluded' && entry.item.question && (
                   <>
                     <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">Ask: {entry.item.question}</p>
                     <AnswerBox

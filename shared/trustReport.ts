@@ -1,10 +1,20 @@
 import { findQuote } from './quote.js';
-import type { AnalysisState } from './types.js';
+import type { AnalysisState, SupportStatus } from './types.js';
 
 export interface DemotedClaimSummary {
   id: string;
   claim: string;
   reason: string;
+}
+
+export interface ConfirmedTraceSummary {
+  id: string;
+  claim: string;
+  quote: string | null;
+  source: string;
+  aiWording?: string;
+  status: SupportStatus;
+  caveatOrReason?: string;
 }
 
 export interface TrustReport {
@@ -15,7 +25,10 @@ export interface TrustReport {
   clientAnswers: number;
   demotedCount: number;
   inventedRemoved: number;
+  excludedCount: number;
+  supersededCount: number;
   demotedClaims: DemotedClaimSummary[];
+  confirmedTraces: ConfirmedTraceSummary[];
 }
 
 const INVENTED_REASON_RE =
@@ -29,14 +42,32 @@ export function buildTrustReport(state: AnalysisState): TrustReport {
   const aiOn = state.mode === 'ai';
   let quotesVerified = 0;
   let clientAnswers = 0;
+  let excludedCount = 0;
+  let supersededCount = 0;
   const demotedClaims: DemotedClaimSummary[] = [];
+  const confirmedTraces: ConfirmedTraceSummary[] = [];
   let inventedRemoved = 0;
 
   for (const item of state.items) {
+    if (item.certainty === 'excluded') excludedCount++;
+    if (item.certainty === 'superseded') supersededCount++;
+
     if (item.source === 'client_answer') {
       clientAnswers++;
     } else if (item.quote !== null && findQuote(state.original, item.quote) !== null) {
       quotesVerified++;
+    }
+
+    if (item.label === 'confirmed' && (!item.certainty || item.certainty === 'confirmed')) {
+      confirmedTraces.push({
+        id: item.id,
+        claim: item.claim,
+        quote: item.quote,
+        source: item.source,
+        aiWording: item.aiClaim ?? item.support?.aiInterpretation,
+        status: item.support?.status ?? 'supported',
+        caveatOrReason: item.support?.reason,
+      });
     }
 
     if (item.demotedReason) {
@@ -54,13 +85,16 @@ export function buildTrustReport(state: AnalysisState): TrustReport {
   return {
     aiOn,
     notice: aiOn
-      ? 'AI proposals were checked word-for-word against the original message.'
-      : 'AI was off. This brief was built using deterministic rules only; no AI claims were proposed.',
+      ? 'AI proposals were checked against meaning-delta invariants and exact quotes.'
+      : 'Rules-only mode (AI unavailable): AI was off, so deterministic rules built and verified this brief.',
     totalItems: state.items.length,
     quotesVerified,
     clientAnswers,
     demotedCount: demotedClaims.length,
     inventedRemoved,
+    excludedCount,
+    supersededCount,
     demotedClaims,
+    confirmedTraces,
   };
 }

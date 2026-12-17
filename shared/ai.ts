@@ -2,8 +2,11 @@ import {
   callGemini,
   callGeminiJson,
   generateWrittenBriefWithGemini,
+  geminiModel,
   transcribeImagesWithGemini,
+  verifyClaimsWithGemini,
 } from './gemini.js';
+import type { SemanticJudge } from './support.js';
 import type { TranscribeImageInput } from './gemini.js';
 import {
   QUESTION_OPTIONS_JSON_SCHEMA,
@@ -99,6 +102,18 @@ export async function transcribeImages(images: TranscribeImageInput[]): Promise<
     return transcribeImagesWithOpenAI(images);
   }
   return transcribeImagesWithGemini(images);
+}
+
+/** Optional Layer 1 semantic claim judge (uses Gemini when GEMINI_API_KEY is configured). */
+export const callSemanticJudge: SemanticJudge = async (pairs) => {
+  if (!process.env.GEMINI_API_KEY?.trim()) {
+    throw new Error('GEMINI_API_KEY is not set.');
+  }
+  return verifyClaimsWithGemini(pairs);
+};
+
+export function activeSemanticModel(): string {
+  return aiProvider() === 'gemini' ? geminiModel() : 'openai';
 }
 
 /**
