@@ -1,73 +1,86 @@
 # Accessibility & Mobile Audit
 
 - **Date:** 2026-12-17
-- **Branch:** `feature/quality`
-- **Tooling:** `axe-core` + `jsdom` (`scripts/run-axe.ts`, `tests/accessibility.test.ts`), WCAG 2.1 AA mathematical hex contrast verification, and static responsive layout review (`360px+`).
-- **Scope note:** Automated `axe-core` structural/ARIA/label audits ran across 7 screens × 2 themes (`14` full DOM renders). Note that `jsdom` does not compute pixel-rendered layout or CSS `color-contrast`, so contrast was verified mathematically against the exact light/dark surface palette tokens; interactive Chrome DevTools width inspection (`360px–1920px`) was not run automatically because Chrome remote debugging (`DevToolsActivePort`) was unavailable on the test machine.
+- **Branches:** `feature/quality` (`jsdom` baseline) -> `docs/readme` (real Chromium Playwright audit)
+- **Tooling:**
+  - `playwright-core` + `@axe-core/playwright` running real Google Chrome (`scripts/run-playwright-axe.ts`, WCAG 2.0/2.1 A & AA tags including `color-contrast`) across every desktop (`1366×768`) and mobile (`360×844`) screen in both **Light** and **Dark** themes (`24` full browser audits).
+  - `axe-core` + `jsdom` (`scripts/run-axe.ts`, `tests/accessibility.test.ts`) for fast regression testing in CI/Vitest.
 
 ---
 
-## Before (Baseline Audit)
+## Before (Baseline Audits)
 
-### 1. `axe-core` results across screens
+### 1. Real Chromium Playwright + `axe-core` Before Fixes (`24` runs, `25` violation groups)
 
-| Screen | Light violations | Dark violations | Issue details |
+| Screen (Viewport) | Light Violations | Dark Violations | Findings |
 |---|---:|---:|---|
-| `RequestInput` | 0 | 0 | — |
-| `StyleCatalog+Attachments` | **1 (critical)** | **1 (critical)** | `label`: hidden file `<input id="image-upload" type="file" className="sr-only">` lacked an accessible label (`<label>` or `aria-label`). |
-| `AboutYou` | 0 | 0 | — |
-| `QuestionsPanel` | 0 | 0 | — |
-| `Review+Original+Reality+Trust` | 0 | 0 | — |
-| `BriefEditor+Trust` | 0 | 0 | — |
-| `ClarifyClientPage` | 0 | 0 | — |
+| `Intro` (`desktop`) | 0 | 0 | — |
+| `RequestInput` (`desktop`) | **1 (serious)** | **1 (serious)** | `label-content-name-mismatch`: `MicButton` (`Voice` vs `aria-label="Dictate client request"`) and Hindi example button (`हिन्दी` vs `aria-label="Fill a Hindi example request"`). |
+| `StyleCatalog+Attachments` (`desktop`) | **2 (serious)** | **2 (serious)** | `color-contrast`: `"Best match"` badge (`#ffffff` on `#009966` / `bg-emerald-600`, `3.65:1` < `4.5:1`); `label-content-name-mismatch` on `MicButton`. |
+| `AboutYou` (`desktop`) | 0 | 0 | — (tested with `Phone or WhatsApp` selected). |
+| `QuestionsPanel` (`desktop`) | **3 (critical, serious)** | **2 (critical, serious)** | `aria-required-children` (**critical**): `role="tablist"` wrapped `<select aria-label="Output language">` and `<p>`; Light `color-contrast` (**serious**): `#71717b` on `#f4f4f5` (`4.39:1`) on sidebar `<p>`; `label-content-name-mismatch` on `MicButton`. |
+| `Review+Original+Reality+Trust` (`desktop`) | **2 (critical, serious)** | **1 (critical)** | `aria-required-children` on `role="tablist"`; Light `color-contrast` (`4.39:1`) on sidebar `<p>`. |
+| `BriefEditor+Trust` (`desktop`) | **2 (critical, serious)** | **1 (critical)** | `aria-required-children` on `role="tablist"`; Light `color-contrast` (`4.39:1`) on sidebar `<p>`. |
+| `BriefEditor+Trust (360px)` (`mobile`) | **1 (critical)** | **1 (critical)** | `aria-required-children` on `role="tablist"`. (`0px` horizontal overflow). |
+| `Review+Original+Reality+Trust (360px)` (`mobile`) | **1 (critical)** | **1 (critical)** | `aria-required-children` on `role="tablist"`. (`0px` horizontal overflow). |
+| `QuestionsPanel (360px)` (`mobile`) | **2 (critical, serious)** | **2 (critical, serious)** | `aria-required-children` on `role="tablist"`; `label-content-name-mismatch` on `MicButton`. (`0px` horizontal overflow). |
+| `ClarifyClientPage (360px)` (`mobile`) | 0 | 0 | — (`0px` horizontal overflow). |
+| `ClarifyClientPage` (`desktop`) | 0 | 0 | — |
 
-### 2. Additional manual audit findings (Keyboard, Focus, Contrast, Mobile)
+### 2. Earlier `jsdom` Baseline Fix (`feature/quality`)
 
-1. **Contrast on muted labels (`#71717a` / `text-zinc-500` on tinted surfaces):**
-   - `#71717a` on `#F4F4F5` (light tile/step chip): `~4.37:1` (below `4.5:1` WCAG AA).
-   - `#71717a` on `#1C1C21` (dark inner tile): `~3.55:1` (below `4.5:1` WCAG AA).
-2. **Keyboard skip link & disclosure `<summary>` focus:**
-   - No skip-to-main-content link above header navigation.
-   - Collapsible `<summary>` elements (`BriefEditor`, `RealityCheckPanel`, `ClarifyClientPage`) relied on default browser focus rings without explicit `focus-visible` indigo outlines.
-3. **360px mobile layout audit:**
-   - Header (`New request`, `Animation on`, `Dark/Light`), 6-step bar (`grid-cols-3`), Written Brief share toolbar, and Review cards wrap cleanly (`flex-wrap`, `min-w-0`, `[overflow-wrap:anywhere]`) without fixed wide pixel widths.
+- `StyleCatalog+Attachments`: **1 (critical)** `label` violation (`#image-upload` lacked `aria-label`).
 
 ---
 
 ## Fixes Applied
 
-1. **`src/components/StyleAttachments.tsx`:** Added `aria-label="Attach up to 3 images (JPG, PNG, WEBP)"` to `#image-upload` to eliminate the critical missing-label violation.
-2. **`src/App.tsx`:** Added keyboard-only `"Skip to main content"` link targeting `#main-content` (`<main id="main-content">`).
-3. **`src/components/BriefEditor.tsx`, `src/components/RealityCheckPanel.tsx`, `src/components/ClarifyClientPage.tsx`:** Added explicit `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400` on every `<summary>` disclosure element.
-4. **WCAG AA muted text contrast:** Upgraded `text-zinc-500` on card/tile metadata, counters, and step chips to `text-zinc-600` (`#52525b`) in light mode and `dark:text-zinc-400` (`#a1a1aa`) in dark mode across `App.tsx`, `StyleAttachments.tsx`, `OriginalPanel.tsx`, `RealityCheckPanel.tsx`, `TrustReportPanel.tsx`, and `BriefEditor.tsx`.
+1. **`src/App.tsx` (Critical `aria-required-children` + Light contrast):**
+   - Moved `<div role="tablist" aria-label="Brief sections" aria-orientation="vertical">` so it wraps **only** the three `<button role="tab">` elements, placing the Output language `<label>/<select>` and disclaimer `<p>` as sibling elements in the sticky sidebar wrapper.
+   - Upgraded sidebar disclaimer `<p>` from `text-zinc-500` (`4.39:1` on `#f4f4f5`) to `text-zinc-600` (`#52525b`, `>= 7.0:1`).
+   - Added keyboard `"Skip to main content"` link targeting `#main-content`.
+2. **`src/components/StyleCatalog.tsx` (Serious `color-contrast`):**
+   - Changed `"Best match"` badge from `bg-emerald-600` (`#009966`, `3.65:1` with white text) to `bg-emerald-700` (`#047857`, `>= 5.4:1` WCAG AA).
+3. **`src/components/MicButton.tsx` (Serious `label-content-name-mismatch`):**
+   - Aligned `aria-label` to begin with the exact visible label (`Voice input for ${fieldLabel}` / `Listening · Stop voice input for ${fieldLabel}`).
+4. **`src/components/RequestInput.tsx` (Serious `label-content-name-mismatch` & contrast):**
+   - Updated Hindi example button `aria-label` to `हिन्दी — fill a Hindi example request` so visible text `हिन्दी` appears inside the accessible name, and darkened `Try:` label (`text-zinc-600`).
+5. **`src/components/StyleAttachments.tsx`, `BriefEditor.tsx`, `RealityCheckPanel.tsx`, `ClarifyClientPage.tsx` (Earlier `feature/quality` fixes):**
+   - Added `aria-label="Attach up to 3 images (JPG, PNG, WEBP)"` to `#image-upload`, explicit `focus-visible` outlines on `<summary>` disclosures, and upgraded muted metadata labels to `text-zinc-600 dark:text-zinc-400`.
 
 ---
 
 ## After (Verified Results)
 
-### 1. `axe-core` results across screens
+### 1. Real Chromium Playwright + `axe-core` (`24/24` Audits: `0` Violations, `0px` Overflow)
 
-| Screen | Light violations | Dark violations |
-|---|---:|---:|
-| `RequestInput` | 0 | 0 |
-| `StyleCatalog+Attachments` | 0 | 0 |
-| `AboutYou` | 0 | 0 |
-| `QuestionsPanel` | 0 | 0 |
-| `Review+Original+Reality+Trust` | 0 | 0 |
-| `BriefEditor+Trust` | 0 | 0 |
-| `ClarifyClientPage` | 0 | 0 |
+| Screen (Viewport) | Light Violations | Dark Violations | Horizontal Overflow |
+|---|---:|---:|---|
+| `Intro` (`desktop`) | 0 | 0 | `0px` |
+| `RequestInput` (`desktop`) | 0 | 0 | `0px` |
+| `StyleCatalog+Attachments` (`desktop`) | 0 | 0 | `0px` |
+| `AboutYou` (`desktop`) | 0 | 0 | `0px` |
+| `QuestionsPanel` (`desktop`) | 0 | 0 | `0px` |
+| `Review+Original+Reality+Trust` (`desktop`) | 0 | 0 | `0px` |
+| `BriefEditor+Trust` (`desktop`) | 0 | 0 | `0px` |
+| `BriefEditor+Trust (360px)` (`mobile`) | 0 | 0 | `0px` |
+| `Review+Original+Reality+Trust (360px)` (`mobile`) | 0 | 0 | `0px` |
+| `QuestionsPanel (360px)` (`mobile`) | 0 | 0 | `0px` |
+| `ClarifyClientPage (360px)` (`mobile`) | 0 | 0 | `0px` |
+| `ClarifyClientPage` (`desktop`) | 0 | 0 | `0px` |
 
-### 2. Verified Surface & Text Contrast Ratios (`>= 4.5:1` WCAG AA)
+### 2. Surface & Badge Contrast (`>= 4.5:1` WCAG AA)
 
 | Pair | Foreground | Background | Verified >= 4.5:1 |
 |---|---|---|---|
 | Light body text | `#18181b` | `#f4f4f5` | Yes |
 | Light card muted label | `#52525b` | `#ffffff` | Yes |
-| Light tile muted label | `#52525b` | `#fafafa` | Yes |
+| Light page/tile muted label | `#52525b` | `#f4f4f5` | Yes |
 | Light accent button | `#ffffff` | `#4f46e5` | Yes |
+| Best-match badge | `#ffffff` | `#047857` | Yes |
 | Dark body text | `#f4f4f5` | `#09090b` | Yes |
 | Dark card muted label | `#a1a1aa` | `#151518` | Yes |
 | Dark tile muted label | `#a1a1aa` | `#1c1c21` | Yes |
 | Dark accent text | `#818cf8` | `#151518` | Yes |
 
-Regression checks are enforced in [`tests/accessibility.test.ts`](../tests/accessibility.test.ts).
+Regression checks: [`tests/accessibility.test.ts`](../tests/accessibility.test.ts) (`jsdom` + contrast math) and [`scripts/run-playwright-axe.ts`](../scripts/run-playwright-axe.ts) (live Chrome Playwright + `@axe-core/playwright`).

@@ -1010,51 +1010,53 @@ export default function App() {
 
             {/* Desktop layout: quiet left navigation rail + single/two-column content */}
             <div className="grid gap-4 lg:grid-cols-[216px_minmax(0,1fr)] lg:gap-6">
-              <div
-                role="tablist"
-                aria-label="Brief sections"
-                aria-orientation="vertical"
-                className="flex flex-wrap items-center gap-2 lg:sticky lg:top-16 lg:h-fit lg:flex-col lg:items-stretch print:hidden"
-                onKeyDown={(e) => {
-                  const idx = tabOrder.indexOf(activeTab);
-                  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    openTab(tabOrder[(idx + 1) % tabOrder.length]);
-                  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    openTab(tabOrder[(idx + tabOrder.length - 1) % tabOrder.length]);
-                  }
-                }}
-              >
-                {tabs.map((tab) => {
-                  const selected = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      id={`tab-${tab.id}`}
-                      role="tab"
-                      type="button"
-                      aria-selected={selected}
-                      aria-controls={`panel-${tab.id}`}
-                      onClick={() => openTab(tab.id)}
-                      {...tileTiltHandlers}
-                      className={`interactive-tile inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
-                        selected
-                          ? 'border border-indigo-600 bg-indigo-600 text-white'
-                          : 'border border-[#D4D4D8] bg-white text-zinc-700 hover:border-indigo-500 hover:bg-zinc-50 hover:text-zinc-900 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-300 dark:hover:border-indigo-400 dark:hover:bg-[#1C1C21] dark:hover:text-zinc-100'
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-xs ${
-                          selected ? 'bg-indigo-700 text-white' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+              <div className="flex flex-col gap-2 lg:sticky lg:top-16 lg:h-fit print:hidden">
+                <div
+                  role="tablist"
+                  aria-label="Brief sections"
+                  aria-orientation="vertical"
+                  className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch"
+                  onKeyDown={(e) => {
+                    const idx = tabOrder.indexOf(activeTab);
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      openTab(tabOrder[(idx + 1) % tabOrder.length]);
+                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      openTab(tabOrder[(idx + tabOrder.length - 1) % tabOrder.length]);
+                    }
+                  }}
+                >
+                  {tabs.map((tab) => {
+                    const selected = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        id={`tab-${tab.id}`}
+                        role="tab"
+                        type="button"
+                        aria-selected={selected}
+                        aria-controls={`panel-${tab.id}`}
+                        onClick={() => openTab(tab.id)}
+                        {...tileTiltHandlers}
+                        className={`interactive-tile inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
+                          selected
+                            ? 'border border-indigo-600 bg-indigo-600 text-white'
+                            : 'border border-[#D4D4D8] bg-white text-zinc-700 hover:border-indigo-500 hover:bg-zinc-50 hover:text-zinc-900 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-300 dark:hover:border-indigo-400 dark:hover:bg-[#1C1C21] dark:hover:text-zinc-100'
                         }`}
                       >
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span>{tab.label}</span>
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-xs ${
+                            selected ? 'bg-indigo-700 text-white' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                          }`}
+                        >
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <label className="w-full space-y-1 pt-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 sm:ml-auto sm:w-auto sm:pt-0 lg:ml-0 lg:w-full lg:pt-2">
                   <span className="sr-only lg:not-sr-only">Output language</span>
                   <select
@@ -1068,7 +1070,7 @@ export default function App() {
                     <option value="hi">हिन्दी (Hindi)</option>
                   </select>
                 </label>
-                <p className="hidden pt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400 lg:block">
+                <p className="hidden pt-2 text-xs leading-5 text-zinc-600 dark:text-zinc-400 lg:block">
                   AI can miss items or misread context. Review the brief before relying on it.
                 </p>
               </div>

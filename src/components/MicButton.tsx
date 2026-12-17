@@ -158,7 +158,11 @@ export function MicButton({
             type="button"
             disabled={disabled}
             aria-pressed={listening}
-            aria-label={listening ? `Stop listening for ${fieldLabel}` : `Dictate ${fieldLabel}`}
+            aria-label={
+              listening
+                ? `Listening · Stop voice input for ${fieldLabel}`
+                : `Voice input for ${fieldLabel}`
+            }
             onClick={handleMicClick}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:outline-indigo-400 ${
               listening

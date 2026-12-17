@@ -27,7 +27,7 @@ const LANGUAGE_EXAMPLES: { id: string; label: string; aria: string; text: string
   {
     id: 'hindi',
     label: 'हिन्दी',
-    aria: 'Fill a Hindi example request',
+    aria: 'हिन्दी — fill a Hindi example request',
     text: 'मुझे अपनी बेकरी के लिए एक वेबसाइट चाहिए जो आधुनिक दिखे, ग्राहक ऑनलाइन केक ऑर्डर कर सकें, बजट ज़्यादा नहीं है और दिवाली से पहले चाहिए।',
   },
 ];
@@ -102,7 +102,7 @@ export function RequestInput({ text, onTextChange, onContinue }: {
             </Suspense>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1">
-                <span className="text-zinc-500 dark:text-zinc-400">Try:</span>
+                <span className="text-zinc-600 dark:text-zinc-400">Try:</span>
                 {LANGUAGE_EXAMPLES.map((ex) => (
                   <button
                     key={ex.id}

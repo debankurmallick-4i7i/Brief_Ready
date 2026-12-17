@@ -59,6 +59,7 @@ npx tsx scripts/run-gold.ts         # Deterministic rules-only gold set benchmar
 npx tsx scripts/run-reality-gold.ts # Reality-check gold set run -> docs/reality-results.md
 npx tsx scripts/run-ai-gold.ts      # Live Gemini gold-set evaluation (requires GEMINI_API_KEY in .env.local) -> docs/ai-results.md
 npx tsx scripts/run-axe.ts          # JSDOM axe-core check across 7 screens x 2 themes -> docs/accessibility.md
+npx tsx scripts/run-playwright-axe.ts # Real Chrome Playwright axe-core audit (light + dark, desktop + 360px mobile)
 ```
 
 ## Measured Benchmarks & Accessibility
@@ -71,7 +72,7 @@ npx tsx scripts/run-axe.ts          # JSDOM axe-core check across 7 screens x 2 
   - Vague-term recall: `100.0%` (`31/31`, matching expected vague terms inside verified AI phrase-level `unclear` quotes via `findQuote`)
   - Missing-decision recall: `94.2%` (`129/137`)
 - **Deterministic Rules & Reality Check:** Recorded in [docs/gold-results.md](docs/gold-results.md) and [docs/reality-results.md](docs/reality-results.md).
-- **Accessibility (`docs/accessibility.md`):** Automated `axe-core` checks in `jsdom` reported `0` violations across 7 screens in both light and dark themes (`14` renders), resolving a baseline critical missing label on `#image-upload` (`StyleAttachments.tsx`). Contrast ratios on muted labels meet WCAG AA (`>= 4.5:1`) by hex calculation.
+- **Accessibility (`docs/accessibility.md`):** Real Google Chrome Playwright + `@axe-core/playwright` audit across all screens in light and dark themes (`1366×768` desktop and `360×844` mobile, `24` checks total) passed with `0` WCAG 2.0/2.1 AA violations (including computed `color-contrast`) and `0px` horizontal overflow.
 
 ## Privacy & Data Handling
 
@@ -85,7 +86,7 @@ npx tsx scripts/run-axe.ts          # JSDOM axe-core check across 7 screens x 2 
 
 - Starter Bengali and Hindi vague/cue word lists in `shared/rules.ts` and `shared/checklists.ts` are marked `// NEEDS NATIVE REVIEW` and should be expanded with native speakers.
 - Live AI evaluation metrics reflect a single run (`26` gold items) and missing-decision recall (`94.2%`) depends on model variance across runs.
-- `axe-core` verification ran against `jsdom` DOM snapshots with mathematical hex contrast checks; live browser visual verification across `360px–1920px` viewports and native print preview should be checked manually in Chromium/mobile browsers.
+- Automated `axe-core` checks cover static and interactive DOM states in Chrome, while native browser print preview rendering (Bengali/Hindi glyphs), live voice recognition (`SpeechRecognition`), and manual keyboard feel should still be verified directly by a person.
 
 ## Project Structure
 
