@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
 import {
+  ambientGeometry,
+  ambientLifeFactor,
+  ambientShapeCount,
   detectConicType,
   interpolateVertices,
   MAX_TRAIL_SHAPES,
@@ -8,6 +11,9 @@ import {
   project3D,
   rotate3D,
   SHAPES,
+  spawnAmbientShape,
+  stepAmbientShapes,
+  type AmbientShapeState,
   type ConicKind,
   type Point2D,
   type ShapeKind,
@@ -36,6 +42,42 @@ function isOverContent(target: EventTarget | null): boolean {
   );
 }
 
+function drawWireframe(
+  ctx: CanvasRenderingContext2D,
+  vertices: Vec3[],
+  edges: [number, number][],
+  cx: number,
+  cy: number,
+  scale: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  alpha: number,
+  strokeRgb: string,
+  lineWidth: number,
+  glowBoost = 0,
+) {
+  if (alpha <= 0.005) return;
+  const projected = vertices.map((v) => project3D(rotate3D(v, rx, ry, rz), cx, cy, scale));
+
+  ctx.save();
+  if (glowBoost > 0.04) {
+    ctx.shadowColor = `rgba(${strokeRgb}, ${(glowBoost * 0.85).toFixed(3)})`;
+    ctx.shadowBlur = 8 + glowBoost * 16;
+  }
+  ctx.strokeStyle = `rgba(${strokeRgb}, ${alpha.toFixed(3)})`;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  for (const [a, b] of edges) {
+    const pa = projected[a];
+    const pb = projected[b];
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawMorphShape(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -49,7 +91,7 @@ function drawMorphShape(
   morphT: number,
   alpha: number,
   strokeRgb: string,
-  lineWidth = 1.15,
+  lineWidth = 1.0,
 ) {
   if (alpha <= 0.005) return;
   const verts = interpolateVertices(from, to, morphT).map((v) =>
@@ -80,7 +122,7 @@ function drawMorphShape(
   }
 }
 
-/** Draw a faint 3D wireframe cone with the matched conic section cut through it. */
+/** Draw a subtle 3D wireframe cone with the matched conic section cut through it. */
 function drawConicSection(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -96,13 +138,11 @@ function drawConicSection(
   const coneRadius = 1.05;
   const coneHalfH = 1.15;
   const steps = 12;
-  const scale = 34;
+  const scale = 30;
 
   ctx.save();
-  ctx.lineWidth = 1;
-
-  // Cone wireframe (double nappe for hyperbola, single for ellipse/circle/parabola)
-  ctx.strokeStyle = `rgba(148, 163, 184, ${(alpha * 0.45).toFixed(3)})`;
+  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = `rgba(148, 163, 184, ${(alpha * 0.4).toFixed(3)})`;
   ctx.beginPath();
 
   const drawNappe = (sign: 1 | -1) => {
@@ -129,14 +169,11 @@ function drawConicSection(
   };
 
   drawNappe(1);
-  if (kind === 'hyperbola') {
-    drawNappe(-1);
-  }
+  if (kind === 'hyperbola') drawNappe(-1);
   ctx.stroke();
 
-  // Highlighted conic slice curve on the cone
-  ctx.strokeStyle = `rgba(129, 140, 248, ${(alpha * 0.95).toFixed(3)})`;
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = `rgba(34, 211, 238, ${(alpha * 0.85).toFixed(3)})`;
+  ctx.lineWidth = 1.15;
   ctx.beginPath();
 
   if (kind === 'circle' || kind === 'ellipse') {
@@ -202,7 +239,48 @@ export function Background3D({ enabled }: { enabled: boolean }) {
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
+    const buildShapes = (w: number, h: number): AmbientShapeState[] => {
+      const count = ambientShapeCount(w);
+      return Array.from({ length: count }, () => spawnAmbientShape(w, h, true));
+    };
+
+    let ambientShapes: AmbientShapeState[] = buildShapes(width, height);
+    let wasMobile = width < 640;
+
+    const drawAmbientField = () => {
+      // Draw far shapes first, near/hovered shapes on top.
+      const sorted = [...ambientShapes].sort(
+        (a, b) => a.depth + a.hoverBoost * 0.5 - (b.depth + b.hoverBoost * 0.5),
+      );
+      for (const s of sorted) {
+        const life = ambientLifeFactor(s);
+        if (life <= 0.005) continue;
+        const boost = s.hoverBoost;
+        const scale = s.baseScale * (1 + boost * 0.58);
+        const alpha = Math.min(0.92, s.baseAlpha * (1 + boost * 0.85)) * life;
+        const lineWidth = s.lineWidth + boost * 0.7;
+        const geom = ambientGeometry(s.kind);
+        drawWireframe(
+          ctx,
+          geom.vertices,
+          geom.edges,
+          s.x + s.offsetX,
+          s.y + s.offsetY,
+          scale,
+          s.rx + s.tiltX,
+          s.ry + s.tiltY,
+          s.rz,
+          alpha,
+          s.color,
+          lineWidth,
+          boost,
+        );
+      }
+    };
+
     const resize = () => {
+      const prevW = width || window.innerWidth;
+      const prevH = height || window.innerHeight;
       width = window.innerWidth;
       height = window.innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -211,49 +289,44 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const isMobile = width < 640;
+      if (isMobile !== wasMobile) {
+        wasMobile = isMobile;
+        ambientShapes = buildShapes(width, height);
+      } else if (prevW > 0 && prevH > 0) {
+        const sx = width / prevW;
+        const sy = height / prevH;
+        for (const s of ambientShapes) {
+          s.x *= sx;
+          s.y *= sy;
+        }
+      }
+
+      if (enabled && reducedMotion) {
+        ctx.clearRect(0, 0, width, height);
+        drawAmbientField();
+      }
     };
 
     resize();
-
-    // Always draw faint ambient wireframe lines slowly rotating on X, Y, Z.
-    const drawAmbient = (timeSec: number) => {
-      const a1 = { x: width * 0.14, y: height * 0.24, s: Math.min(width, height) * 0.085 };
-      const a2 = { x: width * 0.86, y: height * 0.74, s: Math.min(width, height) * 0.095 };
-      const a3 = { x: width * 0.82, y: height * 0.2, s: Math.min(width, height) * 0.06 };
-      drawMorphShape(ctx, a1.x, a1.y, a1.s, 0.3 + timeSec * 0.14, 0.5 + timeSec * 0.18, timeSec * 0.11, 'octahedron', 'octahedron', 0, 0.12, '129, 140, 248', 1);
-      drawMorphShape(ctx, a2.x, a2.y, a2.s, 0.7 - timeSec * 0.12, 0.2 + timeSec * 0.15, timeSec * 0.09, 'cube', 'cube', 0, 0.1, '161, 161, 170', 1);
-      drawMorphShape(ctx, a3.x, a3.y, a3.s, 0.4 + timeSec * 0.1, 0.8 - timeSec * 0.13, timeSec * 0.12, 'prism', 'prism', 0, 0.09, '129, 140, 248', 1);
-    };
 
     if (!enabled) {
       ctx.clearRect(0, 0, width, height);
       return;
     }
 
-    if (reducedMotion) {
-      ctx.clearRect(0, 0, width, height);
-      drawAmbient(0.8);
-      const onMotionChange = () => {
-        reducedMotion = motionQuery.matches;
-      };
-      motionQuery.addEventListener?.('change', onMotionChange);
-      window.addEventListener('resize', resize);
-      return () => {
-        motionQuery.removeEventListener?.('change', onMotionChange);
-        window.removeEventListener('resize', resize);
-      };
-    }
-
     let rafId = 0;
     let lastTime = performance.now();
-    let ambientTime = 0;
 
-    // Cursor-driven 3D shape state
-    let pointerX = width * 0.5;
-    let pointerY = height * 0.5;
-    let prevPointerX = pointerX;
-    let prevPointerY = pointerY;
-    let hasPointer = false;
+    // Pointer tracking (global 180px reaction on ambient shapes + subtle empty-area trail)
+    let interactX: number | null = null;
+    let interactY: number | null = null;
+    let trailX = width * 0.5;
+    let trailY = height * 0.5;
+    let prevTrailX = trailX;
+    let prevTrailY = trailY;
+    let hasTrailPointer = false;
     let overEmpty = false;
     let lastMoveAt = 0;
     let cursorAlpha = 0;
@@ -273,43 +346,45 @@ export function Background3D({ enabled }: { enabled: boolean }) {
     const trail: TrailSnapshot[] = [];
     const pathSamples: (Point2D & { t: number })[] = [];
     let activeConic: ConicKind = null;
-    let conicCenter: Point2D = { x: pointerX, y: pointerY };
+    let conicCenter: Point2D = { x: trailX, y: trailY };
     let conicAlpha = 0;
     let conicRot = 0;
 
     const onMovePoint = (x: number, y: number, target: EventTarget | null) => {
+      interactX = x;
+      interactY = y;
+
       const now = performance.now();
       const empty = !isOverContent(target);
       overEmpty = empty;
 
       if (!empty) {
-        prevPointerX = x;
-        prevPointerY = y;
+        prevTrailX = x;
+        prevTrailY = y;
         return;
       }
 
-      if (!hasPointer) {
-        prevPointerX = x;
-        prevPointerY = y;
-        hasPointer = true;
+      if (!hasTrailPointer) {
+        prevTrailX = x;
+        prevTrailY = y;
+        hasTrailPointer = true;
       }
 
-      const dx = x - prevPointerX;
-      const dy = y - prevPointerY;
+      const dx = x - prevTrailX;
+      const dy = y - prevTrailY;
       const step = Math.hypot(dx, dy);
-      prevPointerX = x;
-      prevPointerY = y;
-      pointerX = x;
-      pointerY = y;
+      prevTrailX = x;
+      prevTrailY = y;
+      trailX = x;
+      trailY = y;
 
       if (step < 0.5) return;
 
       lastMoveAt = now;
-      cursorAlpha = Math.min(0.62, cursorAlpha + 0.22);
+      cursorAlpha = Math.min(0.28, cursorAlpha + 0.12);
 
-      // Drive 3D rotation velocity directly from pointer movement vector
-      velX = Math.max(-0.18, Math.min(0.18, dx * 0.008));
-      velY = Math.max(-0.18, Math.min(0.18, dy * 0.008));
+      velX = Math.max(-0.16, Math.min(0.16, dx * 0.007));
+      velY = Math.max(-0.16, Math.min(0.16, dy * 0.007));
 
       distanceSinceMorph += step;
       if (distanceSinceMorph >= MORPH_DISTANCE_PX) {
@@ -320,7 +395,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       }
 
       distanceSinceTrail += step;
-      if (distanceSinceTrail >= 46) {
+      if (distanceSinceTrail >= 56) {
         distanceSinceTrail = 0;
         trail.push({
           x,
@@ -331,8 +406,8 @@ export function Background3D({ enabled }: { enabled: boolean }) {
           from: shapeFrom,
           to: shapeTo,
           morphT,
-          alpha: 0.34,
-          scale: 20,
+          alpha: 0.18,
+          scale: 16,
         });
         while (trail.length > MAX_TRAIL_SHAPES) trail.shift();
       }
@@ -346,7 +421,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       if (detected) {
         activeConic = detected;
         conicCenter = { x: x + 28, y: y - 22 };
-        conicAlpha = Math.min(0.42, conicAlpha + 0.16);
+        conicAlpha = Math.min(0.24, conicAlpha + 0.1);
       }
     };
 
@@ -360,6 +435,12 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       onMovePoint(touch.clientX, touch.clientY, e.target);
     };
 
+    const onPointerClear = () => {
+      interactX = null;
+      interactY = null;
+      overEmpty = false;
+    };
+
     const renderFrame = (now: number) => {
       if (document.hidden || reducedMotion) {
         rafId = 0;
@@ -369,24 +450,28 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       const dtMs = Math.min(48, Math.max(4, now - lastTime));
       const dt = dtMs / 1000;
       lastTime = now;
-      ambientTime += dt;
 
       ctx.clearRect(0, 0, width, height);
-      drawAmbient(ambientTime);
 
-      // Smoothly morph shapes after every ~200px movement
+      stepAmbientShapes(ambientShapes, {
+        dtSec: dt,
+        width,
+        height,
+        pointerX: interactX,
+        pointerY: interactY,
+      });
+      drawAmbientField();
+
+      // Subtle cursor trail & conic overlay
       if (morphT < 1) {
         morphT = Math.min(1, morphT + dt * 2.8);
       }
-
-      // Spin follows cursor vector + speed with gentle damping
       rotY += velX * (dtMs / 16) + dt * 0.18;
       rotX -= velY * (dtMs / 16) - dt * 0.12;
       rotZ += (velX - velY) * 0.35 * (dtMs / 16);
       velX *= Math.pow(0.88, dtMs / 16);
       velY *= Math.pow(0.88, dtMs / 16);
 
-      // Fade cursor wireframe & conic out smoothly when idle or over cards/inputs/buttons
       const idleMs = now - lastMoveAt;
       if (!overEmpty || idleMs > 180) {
         const decayRate = overEmpty ? 1.5 : 3.2;
@@ -398,10 +483,9 @@ export function Background3D({ enabled }: { enabled: boolean }) {
         conicRot += dt * 0.45;
       }
 
-      // Trail snapshots (at most 8) fade cleanly
       for (let i = trail.length - 1; i >= 0; i--) {
-        trail[i].alpha -= dt * 0.72;
-        if (trail[i].alpha <= 0.01) {
+        trail[i].alpha -= dt * 0.55;
+        if (trail[i].alpha <= 0.008) {
           trail.splice(i, 1);
         } else {
           const item = trail[i];
@@ -418,7 +502,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
             item.morphT,
             item.alpha,
             '129, 140, 248',
-            0.9,
+            0.85,
           );
         }
       }
@@ -427,12 +511,12 @@ export function Background3D({ enabled }: { enabled: boolean }) {
         drawConicSection(ctx, conicCenter.x, conicCenter.y, activeConic, conicRot, conicAlpha);
       }
 
-      if (hasPointer && cursorAlpha > 0.008) {
+      if (hasTrailPointer && cursorAlpha > 0.008) {
         drawMorphShape(
           ctx,
-          pointerX,
-          pointerY,
-          24,
+          trailX,
+          trailY,
+          19,
           rotX,
           rotY,
           rotZ,
@@ -440,8 +524,8 @@ export function Background3D({ enabled }: { enabled: boolean }) {
           shapeTo,
           morphT,
           cursorAlpha,
-          '129, 140, 248',
-          1.25,
+          '34, 211, 238',
+          1.0,
         );
       }
 
@@ -449,7 +533,12 @@ export function Background3D({ enabled }: { enabled: boolean }) {
     };
 
     const startLoop = () => {
-      if (rafId || document.hidden || reducedMotion) return;
+      if (reducedMotion) {
+        ctx.clearRect(0, 0, width, height);
+        drawAmbientField();
+        return;
+      }
+      if (rafId || document.hidden) return;
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(renderFrame);
     };
@@ -473,7 +562,7 @@ export function Background3D({ enabled }: { enabled: boolean }) {
           rafId = 0;
         }
         ctx.clearRect(0, 0, width, height);
-        drawAmbient(0.8);
+        drawAmbientField();
       } else {
         startLoop();
       }
@@ -481,7 +570,11 @@ export function Background3D({ enabled }: { enabled: boolean }) {
 
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerleave', onPointerClear);
+    window.addEventListener('blur', onPointerClear);
     window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onPointerClear, { passive: true });
+    window.addEventListener('touchcancel', onPointerClear, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
     motionQuery.addEventListener?.('change', onMotionChange);
 
@@ -491,7 +584,11 @@ export function Background3D({ enabled }: { enabled: boolean }) {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerleave', onPointerClear);
+      window.removeEventListener('blur', onPointerClear);
       window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onPointerClear);
+      window.removeEventListener('touchcancel', onPointerClear);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       motionQuery.removeEventListener?.('change', onMotionChange);
     };

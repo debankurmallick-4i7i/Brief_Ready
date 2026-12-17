@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AMBIENT_SHAPES,
+  ambientGeometry,
+  ambientLifeFactor,
+  ambientShapeCount,
   BG_ANIM_STORAGE_KEY,
+  CURSOR_INTERACT_RADIUS_PX,
   detectConicType,
   getAnimationEnabled,
   interpolateVertices,
@@ -11,6 +16,8 @@ import {
   rotate3D,
   saveAnimationEnabled,
   SHAPE_SEQUENCE,
+  spawnAmbientShape,
+  stepAmbientShapes,
 } from '../src/lib/background3d.js';
 
 describe('interactive 3D background math & preferences', () => {
@@ -96,5 +103,82 @@ describe('interactive 3D background math & preferences', () => {
     expect(getAnimationEnabled(storage)).toBe(false);
     saveAnimationEnabled(true, storage);
     expect(getAnimationEnabled(storage)).toBe(true);
+  });
+
+  it('spawns 18-25 desktop / 6-8 mobile ambient shapes across all 8 geometries with depth-scaled opacity and size', () => {
+    expect(AMBIENT_SHAPES).toEqual([
+      'cube', 'prism', 'pyramid', 'octahedron', 'triangle', 'circle', 'ellipse', 'cone',
+    ]);
+    for (const kind of AMBIENT_SHAPES) {
+      const g = ambientGeometry(kind);
+      expect(g.vertices.length).toBeGreaterThanOrEqual(3);
+      expect(g.edges.length).toBeGreaterThanOrEqual(3);
+      for (const [a, b] of g.edges) {
+        expect(a).toBeGreaterThanOrEqual(0);
+        expect(b).toBeLessThan(g.vertices.length);
+      }
+    }
+
+    for (let i = 0; i <= 10; i++) {
+      const r = i / 11;
+      const d = ambientShapeCount(1366, () => r);
+      const m = ambientShapeCount(390, () => r);
+      expect(d).toBeGreaterThanOrEqual(18);
+      expect(d).toBeLessThanOrEqual(25);
+      expect(m).toBeGreaterThanOrEqual(6);
+      expect(m).toBeLessThanOrEqual(8);
+    }
+
+    // Far (depth ~ 0.1) vs near (depth ~ 0.9) scaling & 0.25..0.55 alpha range
+    const farSeq = [0.1, 0.2, 0.1, 0.5, 0.1, 0.5, 0.5, 0.2, 0.2, 0.3, 0.7, 0.4, 0.6, 0.5, 0.5];
+    let fi = 0;
+    const farShape = spawnAmbientShape(1366, 768, true, () => farSeq[fi++ % farSeq.length]);
+    const nearSeq = [0.9, 0.2, 0.9, 0.5, 0.1, 0.5, 0.5, 0.2, 0.2, 0.3, 0.7, 0.4, 0.6, 0.5, 0.5];
+    let ni = 0;
+    const nearShape = spawnAmbientShape(1366, 768, true, () => nearSeq[ni++ % nearSeq.length]);
+
+    expect(farShape.baseAlpha).toBeCloseTo(0.28, 2);
+    expect(nearShape.baseAlpha).toBeCloseTo(0.52, 2);
+    expect(nearShape.baseScale).toBeGreaterThan(farShape.baseScale);
+    expect(ambientLifeFactor(farShape)).toBe(1);
+    expect(['129, 140, 248', '34, 211, 238']).toContain(farShape.color);
+  });
+
+  it('moves continuously without cursor, respawns faded shapes, and reacts/pushes back within 180px of cursor', () => {
+    expect(CURSOR_INTERACT_RADIUS_PX).toBe(180);
+    const sNear = spawnAmbientShape(1366, 768, true, () => 0.15);
+    sNear.x = 200;
+    sNear.y = 300;
+    const sFar = spawnAmbientShape(1366, 768, true, () => 0.85);
+    sFar.x = 1100;
+    sFar.y = 300;
+    const list = [sNear, sFar];
+
+    const startRx = sNear.rx;
+    const startX = sNear.x;
+
+    // Step without cursor: still drifts & rotates
+    stepAmbientShapes(list, { dtSec: 0.1, width: 1366, height: 768, pointerX: null, pointerY: null });
+    expect(sNear.rx).not.toBe(startRx);
+    expect(sNear.x).not.toBe(startX);
+
+    // Move cursor to (120, 300) -> within 180px of sNear (pushed right, grows/brightens, tilts)
+    stepAmbientShapes(list, { dtSec: 0.1, width: 1366, height: 768, pointerX: 120, pointerY: 300 });
+    expect(sNear.hoverBoost).toBeGreaterThan(0.1);
+    expect(sNear.offsetX).toBeGreaterThan(0);
+    expect(sNear.tiltY).toBeLessThan(0);
+    expect(sFar.hoverBoost).toBe(0);
+
+    // Remove cursor: offset relaxes smoothly back toward 0
+    const pushedOffset = sNear.offsetX;
+    stepAmbientShapes(list, { dtSec: 0.3, width: 1366, height: 768, pointerX: null, pointerY: null });
+    expect(sNear.offsetX).toBeLessThan(pushedOffset);
+    expect(sNear.hoverBoost).toBeLessThan(0.1);
+
+    // Expire shape lifetime: respawns a fresh shape with age 0
+    sNear.age = sNear.maxLife - 0.01;
+    stepAmbientShapes(list, { dtSec: 0.05, width: 1366, height: 768, pointerX: null, pointerY: null });
+    expect(list[0]).not.toBe(sNear);
+    expect(list[0].age).toBe(0);
   });
 });
