@@ -8,17 +8,8 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export interface MediaQueryListLike {
-  matches: boolean;
-  addEventListener?: (type: 'change', listener: (ev: { matches: boolean }) => void) => void;
-  removeEventListener?: (type: 'change', listener: (ev: { matches: boolean }) => void) => void;
-  addListener?: (listener: (ev: { matches: boolean }) => void) => void;
-  removeListener?: (listener: (ev: { matches: boolean }) => void) => void;
-}
-
 export interface ThemeWindowLike {
   localStorage?: StorageLike;
-  matchMedia?: (query: string) => MediaQueryListLike;
 }
 
 export interface ThemeDocumentLike {
@@ -29,7 +20,7 @@ export interface ThemeDocumentLike {
   };
 }
 
-/** Read a manual theme override (`'light'` or `'dark'`) from localStorage, or null to follow the device. */
+/** Read a saved theme choice (`'light'` or `'dark'`) from localStorage, or null to use the dark default. */
 export function getStoredTheme(
   storage: StorageLike | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
 ): ThemeMode | null {
@@ -41,22 +32,11 @@ export function getStoredTheme(
   }
 }
 
-/** Read the current OS / browser prefers-color-scheme setting. */
-export function getSystemTheme(
-  win: ThemeWindowLike | undefined = typeof window !== 'undefined' ? window : undefined,
-): ThemeMode {
-  try {
-    return win?.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light';
-  } catch {
-    return 'light';
-  }
-}
-
-/** Resolve active theme: manual override in localStorage first, otherwise device setting. */
+/** Resolve active theme: saved override in localStorage first, otherwise dark by default. */
 export function resolveTheme(
   win: ThemeWindowLike | undefined = typeof window !== 'undefined' ? window : undefined,
 ): ThemeMode {
-  return getStoredTheme(win?.localStorage) ?? getSystemTheme(win);
+  return getStoredTheme(win?.localStorage) ?? 'dark';
 }
 
 /** Apply light or dark class, data-theme attribute, and color-scheme to documentElement. */
@@ -86,7 +66,7 @@ export function setManualTheme(
   return theme;
 }
 
-/** Toggle the active theme and remember the user's manual override in localStorage. */
+/** Toggle the active theme and remember the user's choice in localStorage. */
 export function toggleTheme(
   current: ThemeMode,
   win: ThemeWindowLike | undefined = typeof window !== 'undefined' ? window : undefined,
@@ -94,31 +74,6 @@ export function toggleTheme(
 ): ThemeMode {
   const next: ThemeMode = current === 'dark' ? 'light' : 'dark';
   return setManualTheme(next, win, doc);
-}
-
-/** Subscribe to live OS theme changes while no manual override is saved in localStorage. */
-export function subscribeToDeviceTheme(
-  onUpdate: (theme: ThemeMode) => void,
-  win: ThemeWindowLike | undefined = typeof window !== 'undefined' ? window : undefined,
-  doc: ThemeDocumentLike | undefined = typeof document !== 'undefined' ? document : undefined,
-): () => void {
-  if (!win?.matchMedia) return () => {};
-  const mql = win.matchMedia('(prefers-color-scheme: dark)');
-  const listener = (ev: { matches: boolean }) => {
-    if (getStoredTheme(win.localStorage) !== null) return;
-    const next: ThemeMode = ev.matches ? 'dark' : 'light';
-    applyThemeToDocument(next, doc);
-    onUpdate(next);
-  };
-  if (typeof mql.addEventListener === 'function') {
-    mql.addEventListener('change', listener);
-    return () => mql.removeEventListener?.('change', listener);
-  }
-  if (typeof mql.addListener === 'function') {
-    mql.addListener(listener);
-    return () => mql.removeListener?.(listener);
-  }
-  return () => {};
 }
 
 /** Read remembered dark-background animation toggle (defaults to true). */
