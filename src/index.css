@@ -270,3 +270,23 @@ mark.hl-confirmed { @apply bg-emerald-100 dark:bg-emerald-950/80 dark:text-emera
 mark.hl-unclear { @apply bg-amber-100 underline decoration-amber-600 decoration-2 underline-offset-4 dark:bg-amber-950/80 dark:text-amber-200 dark:decoration-amber-400; }
 mark.hl-confirmed.hl-unclear { @apply bg-amber-100 underline decoration-amber-700 decoration-2 underline-offset-4 dark:bg-amber-950/80 dark:text-amber-200 dark:decoration-amber-400; }
 mark.hl-active { @apply bg-indigo-100 ring-1 ring-indigo-600 dark:bg-indigo-950 dark:text-indigo-100 dark:ring-indigo-400; }
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  html,
+  html.dark,
+  body,
+  html.dark body {
+    background: #ffffff !important;
+    color: #18181b !important;
+    font-family: "Inter", "Noto Sans Bengali", "Noto Sans Devanagari", "Kohinoor Bangla", "Kohinoor Devanagari", "Nirmala UI", sans-serif !important;
+  }
+  canvas {
+    display: none !important;
+  }
+  .print-break-avoid {
+    break-inside: avoid;
+  }
+}
