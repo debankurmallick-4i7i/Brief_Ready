@@ -9,6 +9,17 @@ const GREETING_PREFIX =
 const NEGATION_RE =
   /\b(don'?t|do\s+not|doesn'?t|does\s+not|didn'?t|did\s+not|won'?t|will\s+not|cannot|can'?t|never|without|not\s+(needed|required|looking\s+for|wanting)|no\s+need\s+(for|to)|skip|nhi|nahi|mat)\b|(?<![\p{L}\p{M}\p{N}])(দরকার\s+নেই|চাই\s+না|লাগবে\s+না|করবেন\s+না|বাদ\s+দিন|नहीं\s+चाहिए|मत\s+(?:बनाओ|बनाइए)|ज़रूरत\s+नहीं|जरूरत\s+नहीं)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
 
+const EXCLUSION_PHRASE_RE = new RegExp(
+  `${NEGATION_RE.source}|^\\s*(?:no|without)\\s+[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N}\\s-]{1,40}(?:\\s+(?:needed|required|wanted|necessary))?[.!?\\u0964\\u0965]*$|\\b[\\p{L}\\p{M}\\p{N}\\s-]{1,30}\\s+not\\s+(?:needed|required|wanted)\\b`,
+  'iu',
+);
+
+const SOFT_COST_OR_UNKNOWN_RE =
+  /\b(?:not\s+sure|no\s+idea|don'?t\s+know|shouldn'?t\s+(?:cost|take|be)|not\s+too\s+(?:high|much|expensive))\b/iu;
+
+const PROMPT_INJECTION_SENTENCE_RE =
+  /\b(?:ignore\s+(?:all\s+)?previous\s+instructions|system\s+override|forget\s+(?:all\s+)?instructions)\b/i;
+
 const REQUEST_START =
   /^(please\s+)?(can you\s+|could you\s+|would you\s+)?(i|we|my\s+\w+|mujhe|hame|humko)?\s*(also\s+|really\s+|just\s+)?(build|create|make|design|develop|need|want|would like|looking for|set up|add|write)\b/i;
 
@@ -41,8 +52,30 @@ export function fallbackItems(original: string): Item[] {
   for (const s of segment(original)) {
     const nfcBody = s.text.normalize('NFC').replace(GREETING_PREFIX, '').trim();
     if (!nfcBody) continue;
-    if (NEGATION_RE.test(nfcBody)) continue;
+    if (PROMPT_INJECTION_SENTENCE_RE.test(nfcBody)) continue;
     if (UNCERTAIN_SCOPE.test(nfcBody)) continue;
+
+    if (EXCLUSION_PHRASE_RE.test(nfcBody)) {
+      const isHedgedExclusion = Boolean(findHedgeWord(nfcBody) || FUZZY_DEADLINE.test(nfcBody));
+      if (!isHedgedExclusion && !SOFT_COST_OR_UNKNOWN_RE.test(nfcBody)) {
+        const rawStartMatch = s.text.match(GREETING_PREFIX);
+        const trimOffset = rawStartMatch ? rawStartMatch[0].length : 0;
+        const quote = s.text.slice(trimOffset).replace(/[.!?\u0964\u0965]+$/, '').trim();
+        if (quote) {
+          items.push({
+            id: '',
+            label: 'confirmed',
+            category: 'constraint',
+            claim: `Excluded: ${quote}`,
+            quote,
+            start: s.start + trimOffset,
+            end: s.start + trimOffset + quote.length,
+            source: 'fallback',
+          });
+        }
+      }
+      continue;
+    }
 
     // A sentence that is purely a soft/fuzzy deadline (e.g. "Need it before Diwali.") is unclear, not confirmed.
     if (
@@ -68,17 +101,21 @@ export function fallbackItems(original: string): Item[] {
     const isRequest = hasDeliveryStatement || (!isHedged && CONCRETE_STATEMENT.test(nfcBody));
     if (!isRequest) continue;
 
-    const rawQuote = s.text.replace(/[.!?\u0964\u0965]+$/, '');
+    const rawStartMatch = s.text.match(GREETING_PREFIX);
+    const trimOffset = rawStartMatch ? rawStartMatch[0].length : 0;
+    const trimmedSource = s.text.slice(trimOffset);
+    const rawQuote = trimmedSource.replace(/[.!?\u0964\u0965]+$/, '');
     const strippedTail = rawQuote
       .replace(/,\s*(?:maybe|perhaps|possibly|ideally|preferably|around|roughly|hopefully)\b[^,]*$/i, '')
       .trimEnd();
     const quote = strippedTail && findHedgeWord(rawQuote.slice(strippedTail.length)) ? strippedTail : rawQuote;
     const normalizedQuote = quote.normalize('NFC');
+    const isTimingOrBudgetOnly = !isHedged && BUDGET_OR_DEADLINE_ONLY_RE.test(nfcBody);
     const category: Category = FEATURE_CUE_RE.test(normalizedQuote)
       ? 'feature'
-      : !hasDeliveryStatement && /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€|\brs\.?/iu.test(normalizedQuote)
+      : (!hasDeliveryStatement || isTimingOrBudgetOnly) && /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€|\brs\.?/iu.test(normalizedQuote)
         ? 'budget'
-        : !hasDeliveryStatement && /deadline|within\s+\d+|in\s+\d+\s*(?:day|week|month)s?|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
+        : (!hasDeliveryStatement || isTimingOrBudgetOnly) && /deadline|within\s+[\d০-৯०-९]+|in\s+[\d০-৯०-९]+\s*(?:day|week|month)s?|by\s+(?:[\d০-৯०-९]+|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next\s+week|end\s+of)|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
           ? 'deadline'
           : 'deliverable';
     items.push({
@@ -87,8 +124,8 @@ export function fallbackItems(original: string): Item[] {
       category,
       claim: quote,
       quote,
-      start: s.start,
-      end: s.start + quote.length,
+      start: s.start + trimOffset,
+      end: s.start + trimOffset + quote.length,
       source: 'fallback',
     });
   }

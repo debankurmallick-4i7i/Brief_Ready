@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -57,5 +59,15 @@ describe('UI feel, tilt bounds, and empty-state guidance', () => {
     );
     expect(briefHtml).toContain('No written brief drafted yet');
     expect(briefHtml).toContain('Regenerate');
+  });
+
+  it('keeps header and step bar compact on phones and hides duplicate step navigation once results open', () => {
+    const appSrc = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+    // Results hide top step bar below lg so only the Questions/Review/Brief tablist renders on phones.
+    expect(appSrc).toContain("className={state ? 'mb-4 hidden w-full lg:block print:hidden'");
+    // Intake renders a single-row 3-step strip on < sm rather than 2 rows of 6 buttons.
+    expect(appSrc).toContain('<ol className="grid grid-cols-3 gap-1 sm:hidden">');
+    // Compact single-row mobile labels in header
+    expect(appSrc).toContain('<span className="sm:hidden">New</span>');
   });
 });

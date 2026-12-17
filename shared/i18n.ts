@@ -296,8 +296,12 @@ const EN: I18nBundle = {
     },
     styleNotesLine: (notes) => `For the visual direction: ${notes.join(' ')}`,
     attachedRefsLine: (refs) => `I have attached visual reference files (${refs.join(', ')}).`,
-    budgetAndDeadline: (b, d) => `Regarding budget and timeline, ${b} ${d}`,
-    budgetOnly: (b) => `On budget, ${b} The target timeline is still open to discuss.`,
+    budgetAndDeadline: (b, d) =>
+      `Regarding budget and timeline, ${b.replace(/^My budget is /i, 'my budget is ')} ${d}`,
+    budgetOnly: (b) =>
+      /^my budget is /i.test(b)
+        ? `${b.replace(/^./, (c) => c.toUpperCase())} The target timeline is still open to discuss.`
+        : `On budget, ${b} The target timeline is still open to discuss.`,
     deadlineOnly: (d) => `On timing, ${d} The budget is still open to discuss.`,
     budgetDeadlineOpen: (tone) =>
       tone === 'formal'
@@ -878,7 +882,15 @@ export const LOCAL_QUESTION_BANKS: TopicOptionsEntry[] = [
     },
   },
   {
-    test: /screen|flow|স্ক্রিন|ফ্লো|स्क्रीन|फ्लो/iu,
+    test: /(?<![\p{L}\p{M}\p{N}])(?:style|colou?r|look|design|reference|examples?|screenshots?|লুক|ডিজাইন|স্টাইল|উদাহরণ|রঙ|লোগো|लुक|डिज़ाइन|स्टाइल|उदाहरण|रंग|लोगो)(?![\p{L}\p{M}\p{N}])/iu,
+    options: {
+      en: ['I will send examples', 'You suggest a style', 'Use my logo colours', 'Not sure yet'],
+      bn: ['আমি উদাহরণ পাঠাব', 'আপনি স্টাইল সাজেশন দিন', 'আমার লোগোর রঙ ব্যবহার করুন', 'এখনও ঠিক করিনি'],
+      hi: ['मैं उदाहरण भेजूँगा', 'आप स्टाइल सुझाएँ', 'मेरे लोगो के रंग रखें', 'अभी तय नहीं है'],
+    },
+  },
+  {
+    test: /(?<![\p{L}\p{M}\p{N}])(?:screens?|user flows?|স্ক্রিন|ফ্লো|स्क्रीन|फ्लो)(?![\p{L}\p{M}\p{N}])/iu,
     options: {
       en: ['3–5 screens', '6–10 screens', 'More than 10 screens', 'Not sure yet'],
       bn: ['৩–৫টি স্ক্রিন', '৬–১০টি স্ক্রিন', '১০টির বেশি স্ক্রিন', 'এখনও ঠিক করিনি'],
@@ -891,14 +903,6 @@ export const LOCAL_QUESTION_BANKS: TopicOptionsEntry[] = [
       en: ['No login needed', 'Email and password', 'Google sign-in', 'Phone OTP', 'Not sure yet'],
       bn: ['লগইন লাগবে না', 'ইমেইল ও পাসওয়ার্ড', 'গুগল সাইন-ইন', 'ফোন ওটিপি', 'এখনও ঠিক করিনি'],
       hi: ['लॉगिन की ज़रूरत नहीं', 'ईमेल और पासवर्ड', 'गूगल साइन-इन', 'फोन ओटीपी', 'अभी तय नहीं है'],
-    },
-  },
-  {
-    test: /style|colou?r|look|design|reference|লুক|ডিজাইন|স্টাইল|উদাহরণ|রঙ|লোগো|लुक|डिज़ाइन|स्टाइल|उदाहरण|रंग|लोगो/iu,
-    options: {
-      en: ['I will send examples', 'You suggest a style', 'Use my logo colours', 'Not sure yet'],
-      bn: ['আমি উদাহরণ পাঠাব', 'আপনি স্টাইল সাজেশন দিন', 'আমার লোগোর রঙ ব্যবহার করুন', 'এখনও ঠিক করিনি'],
-      hi: ['मैं उदाहरण भेजूँगा', 'आप स्टाइल सुझाएँ', 'मेरे लोगो के रंग रखें', 'अभी तय नहीं है'],
     },
   },
   {
