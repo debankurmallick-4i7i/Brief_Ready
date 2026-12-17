@@ -79,4 +79,46 @@ describe('AI gold evaluation runner', () => {
     expect(md).toContain('gemini-3.5-flash-lite');
     expect(md).toContain('Fallbacks triggered | 2/3');
   });
+
+  it('counts vague terms covered inside longer AI phrase-level unclear quotes', async () => {
+    const summary = await runAiGoldEvaluation(
+      [
+        {
+          id: 'phrase-1',
+          type: 'website',
+          text: 'Build a modern bakery website. Something super simple and intuitive.',
+          expectConfirmedQuotes: [],
+          expectVagueTerms: ['modern', 'simple', 'intuitive'],
+          expectMissing: ['budget'],
+        },
+      ],
+      {
+        model: 'gemini-3.5-flash-lite',
+        delayMs: 0,
+        caller: async () => ({
+          projectType: 'website',
+          confidence: 0.9,
+          items: [
+            {
+              kind: 'unclear',
+              category: 'style',
+              quote: 'Build a modern bakery website',
+              claim: 'Modern look needs style examples',
+              question: 'What look do you want?',
+            },
+            {
+              kind: 'unclear',
+              category: 'constraint',
+              quote: 'super simple and intuitive',
+              claim: 'Simplicity criteria unclear',
+              question: 'What steps should users take?',
+            },
+          ],
+        }),
+      },
+    );
+
+    expect(summary.matchedVague).toBe(3);
+    expect(summary.expectedVague).toBe(3);
+  });
 });

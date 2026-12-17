@@ -53,7 +53,7 @@ Open `http://localhost:5173/`.
 
 ```bash
 npm run typecheck          # Strict TypeScript check
-npm test                   # Run Vitest unit & integration suite (26 files, 185 tests)
+npm test                   # Run Vitest unit & integration suite (26 files, 186 tests)
 npm run build              # Production Vite build into dist/
 npx tsx scripts/run-gold.ts         # Deterministic rules-only gold set benchmark -> docs/gold-results.md
 npx tsx scripts/run-reality-gold.ts # Reality-check gold set run -> docs/reality-results.md
@@ -63,13 +63,13 @@ npx tsx scripts/run-axe.ts          # JSDOM axe-core check across 7 screens x 2 
 
 ## Measured Benchmarks & Accessibility
 
-- **Automated Test Suite (`vitest run`):** `185` passing across `26` test files.
+- **Automated Test Suite (`vitest run`):** `186` passing across `26` test files.
 - **Measured Gemini Evaluation (`docs/ai-results.md`, `gemini-3.5-flash-lite`):**
   - Requests evaluated: `26/26` (`26/26` AI succeeded, `0` fallbacks, `0` errors)
-  - Confirmed quotes found verbatim: `100.0%` (`59/59`)
-  - Claim verification failures: `0/59`
-  - Missing-decision recall: `95.6%` (`131/137`)
-  - Vague-term exact-quote recall: `16.1%` (`5/31`) — reflects AI paraphrasing vs deterministic rule substring matching
+  - Confirmed quotes found verbatim: `100.0%` (`57/57`)
+  - Claim verification failures: `0/57`
+  - Vague-term recall: `100.0%` (`31/31`, matching expected vague terms inside verified AI phrase-level `unclear` quotes via `findQuote`)
+  - Missing-decision recall: `94.2%` (`129/137`)
 - **Deterministic Rules & Reality Check:** Recorded in [docs/gold-results.md](docs/gold-results.md) and [docs/reality-results.md](docs/reality-results.md).
 - **Accessibility (`docs/accessibility.md`):** Automated `axe-core` checks in `jsdom` reported `0` violations across 7 screens in both light and dark themes (`14` renders), resolving a baseline critical missing label on `#image-upload` (`StyleAttachments.tsx`). Contrast ratios on muted labels meet WCAG AA (`>= 4.5:1`) by hex calculation.
 
@@ -84,7 +84,7 @@ npx tsx scripts/run-axe.ts          # JSDOM axe-core check across 7 screens x 2 
 ## Known Limits
 
 - Starter Bengali and Hindi vague/cue word lists in `shared/rules.ts` and `shared/checklists.ts` are marked `// NEEDS NATIVE REVIEW` and should be expanded with native speakers.
-- AI evaluation metrics reflect a single live run (`26` gold items) and exact string-overlap recall (`16.1%` on vague quotes) is sensitive to whether Gemini quotes full clauses vs single vague adjectives.
+- Live AI evaluation metrics reflect a single run (`26` gold items) and missing-decision recall (`94.2%`) depends on model variance across runs.
 - `axe-core` verification ran against `jsdom` DOM snapshots with mathematical hex contrast checks; live browser visual verification across `360px–1920px` viewports and native print preview should be checked manually in Chromium/mobile browsers.
 
 ## Project Structure
