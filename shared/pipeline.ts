@@ -8,6 +8,7 @@ import { findContradictions, verifyItemsAsync } from './verify.js';
 import type { SemanticJudge } from './support.js';
 import { checklistFor } from './checklists.js';
 import { missingFrom, resolveDecisions, resolveTopicStates } from './resolve.js';
+import { applyStatementLedger } from './ledger.js';
 import { prioritise } from './prioritise.js';
 import { renderBrief } from './render.js';
 import { fallbackItems } from './fallback.js';
@@ -90,8 +91,9 @@ export async function analyze(
   const mode = items ? 'ai' : 'fallback';
   const base = items ?? fallbackItems(text);
   const merged = merge(base, ruleItems, contradictions);
+  const { items: reconciled, ledger } = applyStatementLedger(text, merged);
   const checklist = checklistFor(projectType);
-  const topicStates = resolveTopicStates(merged, checklist, text, projectType);
+  const topicStates = resolveTopicStates(reconciled, checklist, text, projectType);
 
   return {
     original: text,
@@ -100,8 +102,9 @@ export async function analyze(
     mode,
     notice,
     warnings,
-    items: merged,
+    items: reconciled,
     topicStates,
+    statementLedger: ledger,
   };
 }
 

@@ -11,7 +11,7 @@ const NEGATION_RE =
   /\b(don'?t|do\s+not|doesn'?t|does\s+not|didn'?t|did\s+not|won'?t|will\s+not|cannot|can'?t|never|without|not\s+(needed|required|looking\s+for|wanting)|no\s+need\s+(for|to)|skip|nhi|nahi|mat|lagbe\s+na|dorkar\s+nei|chai\s+na|proyojon\s+nei|nahi\s+chahiye|zaroorat\s+nahi|jarurat\s+nahi)\b|(?<![\p{L}\p{M}\p{N}])(দরকার\s+নেই|চাই\s+না|লাগবে\s+না|করবেন\s+না|বাদ\s+দিন|নहीं\s+चाहिए|मत\s+(?:बनाओ|बनाइए)|ज़रूरत\s+नहीं|जरूरत\s+नहीं)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
 
 const EXCLUSION_PHRASE_RE = new RegExp(
-  `${NEGATION_RE.source}|^\\s*(?:no|without)\\s+[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N}\\s-]{1,40}(?:\\s+(?:needed|required|wanted|necessary))?[.!?\\u0964\\u0965]*$|\\b[\\p{L}\\p{M}\\p{N}\\s-]{1,30}\\s+not\\s+(?:needed|required|wanted)\\b`,
+  `${NEGATION_RE.source}|^(?:(?:actually|instead)[,\\s]+)?(?:no|without)\\s+(?!problem\\b|worries\\b|doubt\\b)[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N}\\s-]{1,40}(?:\\s+(?:needed|required|wanted|necessary))?(?=\\s*(?:[,;.!?\\u0964\\u0965]|$))|\\b[\\p{L}\\p{M}\\p{N}\\s-]{1,30}\\s+not\\s+(?:needed|required|wanted)\\b`,
   'iu',
 );
 
@@ -22,7 +22,7 @@ const PROMPT_INJECTION_SENTENCE_RE =
   /\b(?:ignore\s+(?:all\s+)?previous\s+instructions|system\s+override|forget\s+(?:all\s+)?instructions)\b/i;
 
 const REQUEST_START =
-  /^(please\s+)?(can you\s+|could you\s+|would you\s+)?(i|we|my\s+\w+|our\s+\w+|the\s+(?:app|application|website|site|system|platform)|mujhe|hame|humko)?\s*(also\s+|really\s+|just\s+)?(build|create|make|design|develop|need|want|would like|looking for|set up|add|write|should\s+support|must\s+support)\b/i;
+  /^(please\s+|actually[,\s]+|instead[,\s]+)?(can you\s+|could you\s+|would you\s+)?(i|we|my\s+\w+|our\s+\w+|the\s+(?:app|application|website|site|system|platform)|mujhe|hame|humko)?\s*(also\s+|really\s+|just\s+|instead\s+)?(build|create|make(?:\s+it)?|design|develop|need|want|would like|looking for|set up|add|include|use|enable|support|keep|switch\s+to|write|should\s+support|must\s+support)\b/i;
 
 const BANGLISH_REQUEST =
   /(?<![\p{L}\p{M}\p{N}])(?:amader|amar)\b[^.!?\n]{0,40}\b(?:cholbe|lagbe|chai|dorkar|korbo|korte|banabo|hobe)|(?<![\p{L}\p{M}\p{N}])(?:app\s+ta|website\s+ta|site\s+ta)\b[^.!?\n]{0,45}\b(?:lagbe|cholbe|hobe|dorkar|chai)(?![\p{L}\p{M}\p{N}])/iu;
@@ -34,7 +34,7 @@ const INDIC_REQUEST =
   /(?<![\p{L}\p{M}\p{N}])(চাই|দরকার|প্রয়োজন|বানাতে\s+চাই|তৈরি\s+করতে\s+চাই|করে\s+দিন|তৈরি\s+করে\s+দিন|বানিয়ে\s+দিন|লাগবে|चाहिए|बनवानी\s+है|बनवाना\s+है|बनानी\s+है|बनाना\s+है|बना\s+दें|बना\s+दो|बनवा\s+दें|तैयार\s+करें|बनवा\s+दीजिए)(?![\p{L}\p{M}\p{N}])/iu;
 
 const CAPABILITY_STATEMENT =
-  /\b(people|users|customers|clients|members|visitors|guests|students|patients|staff|admins)\s+(can|could|should|will|must|need to)\b|\b(it|the\s+(site|website|app|application|system|tool))\s+(should|must|will|needs\s+to)\s+(allow|let|support|have|work|include)\b|(?<![\p{L}\p{M}\p{N}])(গ্রাহকরা|ব্যবহারকারীরা|ক্রেতারা|সবাই|লোকজন)[^\n.!?\u0964\u0965]{0,50}(পারবে|পারবেন|হবে|থাকবে)|(?<![\p{L}\p{M}\p{N}])(ग्राहक|यूज़र्स|यूजर्स|लोग)[^\n.!?\u0964\u0965]{0,50}(सकें|सकते\s+हैं|पाएंगे|चाहिए)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
+  /\b(people|users|customers|clients|members|visitors|guests|students|patients|staff|admins)\s+(can|could|should|will|must|need to|reach|contact|order|pay|use|buy|book|message|call)\b|\b(it|the\s+(site|website|app|application|system|tool))\s+(should|must|will|needs\s+to)\s+(allow|let|support|have|work|include)\b|(?<![\p{L}\p{M}\p{N}])(গ্রাহকরা|ব্যবহারকারীরা|ক্রেতারা|সবাই|লোকজন)[^\n.!?\u0964\u0965]{0,50}(পারবে|পারবেন|হবে|থাকবে)|(?<![\p{L}\p{M}\p{N}])(ग्राहक|यूज़र्स|यूजर्स|लोग)[^\n.!?\u0964\u0965]{0,50}(सकें|सकते\s+हैं|पाएंगे|चाहिए)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
 
 const UNCERTAIN_SCOPE = /^(also\s+)?(maybe|perhaps|possibly)\b|^(?:আর\s+)?(?:হয়তো|সম্ভবত)|^(?:और\s+)?(?:शायद|संभवतः)/iu; // NEEDS NATIVE REVIEW
 
@@ -135,7 +135,7 @@ export function fallbackItems(original: string): Item[] {
     if (isDeferred || isTentative || isEstimate) {
       // Leave isolated token-vague sentences like "Also maybe an app later." to findVagueItems if it has no extra scope
       const hasActionOrEstimateValue =
-        /\b(?:add|dark mode|blog|20k|[\d০-৯०-९]+|chore|pore|baad)\b/iu.test(nfcBody) &&
+        /\b(?:add|dark mode|blog|20k|[\d০-৯०-९]+|chore|pore|baad|whatsapp|email|payment|cod)\b/iu.test(nfcBody) &&
         !( /^(?:also\s+)?maybe\s+an\s+app\s+later\.?$/i.test(nfcBody) );
       if (hasActionOrEstimateValue) {
         const certainty: StatementCertainty = isDeferred
