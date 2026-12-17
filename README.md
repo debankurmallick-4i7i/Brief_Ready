@@ -64,7 +64,7 @@ Freelancers and small-agency developers lose days — or rebuild whole features 
 | 🖼️ | **Screenshot input** | Upload up to 3 chat screenshots; they are transcribed, then analysed |
 | 🎨 | **Style catalog** | 16 visual style previews to pick from |
 | 📤 | **Share and export** | Copy, WhatsApp, Gmail, Markdown and PDF |
-| 🌗 | **Comfortable UI** | Dark and light themes that follow your device, an animated 3D background in dark mode, and reload-safe sessions |
+| 🌗 | **Comfortable UI** | Dark by default with a light option, an animated 3D background in dark mode, and reload-safe sessions |
 | 🛟 | **Works with AI off** | Rule-based review if the key, quota or network fails |
 
 ## How it works (30-second overview)

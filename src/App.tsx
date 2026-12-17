@@ -13,7 +13,6 @@ import {
   getAnimationEnabled,
   resolveTheme,
   saveAnimationEnabled,
-  subscribeToDeviceTheme,
   toggleTheme,
   type ThemeMode,
 } from './lib/theme';
@@ -80,7 +79,6 @@ export default function App() {
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
-  useEffect(() => subscribeToDeviceTheme(setTheme), []);
 
   const [draftText, setDraftText] = useState<string>(() => initialSession?.draftText ?? '');
   const [images, setImages] = useState<ImageAttachment[]>([]);

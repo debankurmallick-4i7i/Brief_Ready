@@ -6,7 +6,6 @@ import {
   applyThemeToDocument,
   getStoredTheme,
   resolveTheme,
-  subscribeToDeviceTheme,
   toggleTheme,
   type ThemeDocumentLike,
   type ThemeWindowLike,
@@ -43,89 +42,97 @@ function createMockDocument(): ThemeDocumentLike & { hasDarkClass: () => boolean
   };
 }
 
-describe('Dark and light theme support', () => {
-  it('follows prefers-color-scheme by default when no manual choice is stored', () => {
-    const darkWin: ThemeWindowLike = {
-      localStorage: createMockStorage(),
-      matchMedia: () => ({ matches: true }),
-    };
-    const lightWin: ThemeWindowLike = {
-      localStorage: createMockStorage(),
+describe('Dark default theme support', () => {
+  it('defaults to dark when no choice is stored regardless of device preference', () => {
+    const emptyStorage = createMockStorage();
+    const lightDeviceWin = {
+      localStorage: emptyStorage,
       matchMedia: () => ({ matches: false }),
-    };
+    } as ThemeWindowLike;
 
-    expect(getStoredTheme(darkWin.localStorage)).toBeNull();
-    expect(resolveTheme(darkWin)).toBe('dark');
-    expect(resolveTheme(lightWin)).toBe('light');
+    expect(getStoredTheme(emptyStorage)).toBeNull();
+    expect(resolveTheme(lightDeviceWin)).toBe('dark');
+    expect(resolveTheme({})).toBe('dark');
   });
 
-  it('persists manual toggle in localStorage and overrides device preference', () => {
+  it('respects saved light or dark choice in localStorage and persists toggle updates', () => {
+    const lightWin: ThemeWindowLike = {
+      localStorage: createMockStorage({ [THEME_STORAGE_KEY]: 'light' }),
+    };
+    const darkWin: ThemeWindowLike = {
+      localStorage: createMockStorage({ [THEME_STORAGE_KEY]: 'dark' }),
+    };
+    expect(resolveTheme(lightWin)).toBe('light');
+    expect(resolveTheme(darkWin)).toBe('dark');
+
     const storage = createMockStorage();
     const doc = createMockDocument();
-    const win: ThemeWindowLike = {
-      localStorage: storage,
-      matchMedia: () => ({ matches: true }),
-    };
+    const win: ThemeWindowLike = { localStorage: storage };
 
     expect(resolveTheme(win)).toBe('dark');
     applyThemeToDocument('dark', doc);
     expect(doc.hasDarkClass()).toBe(true);
     expect(doc.documentElement!.style.colorScheme).toBe('dark');
 
-    const toggled = toggleTheme('dark', win, doc);
-    expect(toggled).toBe('light');
+    const toLight = toggleTheme('dark', win, doc);
+    expect(toLight).toBe('light');
     expect(storage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(resolveTheme(win)).toBe('light');
     expect(doc.hasDarkClass()).toBe(false);
     expect(doc.documentElement!.style.colorScheme).toBe('light');
+
+    const backToDark = toggleTheme('light', win, doc);
+    expect(backToDark).toBe('dark');
+    expect(storage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(resolveTheme(win)).toBe('dark');
+    expect(doc.hasDarkClass()).toBe(true);
+    expect(doc.documentElement!.style.colorScheme).toBe('dark');
   });
 
-  it('updates live on OS theme change only while following device', () => {
-    const listeners = new Set<(ev: { matches: boolean }) => void>();
-    const emit = (matches: boolean) => {
-      for (const fn of listeners) fn({ matches });
+  it('stays dark when localStorage is unavailable or throws', () => {
+    const throwingStorage = {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
     };
-    const storage = createMockStorage();
     const doc = createMockDocument();
-    const win: ThemeWindowLike = {
-      localStorage: storage,
+    const win: ThemeWindowLike = { localStorage: throwingStorage };
+
+    expect(getStoredTheme(throwingStorage)).toBeNull();
+    expect(resolveTheme(win)).toBe('dark');
+    expect(resolveTheme(undefined)).toBe('dark');
+    expect(() => toggleTheme('dark', win, doc)).not.toThrow();
+    expect(doc.hasDarkClass()).toBe(false);
+  });
+
+  it('does not subscribe to or react to OS theme changes', () => {
+    const addEventListener = vi.fn();
+    const win = {
+      localStorage: createMockStorage(),
       matchMedia: () => ({
         matches: false,
-        addEventListener: (_type, fn) => {
-          listeners.add(fn);
-        },
-        removeEventListener: (_type, fn) => {
-          listeners.delete(fn);
-        },
+        addEventListener,
       }),
-    };
+    } as ThemeWindowLike;
 
-    const onUpdate = vi.fn();
-    const unsub = subscribeToDeviceTheme(onUpdate, win, doc);
-
-    emit(true);
-    expect(onUpdate).toHaveBeenCalledWith('dark');
-    expect(doc.hasDarkClass()).toBe(true);
-
-    // Once manual choice is set, device change must not overwrite it
-    toggleTheme('dark', win, doc);
-    onUpdate.mockClear();
-    emit(true);
-    expect(onUpdate).not.toHaveBeenCalled();
-    expect(doc.hasDarkClass()).toBe(false);
-
-    unsub();
-    expect(listeners.size).toBe(0);
-  });
-
-  it('sets theme before first paint in index.html and exposes a 44px+ header toggle in App.tsx', () => {
-    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
-    expect(html).toContain(THEME_STORAGE_KEY);
-    expect(html).toContain('prefers-color-scheme: dark');
-    expect(html.indexOf(THEME_STORAGE_KEY)).toBeLessThan(html.indexOf('/src/main.tsx'));
+    expect(resolveTheme(win)).toBe('dark');
+    expect(addEventListener).not.toHaveBeenCalled();
 
     const app = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+    expect(app).not.toContain('subscribeToDeviceTheme');
     expect(app).toContain('min-h-[44px] min-w-[44px]');
     expect(app).toContain('data-theme-toggle');
+  });
+
+  it('defaults html to dark before first paint in index.html without prefers-color-scheme', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+    expect(html).toContain('<html lang="en" class="dark" data-theme="dark" style="color-scheme: dark">');
+    expect(html).toContain(THEME_STORAGE_KEY);
+    expect(html).toContain("var dark = saved !== 'light';");
+    expect(html).not.toContain('prefers-color-scheme');
+    expect(html.indexOf(THEME_STORAGE_KEY)).toBeLessThan(html.indexOf('/src/main.tsx'));
   });
 });
