@@ -8,6 +8,7 @@ import { PROPOSAL_JSON_SCHEMA } from './openai.js';
 import { SYSTEM_PROMPT, buildUserPrompt } from './prompt.js';
 import type { View } from './types.js';
 import type { StyleChoiceSummary } from './writtenBrief.js';
+import type { SemanticPairInput } from './support.js';
 
 export type AllowedImageMime = 'image/jpeg' | 'image/png' | 'image/webp';
 
@@ -285,4 +286,61 @@ export async function transcribeImagesWithGemini(
     opts,
   );
   return text.trim();
+}
+
+const SEMANTIC_VERIFY_SYSTEM = `You are a strict semantic claim verifier. For each (id, quote, claim) pair, decide whether the claim is entailed by the exact quote across any language or script (English, Bengali, Hindi, Banglish, Hinglish).
+Rules:
+- "entailed": honest paraphrase keeping meaning, polarity, certainty/modality, actor/responsibility, numbers/currency/dates, and scope.
+- "partially_entailed": mostly accurate paraphrase with a minor omission or caveat.
+- "not_entailed": strengthens tentative/estimate/future wording into firm, swaps actors, narrows/widens scope ("only/all/iOS only"), changes numbers/dates, or adds unsupported features/entities.
+- "contradicted": reverses polarity/negation or directly conflicts with the quote.
+Return JSON only matching the schema.`;
+
+const SLOT_SCHEMA = {
+  type: 'object',
+  properties: {
+    actor: { type: 'string' },
+    polarity: { type: 'string', enum: ['positive', 'negative'] },
+    modality: { type: 'string', enum: ['firm', 'tentative', 'estimate', 'future'] },
+    quantity: { type: 'string' },
+    date: { type: 'string' },
+    scope: { type: 'string' },
+    responsibleParty: { type: 'string' },
+  },
+};
+
+export const SEMANTIC_VERIFY_JSON_SCHEMA = {
+  type: 'object',
+  required: ['results'],
+  properties: {
+    results: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['id', 'verdict', 'reason'],
+        properties: {
+          id: { type: 'string' },
+          verdict: { type: 'string', enum: ['entailed', 'partially_entailed', 'not_entailed', 'contradicted'] },
+          quoteSlots: SLOT_SCHEMA,
+          claimSlots: SLOT_SCHEMA,
+          reason: { type: 'string' },
+        },
+      },
+    },
+  },
+};
+
+/** Batched Layer 1 semantic claim check via Gemini structured output. */
+export async function verifyClaimsWithGemini(
+  pairs: SemanticPairInput[],
+  opts: GeminiRequestOptions = {},
+): Promise<unknown> {
+  if (pairs.length === 0) return { results: [] };
+  const user = JSON.stringify({ pairs }, null, 2);
+  return callGeminiJson(SEMANTIC_VERIFY_SYSTEM, user, {
+    timeoutMs: opts.timeoutMs ?? 8_000,
+    maxRetries: opts.maxRetries ?? 1,
+    maxOutputTokens: opts.maxOutputTokens ?? 2000,
+    responseJsonSchema: SEMANTIC_VERIFY_JSON_SCHEMA,
+  });
 }

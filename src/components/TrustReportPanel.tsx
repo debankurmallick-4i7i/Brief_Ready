@@ -21,7 +21,7 @@ export function TrustReportPanel({ state }: { state: AnalysisState }) {
         ) : (
           <span className="inline-flex items-center gap-1 rounded-md border border-[#D4D4D8] bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:border-[#3A3A44] dark:bg-[#1C1C21] dark:text-zinc-300">
             <AlertIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-            <span>AI was off (rules only)</span>
+            <span>Rules-only mode (AI unavailable)</span>
           </span>
         )}
       </div>
@@ -45,10 +45,39 @@ export function TrustReportPanel({ state }: { state: AnalysisState }) {
         </div>
       </dl>
 
+      {report.confirmedTraces.length > 0 && (
+        <details className="ui-tile mt-3 rounded-lg p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:text-zinc-200 dark:focus-visible:outline-indigo-400">
+            Confirmed provenance ({report.confirmedTraces.length}) — quote, source &amp; verification status
+          </summary>
+          <ul className="mt-2 space-y-2 text-xs text-zinc-700 dark:text-zinc-300">
+            {report.confirmedTraces.map((trace) => (
+              <li key={trace.id} className="rounded border border-zinc-200/80 bg-white/70 p-2 dark:border-zinc-800 dark:bg-zinc-900/60">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="font-medium text-zinc-900 dark:text-zinc-100">{trace.claim}</span>
+                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    {trace.status} · {trace.source}
+                  </span>
+                </div>
+                {trace.quote && (
+                  <p className="mt-0.5 text-zinc-600 dark:text-zinc-400">Quote: &ldquo;{trace.quote}&rdquo;</p>
+                )}
+                {trace.aiWording && trace.aiWording !== trace.quote && (
+                  <p className="mt-0.5 text-zinc-600 dark:text-zinc-400">AI wording: {trace.aiWording}</p>
+                )}
+                {trace.caveatOrReason && (
+                  <p className="mt-0.5 text-zinc-600 dark:text-zinc-400">Check: {trace.caveatOrReason}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {report.demotedClaims.length > 0 && (
         <div className="ui-tile mt-3 rounded-lg p-3">
           <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-            Demoted to Unclear (kept out of Confirmed)
+            Demoted / rejected rewrites (kept out of Confirmed)
           </p>
           <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-zinc-700 dark:text-zinc-300">
             {report.demotedClaims.map((d) => (

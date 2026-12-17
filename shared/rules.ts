@@ -1,5 +1,6 @@
 import type { Category, Item, ProjectType } from './types.js';
 import { findQuote } from './quote.js';
+import { LEXICON } from './lexicon.js';
 
 export interface VagueTerm {
   pattern: RegExp;
@@ -9,7 +10,8 @@ export interface VagueTerm {
 }
 
 /** Hedge words (excluding bare "maybe", which is only a deadline hedge when near timing words). */
-export const HEDGE_WORDS = /\b(ideally|preferably|around|roughly|hopefully)\b/i;
+export const HEDGE_WORDS =
+  /\b(ideally|preferably|around|roughly|hopefully)\b|(?<![\p{L}\p{M}\p{N}])(?:if\s+possible|nice\s+to\s+have|should\s+be\s+fine|jodi\s+sombhob\s+hoy|parle|motamuti|pore|baad\s+mein|chalega)(?![\p{L}\p{M}\p{N}])/iu;
 
 // NEEDS NATIVE REVIEW: Bengali and Hindi hedge/softener phrases that keep claims Unclear.
 export const INDIC_HEDGE_WORDS =
@@ -151,6 +153,11 @@ export function findVagueItems(text: string): Item[] {
         end,
         question: v.question,
         decisionId: v.decisionId ?? undefined,
+        certainty: LEXICON.deferral.test(quote)
+          ? 'possible_future'
+          : LEXICON.estimate.test(quote)
+            ? 'estimate'
+            : 'tentative_preference',
         source: 'rules',
       });
     }

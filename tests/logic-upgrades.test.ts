@@ -6,25 +6,28 @@ import { copyToClipboard } from '../src/components/CopyButton.js';
 import { estimateEffort } from '../shared/effortTable.js';
 
 describe('logic upgrades (1-9) and design references', () => {
-  it('1. handles greetings and capability statements, and records negations as confirmed exclusions in fallback', async () => {
+  it('1. handles greetings and capability statements, and separates excluded negations from Confirmed', async () => {
     const state = await analyze(
       "Hi, I need a website for my bakery. Should look modern, people can order cakes online. Don't build a blog. We don't need a login.",
     );
     const view = buildView(state);
     expect(view.confirmed.some((i) => i.claim.includes('I need a website for my bakery'))).toBe(true);
     expect(view.confirmed.some((i) => i.claim.includes('people can order cakes online'))).toBe(true);
-    expect(view.confirmed.some((i) => i.category === 'constraint' && i.claim === "Excluded: Don't build a blog")).toBe(true);
-    expect(view.confirmed.some((i) => i.category === 'constraint' && i.claim === "Excluded: We don't need a login")).toBe(true);
+    // Excluded statements must never land in Confirmed (P0.2); they appear in view.excluded
+    expect(view.confirmed.some((i) => /blog|login/i.test(i.claim))).toBe(false);
+    expect(view.excluded?.some((i) => i.certainty === 'excluded' && i.claim === "Excluded: Don't build a blog")).toBe(true);
+    expect(view.excluded?.some((i) => i.certainty === 'excluded' && i.claim === "Excluded: We don't need a login")).toBe(true);
   });
 
-  it('1b. records "No login needed" as a confirmed exclusion without adding login effort', async () => {
+  it('1b. records "No login needed" as Excluded (out of Confirmed) without adding login effort', async () => {
     const req =
       'Hi, I need a website for my bakery. Should look modern, people can order cakes online. Budget is Rs 20,000. Need it in 3 weeks. No login needed.';
     const state = await analyze(req);
     const view = buildView(state);
-    const loginExcl = view.confirmed.find((i) => /no login needed/i.test(i.quote ?? ''));
+    expect(view.confirmed.some((i) => /login/i.test(i.claim))).toBe(false);
+    const loginExcl = view.excluded?.find((i) => /no login needed/i.test(i.quote ?? ''));
     expect(loginExcl).toBeDefined();
-    expect(loginExcl?.label).toBe('confirmed');
+    expect(loginExcl?.certainty).toBe('excluded');
     expect(loginExcl?.category).toBe('constraint');
     expect(loginExcl?.claim).toBe('Excluded: No login needed');
 

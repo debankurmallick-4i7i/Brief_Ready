@@ -1,7 +1,8 @@
 import { getI18n, type OutputLang } from './i18n.js';
-import type { Decision, Item, MissingDecision, Question } from './types.js';
+import type { Decision, DecisionState, Item, MissingDecision, Question } from './types.js';
 
-const MAX_QUESTIONS = 7;
+export const MAX_DISPLAYED_QUESTIONS = 7;
+const MAX_QUESTIONS = MAX_DISPLAYED_QUESTIONS;
 const ASK_FIRST = 3;
 
 const LOCALIZED_RULE_QUESTIONS: Record<string, Record<Exclude<OutputLang, 'en'>, string>> = {
@@ -68,6 +69,7 @@ export function prioritise(
   checklist: Decision[],
   lang: OutputLang = 'en',
   missing: MissingDecision[] = [],
+  topicStates: Record<string, DecisionState> = {},
 ): Question[] {
   const t = getI18n(lang);
   const weightOf = (id?: string) => checklist.find((d) => d.id === id)?.weight ?? 2;
@@ -76,30 +78,79 @@ export function prioritise(
   const seenDecisions = new Set<string>();
 
   for (const i of unclear) {
+    if (i.certainty === 'excluded' || i.certainty === 'superseded' || i.certainty === 'client_question') {
+      continue;
+    }
+    const topicState = i.decisionId ? topicStates[i.decisionId] : undefined;
+    if (
+      topicState === 'answered' ||
+      topicState === 'partially_answered' ||
+      topicState === 'excluded' ||
+      topicState === 'irrelevant'
+    ) {
+      continue;
+    }
+
     const question =
       i.source === 'rules'
         ? localizeRuleQuestion(i, checklist, lang)
         : i.question?.trim() || t.defaultUnclearQuestion(i.quote ?? i.claim);
     const text = i.source === 'rules' && i.quote ? t.youMentioned(i.quote, question) : question;
-    if (seen.has(text)) continue;
+    const normKey = text.trim().toLowerCase();
+    if (seen.has(normKey)) continue;
     if (i.decisionId && seenDecisions.has(i.decisionId)) continue;
-    seen.add(text);
+    seen.add(normKey);
     if (i.decisionId) seenDecisions.add(i.decisionId);
-    raw.push({ text, weight: weightOf(i.decisionId), targetItemId: i.id });
+    const whyAsked = i.demotedReason
+      ? `Verifier caveat: ${i.demotedReason}`
+      : i.certainty === 'estimate'
+        ? `Confirms approximate estimate "${i.quote ?? i.claim}"`
+        : i.certainty === 'possible_future'
+          ? `Clarifies whether deferred item "${i.quote ?? i.claim}" is needed now`
+          : `Clarifies ambiguous wording "${i.quote ?? i.claim}"`;
+    raw.push({
+      text,
+      weight: weightOf(i.decisionId),
+      targetItemId: i.id,
+      whyAsked,
+      decisionState: topicState ?? 'ambiguous',
+    });
   }
 
   for (const m of missing) {
-    if (seen.has(m.question) || seenDecisions.has(m.decisionId)) continue;
-    seen.add(m.question);
+    const topicState = topicStates[m.decisionId] ?? 'missing';
+    if (
+      topicState === 'answered' ||
+      topicState === 'partially_answered' ||
+      topicState === 'excluded' ||
+      topicState === 'irrelevant' ||
+      topicState === 'deferred' ||
+      topicState === 'optional'
+    ) {
+      continue;
+    }
+    const normKey = m.question.trim().toLowerCase();
+    if (seen.has(normKey) || seenDecisions.has(m.decisionId)) continue;
+    seen.add(normKey);
     seenDecisions.add(m.decisionId);
-    raw.push({ text: m.question, weight: m.weight, targetDecisionId: m.decisionId });
+    raw.push({
+      text: m.question,
+      weight: m.weight,
+      targetDecisionId: m.decisionId,
+      whyAsked: `Settles missing checklist topic: ${m.label}`,
+      decisionState: topicState,
+    });
   }
 
   return raw
     .map((q, order) => ({ q, order }))
     .sort((a, b) => b.q.weight - a.q.weight || a.order - b.order)
     .slice(0, MAX_QUESTIONS)
-    .map(({ q }, n) => ({ ...q, id: `q${n + 1}`, tier: n < ASK_FIRST ? 'ask_first' as const : 'ask_next' as const }));
+    .map(({ q }, n) => ({
+      ...q,
+      id: `q${n + 1}`,
+      tier: n < ASK_FIRST ? ('ask_first' as const) : ('ask_next' as const),
+    }));
 }
 
 /**

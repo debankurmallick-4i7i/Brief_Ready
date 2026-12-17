@@ -3,6 +3,18 @@ import { hasPersonalData, MAX_CHARS, PERSONAL_DATA_WARNING } from '../../shared/
 import { AlertIcon } from './Icons';
 
 const MicButton = lazy(() => import('./MicButton').then((m) => ({ default: m.MicButton })));
+
+export const DEMO_MULTILINGUAL_THREAD = [
+  'Hi, people should be able to buy tickets from their mobile.',
+  'Amader app ta Android e cholbe.',
+  'Sir, app ta Android ar iPhone dutotei lagbe.',
+  'Our budget is around 20,000. 20k should be fine.',
+  'Customers can reach us via email. Actually, make it WhatsApp instead.',
+  'Include online payment. দাদা, website-এ online payment লাগবে না, cash on delivery only.',
+  'Maybe pore blog add korte pari.',
+  'If possible, add dark mode.',
+].join(' ');
+
 const EXAMPLES: { id: string; label: string; text: string }[] = [
   {
     id: 'website',
@@ -57,7 +69,17 @@ export function RequestInput({ text, onTextChange, onContinue }: {
             Client request
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">Examples:</span>
+            <button
+              type="button"
+              onClick={() => {
+                setDictated(false);
+                onTextChange(DEMO_MULTILINGUAL_THREAD);
+              }}
+              className="rounded-md border border-indigo-600 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-900/60 dark:focus-visible:outline-indigo-400"
+            >
+              Load demo conversation
+            </button>
+            <span className="text-xs text-zinc-600 dark:text-zinc-400">Examples:</span>
             {EXAMPLES.map((ex) => (
               <button
                 key={ex.id}

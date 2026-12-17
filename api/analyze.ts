@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { analyze, buildView } from '../shared/pipeline.js';
-import { availableProviders, callModel, hasAiKey } from '../shared/ai.js';
+import { activeSemanticModel, availableProviders, callModel, callSemanticJudge, hasAiKey } from '../shared/ai.js';
 import { MAX_CHARS } from '../shared/guard.js';
 import { consumeDailyAiQuota, ensureLocalEnv, getClientIp, isRateLimited } from './_limit.js';
 
@@ -21,7 +21,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     // Never log the request body. Logging is limited to the outcome.
-    const state = await analyze(text, withinQuota ? callModel : undefined);
+    const useSemantic = withinQuota && process.env.GEMINI_SEMANTIC_VERIFY === '1';
+    const state = await analyze(text, withinQuota ? callModel : undefined, {
+      semanticJudge: useSemantic ? callSemanticJudge : undefined,
+      model: activeSemanticModel(),
+    });
     if (!hasKey) {
       state.notice = 'AI is off. Using rule-based review.';
     } else if (!withinQuota) {

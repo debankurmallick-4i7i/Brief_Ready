@@ -4,9 +4,11 @@ import { guard } from './guard.js';
 import { dominantLanguage } from './lang.js';
 import { localizeDecision } from './i18n.js';
 import { findVagueItems, guessProjectType } from './rules.js';
-import { findContradictions, verifyItems } from './verify.js';
+import { findContradictions, verifyItemsAsync } from './verify.js';
+import type { SemanticJudge } from './support.js';
 import { checklistFor } from './checklists.js';
-import { missingFrom, resolveDecisions } from './resolve.js';
+import { missingFrom, resolveDecisions, resolveTopicStates } from './resolve.js';
+import { applyStatementLedger } from './ledger.js';
 import { prioritise } from './prioritise.js';
 import { renderBrief } from './render.js';
 import { fallbackItems } from './fallback.js';
@@ -51,7 +53,11 @@ function merge(ai: Item[], rules: Item[], contradictions: Item[] = []): Item[] {
 }
 
 /** Run the whole pipeline. The model is optional; without it (or on any failure) the fallback runs. */
-export async function analyze(input: string, callModel?: ModelCaller): Promise<AnalysisState> {
+export async function analyze(
+  input: string,
+  callModel?: ModelCaller,
+  options: { semanticJudge?: SemanticJudge; model?: string } = {},
+): Promise<AnalysisState> {
   const { text, warnings } = guard(input);
   const ruleItems = findVagueItems(text);
   const contradictions = findContradictions(text);
@@ -67,7 +73,9 @@ export async function analyze(input: string, callModel?: ModelCaller): Promise<A
       try {
         const parsed = proposalSchema.safeParse(await callModel(text, hints));
         if (parsed.success) {
-          items = verifyItems(text, parsed.data.items);
+          items = await verifyItemsAsync(text, parsed.data.items, options.semanticJudge, {
+            model: options.model,
+          });
           if (parsed.data.confidence >= 0.5) projectType = parsed.data.projectType;
         }
       } catch {
@@ -82,6 +90,11 @@ export async function analyze(input: string, callModel?: ModelCaller): Promise<A
 
   const mode = items ? 'ai' : 'fallback';
   const base = items ?? fallbackItems(text);
+  const merged = merge(base, ruleItems, contradictions);
+  const { items: reconciled, ledger } = applyStatementLedger(text, merged);
+  const checklist = checklistFor(projectType);
+  const topicStates = resolveTopicStates(reconciled, checklist, text, projectType);
+
   return {
     original: text,
     projectType,
@@ -89,25 +102,40 @@ export async function analyze(input: string, callModel?: ModelCaller): Promise<A
     mode,
     notice,
     warnings,
-    items: merge(base, ruleItems, contradictions),
+    items: reconciled,
+    topicStates,
+    statementLedger: ledger,
   };
 }
 
-/** Everything derived from the state: missing decisions, ranked questions, and the brief. */
+/** Everything derived from the state: missing decisions, ranked questions, excluded/superseded, and the brief. */
 export function buildView(state: AnalysisState, langOverride?: OutputLang): View {
   const lang = langOverride ?? state.outputLang ?? dominantLanguage(state.original);
   const checklist = checklistFor(state.projectType).map((d) => localizeDecision(d, lang));
   const status = resolveDecisions(state.items, checklist);
-  const confirmed = state.items.filter((i) => i.label === 'confirmed');
-  const unclear = state.items.filter((i) => i.label === 'unclear');
+  const topicStates = resolveTopicStates(state.items, checklist, state.original, state.projectType);
+  const excluded = state.items.filter((i) => i.certainty === 'excluded');
+  const superseded = state.items.filter((i) => i.certainty === 'superseded');
+  const confirmed = state.items.filter(
+    (i) => i.label === 'confirmed' && (!i.certainty || i.certainty === 'confirmed'),
+  );
+  const unclear = state.items.filter(
+    (i) => i.label === 'unclear' && i.certainty !== 'excluded' && i.certainty !== 'superseded',
+  );
   const missing = missingFrom(checklist, status);
-  const followUps = unclear.filter((item) =>
-    item.quote && (state.mode !== 'ai' || (item.source === 'ai' && !item.demotedReason)));
+  const followUps = unclear.filter(
+    (item) =>
+      item.quote &&
+      (state.mode !== 'ai' || (item.source === 'ai' && !item.demotedReason)),
+  );
   const missingForQuestions = state.mode !== 'ai' && followUps.length === 0 ? missing : [];
-  const questions = prioritise(followUps, checklist, lang, missingForQuestions);
+  const questions = prioritise(followUps, checklist, lang, missingForQuestions, topicStates);
   return {
     confirmed,
     unclear,
+    excluded,
+    superseded,
+    topicStates,
     missing,
     questions,
     brief: renderBrief(state, confirmed, unclear, missing, questions, checklist, lang),
@@ -208,12 +236,28 @@ export function applyAnswer(
   if (isNonAnswer(text)) return state;
   if ('itemId' in target) {
     return { ...state, items: state.items.map((i) => i.id === target.itemId
-      ? { ...i, label: 'confirmed' as const, claim: text, question: undefined, source: 'client_answer' as const } : i) };
+      ? {
+          ...i,
+          label: 'confirmed' as const,
+          certainty: 'confirmed' as const,
+          claim: text,
+          question: undefined,
+          source: 'client_answer' as const,
+        }
+      : i) };
   }
   const label = checklistFor(state.projectType).find((d) => d.id === target.decisionId)?.label ?? 'Answer';
   const item: Item = {
-    id: `a${state.items.length + 1}`, label: 'confirmed', category: 'other', claim: `${label}: ${text}`,
-    quote: null, start: null, end: null, decisionId: target.decisionId, source: 'client_answer',
+    id: `a${state.items.length + 1}`,
+    label: 'confirmed',
+    category: 'other',
+    claim: `${label}: ${text}`,
+    quote: null,
+    start: null,
+    end: null,
+    decisionId: target.decisionId,
+    certainty: 'confirmed',
+    source: 'client_answer',
   };
   return { ...state, items: [...state.items, item] };
 }
