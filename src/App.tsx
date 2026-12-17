@@ -30,6 +30,7 @@ const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ 
 const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
 const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
 const loadRealityCheckPanel = () => import('./components/RealityCheckPanel').then((m) => ({ default: m.RealityCheckPanel }));
+const loadTrustReportPanel = () => import('./components/TrustReportPanel').then((m) => ({ default: m.TrustReportPanel }));
 const loadClarifyClientPage = () => import('./components/ClarifyClientPage').then((m) => ({ default: m.ClarifyClientPage }));
 const loadBackground3D = () => import('./components/Background3D').then((m) => ({ default: m.Background3D }));
 const loadMicButton = () => import('./components/MicButton');
@@ -43,6 +44,7 @@ const ReviewPanel = lazy(loadReviewPanel);
 const OriginalPanel = lazy(loadOriginalPanel);
 const BriefEditor = lazy(loadBriefEditor);
 const RealityCheckPanel = lazy(loadRealityCheckPanel);
+const TrustReportPanel = lazy(loadTrustReportPanel);
 const ClarifyClientPage = lazy(loadClarifyClientPage);
 const Background3D = lazy(loadBackground3D);
 
@@ -1082,13 +1084,14 @@ export default function App() {
                         onChangeHoursPerWeek={setHoursPerWeek}
                         onJumpToDecision={jumpToDecisionQuestion}
                       />
+                      <TrustReportPanel state={effectiveState!} />
                     </div>
                   </div>
                 )}
 
 
                 {activeTab === 'brief' && (
-                  <div id="panel-brief" role="tabpanel" aria-labelledby="tab-brief">
+                  <div id="panel-brief" role="tabpanel" aria-labelledby="tab-brief" className="space-y-4">
                     <BriefEditor
                       writtenBrief={writtenBrief}
                       writtenBriefText={writtenBriefText}
@@ -1113,6 +1116,7 @@ export default function App() {
                       includeRealityCheck={includeRealityInBrief}
                       onToggleIncludeRealityCheck={setIncludeRealityInBrief}
                     />
+                    <TrustReportPanel state={effectiveState!} />
                   </div>
                 )}
               </div>
