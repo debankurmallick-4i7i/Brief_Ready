@@ -161,6 +161,22 @@ describe('Written brief assembly, fallback, and mailto encoding', () => {
     expect(brief.notice).toBeTruthy();
   });
 
+  it('classifies "Need it in 3 weeks" as a confirmed deadline and does not say timeline is open', async () => {
+    const req =
+      'Hi, I need a website for my bakery. Should look modern, people can order cakes online. Budget is Rs 20,000. Need it in 3 weeks. No login needed.';
+    const state = await analyze(req);
+    const view = buildView(state);
+    expect(view.confirmed.some((i) => i.category === 'deadline' && /3 weeks/i.test(i.quote ?? ''))).toBe(true);
+
+    const brief = writeFallbackBrief({
+      state,
+      view,
+      about: { name: 'Priya', email: '', contactMethod: 'email', phone: '', tone: 'friendly' },
+    });
+    expect(brief.body).toContain('3 weeks');
+    expect(brief.body).not.toMatch(/timeline is still open|target timeline have not been finalised/i);
+  });
+
   it('caps model-returned open points at 6 and splits single-line sign-off onto two lines', () => {
     const assembled = assembleWrittenBrief(
       {

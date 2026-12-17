@@ -406,13 +406,24 @@ export function writeFallbackBrief(input: {
   // 3. Budget and timeline
   const budgetText = budgetItems.map((i) => i.claim.trim()).join('; ');
   const deadlineText = deadlineItems.map((i) => i.claim.trim()).join('; ');
+  const deadlineIsOpen =
+    view.missing.some((m) => m.decisionId === 'deadline') ||
+    view.unclear.some((u) => u.decisionId === 'deadline');
+  const budgetIsOpen =
+    view.missing.some((m) => m.decisionId === 'budget') ||
+    view.unclear.some((u) => u.decisionId === 'budget');
+
   if (budgetText && deadlineText) {
     paragraphs.push(w.budgetAndDeadline(cleanSentence(budgetText, lang), cleanSentence(deadlineText, lang)));
   } else if (budgetText) {
-    paragraphs.push(w.budgetOnly(cleanSentence(budgetText, lang)));
+    paragraphs.push(
+      deadlineIsOpen ? w.budgetOnly(cleanSentence(budgetText, lang)) : cleanSentence(budgetText, lang),
+    );
   } else if (deadlineText) {
-    paragraphs.push(w.deadlineOnly(cleanSentence(deadlineText, lang)));
-  } else {
+    paragraphs.push(
+      budgetIsOpen ? w.deadlineOnly(cleanSentence(deadlineText, lang)) : cleanSentence(deadlineText, lang),
+    );
+  } else if (budgetIsOpen || deadlineIsOpen) {
     paragraphs.push(w.budgetDeadlineOpen(tone));
   }
 

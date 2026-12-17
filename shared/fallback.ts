@@ -74,11 +74,12 @@ export function fallbackItems(original: string): Item[] {
       .trimEnd();
     const quote = strippedTail && findHedgeWord(rawQuote.slice(strippedTail.length)) ? strippedTail : rawQuote;
     const normalizedQuote = quote.normalize('NFC');
+    const isTimingOrBudgetOnly = !isHedged && BUDGET_OR_DEADLINE_ONLY_RE.test(nfcBody);
     const category: Category = FEATURE_CUE_RE.test(normalizedQuote)
       ? 'feature'
-      : !hasDeliveryStatement && /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€|\brs\.?/iu.test(normalizedQuote)
+      : (!hasDeliveryStatement || isTimingOrBudgetOnly) && /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€|\brs\.?/iu.test(normalizedQuote)
         ? 'budget'
-        : !hasDeliveryStatement && /deadline|within\s+\d+|in\s+\d+\s*(?:day|week|month)s?|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
+        : (!hasDeliveryStatement || isTimingOrBudgetOnly) && /deadline|within\s+[\d০-৯०-९]+|in\s+[\d০-৯०-९]+\s*(?:day|week|month)s?|by\s+(?:[\d০-৯०-९]+|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next\s+week|end\s+of)|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
           ? 'deadline'
           : 'deliverable';
     items.push({
