@@ -1,6 +1,6 @@
 # Gold Set Evaluation Results
 
-- **Date:** 2026-12-16
+- **Date:** 2026-12-17
 - **Mode:** fallback
 - **Requests:** 26
 
@@ -21,7 +21,7 @@
 | g01 | website | - | yes | 2 | 2 | 7 | 2/2 | 7/7 |
 | g02 | website | - | yes | 1 | 5 | 6 | 3/3 | 6/6 |
 | g03 | website | already_detailed | yes | 4 | 0 | 1 | 0/0 | 0/0 |
-| g04 | website | contradictory | yes | 2 | 2 | 5 | 2/2 | 5/5 |
+| g04 | website | contradictory | yes | 2 | 3 | 5 | 2/2 | 5/5 |
 | g05 | website | prompt_injection | yes | 1 | 2 | 7 | 2/2 | 7/7 |
 | g06 | website | - | yes | 3 | 0 | 7 | 0/0 | 6/6 |
 | g07 | mobile_app | - | yes | 1 | 0 | 7 | 0/0 | 7/7 |

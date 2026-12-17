@@ -30,8 +30,10 @@ describe('Accessibility (axe-core) & WCAG AA contrast', () => {
       ['light body primary', '#18181b', '#f4f4f5'],
       ['light card primary', '#18181b', '#ffffff'],
       ['light muted on card', '#52525b', '#ffffff'], // zinc-600
+      ['light muted on page', '#52525b', '#f4f4f5'], // zinc-600
       ['light muted on tile', '#52525b', '#fafafa'], // zinc-600
       ['light accent button', '#ffffff', '#4f46e5'],
+      ['light best-match badge', '#ffffff', '#047857'], // emerald-700
       ['dark body primary', '#f4f4f5', '#09090b'],
       ['dark card primary', '#f4f4f5', '#151518'],
       ['dark muted on card', '#a1a1aa', '#151518'], // zinc-400

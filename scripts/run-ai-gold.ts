@@ -173,13 +173,16 @@ export async function runAiGoldEvaluation(
       if (failsClaim) confirmedClaimFailures++;
     }
 
-    const actualVague = new Set(
-      view.unclear.map((i) => i.quote?.toLowerCase()).filter((q): q is string => Boolean(q)),
-    );
+    const unclearQuotes = view.unclear
+      .map((i) => i.quote)
+      .filter((q): q is string => Boolean(q));
     let reqVagueMatched = 0;
     for (const v of req.expectVagueTerms) {
       expectedVague++;
-      if (actualVague.has(v.toLowerCase())) {
+      const matched = unclearQuotes.some(
+        (q) => q.toLowerCase() === v.toLowerCase() || findQuote(q, v) !== null,
+      );
+      if (matched) {
         matchedVague++;
         reqVagueMatched++;
       }

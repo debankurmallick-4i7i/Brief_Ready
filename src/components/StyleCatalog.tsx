@@ -143,7 +143,7 @@ export function StyleCatalog({
                   />
                 </span>
                 {index === 0 && score > 0 && (
-                  <span className="absolute top-2 left-2 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  <span className="absolute top-2 left-2 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                     Best match
                   </span>
                 )}
