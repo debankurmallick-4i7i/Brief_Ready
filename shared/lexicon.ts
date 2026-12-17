@@ -138,7 +138,7 @@ export function extractActorRoles(text: string): Set<ActorRole> {
     roles.add('end_user');
   }
   if (
-    /(?<![\p{L}\p{M}\p{N}])(?:admins?|administrators?|staff|moderators?|operators?|managers?|অ্যাডমিন|এডমিন|স্টাফ|एडमिन|ऐडमिन|स्टाफ)(?![\p{L}\p{M}\p{N}])/iu.test(
+    /(?<![\p{L}\p{M}\p{N}])(?:admins?|administrators?|staff|moderators?|operators?|managers?|teachers?|instructors?|doctors?|tutors?|অ্যাডমিন|এডমিন|স্টাফ|एडमिन|ऐडमिन|स्टाफ)(?![\p{L}\p{M}\p{N}])/iu.test(
       nfc,
     )
   ) {

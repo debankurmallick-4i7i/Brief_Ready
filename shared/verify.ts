@@ -72,7 +72,12 @@ const NEGATION_PHRASE_RE =
 
 export function hasNegation(text: string): boolean {
   const nfc = text.normalize('NFC');
-  return NEGATION_PHRASE_RE.test(nfc) || NEGATION_WORD_RE.test(nfc);
+  return (
+    NEGATION_PHRASE_RE.test(nfc) ||
+    NEGATION_WORD_RE.test(nfc) ||
+    LEXICON.negationPhrase.test(nfc) ||
+    LEXICON.negationWord.test(nfc)
+  );
 }
 
 /**

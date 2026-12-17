@@ -316,7 +316,7 @@ export function evaluateClaimSupport(
     LEXICON.tentative.test(nQuote) ||
     LEXICON.deferral.test(nQuote) ||
     LEXICON.estimate.test(nQuote) ||
-    /\bshould\s+be\s+able\b/i.test(nQuote);
+    /\b(?:might|may\s+be|should\s+be\s+able)\b/i.test(nQuote);
   const claimFirm = LEXICON.firmModality.test(nClaim);
   const claimKeepsSoft =
     LEXICON.tentative.test(nClaim) || LEXICON.deferral.test(nClaim) || LEXICON.estimate.test(nClaim);

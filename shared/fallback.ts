@@ -8,7 +8,7 @@ const GREETING_PREFIX =
   /^(hi+|hello+|hey+|dear(?:\s+\w+)?|namaste|dada|didi|sir|boss|brother|good\s+(?:morning|afternoon|evening)|নমস্কার|হ্যালো|হাই|নমস্তে|দাদা|দিদি|नमस्ते|नमस्कार|हैलो|हेलो|भैया)[\s,!:.।\u0965-]+/iu;
 
 const NEGATION_RE =
-  /\b(don'?t|do\s+not|doesn'?t|does\s+not|didn'?t|did\s+not|won'?t|will\s+not|cannot|can'?t|never|without|not\s+(needed|required|looking\s+for|wanting)|no\s+need\s+(for|to)|skip|nhi|nahi|mat|lagbe\s+na|dorkar\s+nei|chai\s+na|proyojon\s+nei|nahi\s+chahiye|zaroorat\s+nahi|jarurat\s+nahi)\b|(?<![\p{L}\p{M}\p{N}])(দরকার\s+নেই|চাই\s+না|লাগবে\s+না|করবেন\s+না|বাদ\s+দিন|নहीं\s+चाहिए|मत\s+(?:बनाओ|बनाइए)|ज़रूरत\s+नहीं|जरूरत\s+नहीं)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
+  /\b(don'?t|do\s+not|doesn'?t|does\s+not|didn'?t|did\s+not|won'?t|will\s+not|cannot|can'?t|never|without|not\s+(needed|required|looking\s+for|wanting)|no\s+need\s+(for|to)|skip|nhi|nahi|mat|lagbe\s+na|dorkar\s+nei|chai\s+na|proyojon\s+nei|nahi\s+chahiye|zaroorat\s+nahi|jarurat\s+nahi)\b|(?<![\p{L}\p{M}\p{N}])(দরকার\s+নেই|চাই\s+না|লাগবে\s+না|করবেন\s+না|বাদ\s+দিন|नहीं\s+चाहिए|मत\s+(?:बनाओ|बनाइए)|ज़रूरत\s+नहीं|जरूरत\s+नहीं)(?![\p{L}\p{M}\p{N}])/iu; // NEEDS NATIVE REVIEW
 
 const EXCLUSION_PHRASE_RE = new RegExp(
   `${NEGATION_RE.source}|^(?:(?:actually|instead)[,\\s]+)?(?:no|without)\\s+(?!problem\\b|worries\\b|doubt\\b)[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N}\\s-]{1,40}(?:\\s+(?:needed|required|wanted|necessary))?(?=\\s*(?:[,;.!?\\u0964\\u0965]|$))|\\b[\\p{L}\\p{M}\\p{N}\\s-]{1,30}\\s+not\\s+(?:needed|required|wanted)\\b`,

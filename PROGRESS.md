@@ -1,7 +1,7 @@
 # BriefReady Hackathon Progress Plan
 
 - **Branch:** `fix/demo-bugs` (local-only; never push/merge without user request)
-- **Last verified P1.1 gate:** 28 test files / 205 offline tests passing; `tsc --noEmit` passes.
+- **Last verified P1.2 gate:** 29 test files / 208 offline tests passing; dev (22) & frozen (24) evals verified (`0` unsafe pair FP, `0` prohibited confirmed).
 
 ## Tiers & Status
 - [x] **P0.3 Multilingual lexicon** (`shared/lexicon.ts`): shared data-driven table (`en`, `bn`, `hi`, Banglish, Hinglish) + NFC/digit normalization + sentence lang detection.
@@ -10,7 +10,8 @@
 - [x] **P0.4 Trust UI & Demo loader** (`shared/trustReport.ts`, `src/components/TrustReportPanel.tsx`, `src/components/ReviewPanel.tsx`, `src/components/RequestInput.tsx`): quote/source/AI wording/status traces, "Rules-only mode (AI unavailable)" badge, and one-click multilingual "Load demo conversation" button.
 - [x] **P0 Gate:** `npm run typecheck`, `npm test` (27 files / 201 tests), `npm run build` passed.
 - [x] **P1.1 Statement ledger & supersession** (`shared/ledger.ts`, `shared/pipeline.ts`, `shared/fallback.ts`): replacement (`email -> WhatsApp`), extension (`Android -> +iPhone`), exclusion (`online payment -> COD only`), tentative non-supersession & firm contradictions.
-- [ ] **P1.2 Hand-crafted Dev/Frozen Eval + Docs** (`tests/eval/*.json`, `scripts/run-eval.ts`, `README.md`, `DEMO.md`).
+- [x] **P1.2 Hand-crafted Dev/Frozen Eval** (`tests/eval/*.json`, `tests/eval/frozen.sha256`, `scripts/run-eval.ts`, `tests/eval.test.ts`, `docs/eval-results.md`): 22 dev + 24 hashed frozen cases, honest metrics & per-language breakdown.
+- [ ] **Hackathon Docs + Final Gate**: `README.md` top section, `DEMO.md`, full validation (`typecheck`, `test`, `run-eval`, `build`).
 - [ ] **P2 Optional polish**: extra adversarial cases + per-language breakdown.
 
 ## Resume Commands
