@@ -29,6 +29,7 @@ const INDIC_TECH_ALIASES: [RegExp, string][] = [
   [/(?<![\p{L}\p{M}\p{N}])(শপিফাই|शॉपिफाई)(?![\p{L}\p{M}\p{N}])/u, 'shopify'],
   [/(?<![\p{L}\p{M}\p{N}])(ওয়ার্ডপ্রেস|वर्डप्रेस)(?![\p{L}\p{M}\p{N}])/u, 'wordpress'],
   [/(?<![\p{L}\p{M}\p{N}])(ড্যাশবোর্ড|डैशबोर्ड)(?![\p{L}\p{M}\p{N}])/u, 'dashboard'],
+  [/(?<![\p{L}\p{M}\p{N}])(অ্যাডমিন|एडमिन|ऐडमिन)(?![\p{L}\p{M}\p{N}])/u, 'admin'],
   [/(?<![\p{L}\p{M}\p{N}])(চ্যাটবট|चैटबॉट)(?![\p{L}\p{M}\p{N}])/u, 'chatbot'],
   [/(?<![\p{L}\p{M}\p{N}])(চ্যাট|चैट)(?![\p{L}\p{M}\p{N}])/u, 'chat'],
   [/(?<![\p{L}\p{M}\p{N}])(ইউপিআই|यूपीआई)(?![\p{L}\p{M}\p{N}])/u, 'upi'],
@@ -55,6 +56,102 @@ function numbersIn(s: string): Set<string> {
   return new Set(ascii.match(/\d+/g) ?? []);
 }
 
+// NEEDS NATIVE REVIEW: English, Bengali, and Hindi negation words with Unicode boundaries.
+const NEGATION_WORD_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:not|no|never|none|nothing|neither|nor|without|don't|doesn't|didn't|won't|wouldn't|can't|cannot|couldn't|shouldn't|needn't|isn't|aren't|skip|exclude|excluding|avoid|nhi|nahi|bina|mat|না|নয়|নয়|নেই|নাই|ছাড়া|ছাড়া|বিহীন|বাদ|নहीं|नही|ना|बिना|बगैर|बग़ैर|मत)(?![\p{L}\p{M}\p{N}])/iu;
+
+const NEGATION_PHRASE_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:লাগবে\s+না|দরকার\s+নেই|প্রয়োজন\s+নেই|চাই\s+না|করবেন\s+না|থাকবে\s+না|ज़रूरत\s+नहीं|जरूरत\s+नहीं|नहीं\s+चाहिए|no\s+need)(?![\p{L}\p{M}\p{N}])/iu;
+
+export function hasNegation(text: string): boolean {
+  const nfc = text.normalize('NFC');
+  return NEGATION_PHRASE_RE.test(nfc) || NEGATION_WORD_RE.test(nfc);
+}
+
+/**
+ * Split a text into clause fragments preserving prepositional ("without X", "बिना X")
+ * and postpositional ("X ছাড়া", "X के बिना") negation scope on the right subject.
+ */
+export function splitNegationClauses(text: string): string[] {
+  const prepared = text
+    .normalize('NFC')
+    .replace(
+      /(?<![\p{L}\p{M}\p{N}])(?:without|excluding|except|बिना)(?![\p{L}\p{M}\p{N}])/giu,
+      (m, offset: number, src: string) => (/के\s+$/.test(src.slice(0, offset)) ? m : `| ${m}`),
+    )
+    .replace(/\s+\band\s+(?=(?:with|including|require|need|want)\b)/giu, ' | ')
+    .replace(/(?<=(?:ছাড়া|ছাড়া|বিহীন|के\s+बिना))(?=\s+)/giu, ' | ');
+
+  return prepared
+    .split(
+      /[,.;!?\u0964\u0965\n|]|\b(?:but|however|though|although|yet)\b|(?<![\p{L}\p{M}\p{N}])(?:কিন্তু|তবে|लेकिन|पर|मगर)(?![\p{L}\p{M}\p{N}])/iu,
+    )
+    .map((c) => c.trim())
+    .filter(Boolean);
+}
+
+const POLARITY_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'your', 'our', 'are', 'was', 'were',
+  'have', 'has', 'had', 'will', 'would', 'should', 'could', 'can', 'must', 'need', 'needs', 'needed',
+  'want', 'wants', 'wanted', 'like', 'make', 'build', 'create', 'required', 'require', 'requires',
+  'use', 'using', 'able', 'site', 'website', 'client', 'users', 'user', 'people', 'not', 'dont',
+  'doesnt', 'without', 'never', 'none', 'skip', 'only',
+]);
+
+function stemToken(token: string): string {
+  const clean = token.toLowerCase().replace(/^['"“”]+|['"“”]+$/g, '');
+  if (clean.length > 4 && clean.endsWith('ing')) return clean.slice(0, -3);
+  if (clean.length > 3 && clean.endsWith('s') && !clean.endsWith('ss')) return clean.slice(0, -1);
+  return clean;
+}
+
+function contentTokens(text: string): Set<string> {
+  const out = new Set<string>(termsIn(text));
+  const raw = text.normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? [];
+  for (const w of raw) {
+    const stem = stemToken(w);
+    if (!POLARITY_STOPWORDS.has(w) && !POLARITY_STOPWORDS.has(stem)) {
+      out.add(stem);
+    }
+  }
+  return out;
+}
+
+/**
+ * Demote if the quote's polarity for the claimed subject conflicts with the claim
+ * (e.g. "do not need a login" -> "login required"), while allowing unrelated negations
+ * on other clauses (e.g. "no blog, but we need a login" -> "login required").
+ */
+export function negationMismatch(claim: string, quote: string): string | null {
+  const claimNeg = hasNegation(claim);
+  const clauses = splitNegationClauses(quote);
+  if (clauses.length === 0) return null;
+
+  const claimTokens = contentTokens(claim);
+  const matchingClauses = clauses.filter((clause) => {
+    const ct = contentTokens(clause);
+    for (const tok of claimTokens) {
+      if (ct.has(tok)) return true;
+    }
+    return false;
+  });
+
+  if (matchingClauses.length > 0) {
+    for (const clause of matchingClauses) {
+      if (hasNegation(clause) !== claimNeg) {
+        return 'The polarity conflicts with a negation in the client’s words.';
+      }
+    }
+    return null;
+  }
+
+  // Fallback for translated single-clause quotes with no shared tokens (e.g. "কেক ডেলিভারি চাই না" -> "Cake delivery").
+  if (clauses.length === 1 && hasNegation(clauses[0]) !== claimNeg) {
+    return 'The polarity conflicts with a negation in the client’s words.';
+  }
+  return null;
+}
+
 /** Does the claim add a number or technical term that the quote does not contain? */
 export function claimAddsDetail(claim: string, quote: string): string | null {
   const q = termsIn(quote);
@@ -66,6 +163,81 @@ export function claimAddsDetail(claim: string, quote: string): string | null {
     if (!qn.has(n)) return `The claim mentions the number ${n}, which the client's words do not.`;
   }
   return null;
+}
+
+/** Detect explicit contradictions in the client's original text (e.g. "single page" vs "5 pages", or "login" vs "no login"). */
+export function findContradictions(original: string): Item[] {
+  const nfc = original.normalize('NFC');
+  const out: Item[] = [];
+
+  // 1. Page count contradictions ("single page" vs "5 pages", or conflicting page numbers)
+  const pageHits: { count: number; quote: string; start: number; end: number }[] = [];
+  const singlePageRe =
+    /(?<![\p{L}\p{M}\p{N}])(?:single[- ]page|one[- ]page|1[- ]page|landing page|এক\s*পাতা|এক\s*পেজ|एक\s*पेज)(?![\p{L}\p{M}\p{N}])/giu;
+  const multiPageRe =
+    /(?<![\p{L}\p{M}\p{N}])([\d০-৯०-९]+)(?:[- ]+pages?|\s*(?:টি\s+)?(?:পাতা|পাতার|পেজ|पेज|पन्ने))(?![\p{L}\p{M}\p{N}])/giu;
+
+  let m: RegExpExecArray | null;
+  while ((m = singlePageRe.exec(nfc))) {
+    const hit = findQuote(original, m[0]);
+    if (hit) pageHits.push({ count: 1, quote: original.slice(hit.start, hit.end), start: hit.start, end: hit.end });
+  }
+  while ((m = multiPageRe.exec(nfc))) {
+    const num = Number.parseInt(digitsToAscii(m[1]), 10);
+    if (!Number.isFinite(num) || num <= 1) continue;
+    const hit = findQuote(original, m[0]);
+    if (hit) pageHits.push({ count: num, quote: original.slice(hit.start, hit.end), start: hit.start, end: hit.end });
+  }
+
+  pageHits.sort((a, b) => a.start - b.start);
+  if (pageHits.length >= 2) {
+    const first = pageHits[0];
+    const conflict = pageHits.find((p) => p.count !== first.count);
+    if (conflict) {
+      out.push({
+        id: '',
+        label: 'unclear',
+        category: 'deliverable',
+        decisionId: 'pages',
+        claim: `Contradiction: "${first.quote}" vs "${conflict.quote}"`,
+        quote: conflict.quote,
+        start: conflict.start,
+        end: conflict.end,
+        question: `You mentioned both "${first.quote}" and "${conflict.quote}" — which page setup do you want?`,
+        source: 'rules',
+      });
+    }
+  }
+
+  // 2. Affirmative vs negated contradiction for a named feature/tool
+  const clauses = splitNegationClauses(original);
+  const byConcept = new Map<string, { pos?: string; neg?: string }>();
+  for (const clause of clauses) {
+    const neg = hasNegation(clause);
+    for (const term of termsIn(clause)) {
+      const entry = byConcept.get(term) ?? {};
+      if (neg && !entry.neg) entry.neg = clause;
+      if (!neg && !entry.pos) entry.pos = clause;
+      byConcept.set(term, entry);
+    }
+  }
+  for (const [concept, pair] of byConcept) {
+    if (!pair.pos || !pair.neg) continue;
+    const anchor = findQuote(original, pair.neg) ?? findQuote(original, pair.pos);
+    out.push({
+      id: '',
+      label: 'unclear',
+      category: 'feature',
+      claim: `Contradiction on ${concept}: "${pair.pos}" vs "${pair.neg}"`,
+      quote: anchor ? original.slice(anchor.start, anchor.end) : pair.neg,
+      start: anchor?.start ?? null,
+      end: anchor?.end ?? null,
+      question: `You wrote both "${pair.pos}" and "${pair.neg}" — should ${concept} be included or left out?`,
+      source: 'rules',
+    });
+  }
+
+  return out;
 }
 
 /**
@@ -95,7 +267,7 @@ export function verifyItems(original: string, raw: RawItem[]): Item[] {
     }
     const exact = original.slice(hit.start, hit.end);
     if (r.kind === 'confirmed') {
-      const problem = claimAddsDetail(r.claim, exact);
+      const problem = claimAddsDetail(r.claim, exact) ?? negationMismatch(r.claim, exact);
       if (problem) {
         return {
           ...base,

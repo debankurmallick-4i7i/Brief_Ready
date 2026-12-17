@@ -60,7 +60,7 @@ function AnswerBox({
     >
       <label htmlFor={id} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">{label}</label>
       <div className="mt-2 space-y-2">
-        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+        <div className="ui-tile overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
           <textarea
             ref={boxRef}
             id={id}
@@ -133,6 +133,15 @@ export function ReviewPanel({
   ];
 
   const [index, setIndex] = useState(0);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const savedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(savedTimer.current), []);
+
+  function markSaved() {
+    setSavedNotice(true);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSavedNotice(false), 2000);
+  }
   const total = entries.length;
   const safeIndex = Math.min(index, Math.max(0, total - 1));
   const entry = entries[safeIndex];
@@ -150,8 +159,8 @@ export function ReviewPanel({
   const progress = total > 0 ? Math.round(((safeIndex + 1) / total) * 100) : 0;
 
   return (
-    <section aria-labelledby="review-heading" className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+    <section aria-labelledby="review-heading" className="ui-card space-y-4 rounded-lg p-4 sm:p-6">
+      <div className="ui-header-divider flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="review-heading" className="text-base font-semibold text-zinc-900 dark:text-zinc-100 sm:text-lg">Review requirements</h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
@@ -169,21 +178,31 @@ export function ReviewPanel({
             </span>
           </div>
         </div>
-        {canUndo && (
-          <button
-            type="button"
-            onClick={onUndo}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
-          >
-            <UndoIcon className="h-3.5 w-3.5" />
-            <span>Undo last answer</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {savedNotice && (
+            <span role="status" className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Saved</span>
+            </span>
+          )}
+          {canUndo && (
+            <button
+              type="button"
+              onClick={onUndo}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400"
+            >
+              <UndoIcon className="h-3.5 w-3.5" />
+              <span>Undo last answer</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {total === 0 ? (
-        <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Nothing to review for this request.</p>
+        <div className="ui-tile space-y-3 rounded-lg p-4">
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">
+            Nothing to review yet. Go back to Request to add details, or click Next to open the written brief.
+          </p>
           <button
             type="button"
             onClick={onFinish}
@@ -209,13 +228,13 @@ export function ReviewPanel({
           <section
             key={entry.key}
             aria-label="Review item"
-            className={`rounded-lg border bg-zinc-50 p-4 [overflow-wrap:anywhere] dark:bg-zinc-950/60 ${
+            className={`ui-tile rounded-lg p-4 [overflow-wrap:anywhere] ${
               entry.kind === 'missing'
-                ? 'border-dashed border-zinc-300 dark:border-zinc-700'
-                : entry.item.id === activeId
-                  ? 'border-indigo-300 dark:border-indigo-700'
-                  : 'border-zinc-200 dark:border-zinc-800'
-            }`}
+                ? 'edge-missing'
+                : entry.item.label === 'confirmed'
+                  ? 'edge-confirmed'
+                  : 'edge-unclear'
+            } ${entry.kind === 'item' && entry.item.id === activeId ? 'ring-1 ring-indigo-500/40' : ''}`}
           >
             {entry.kind === 'item' ? (
               <>
@@ -239,7 +258,10 @@ export function ReviewPanel({
                     <AnswerBox
                       id={`answer-item-${entry.item.id}`}
                       label="The client's answer"
-                      onSubmit={(t) => onAnswerItem(entry.item.id, t)}
+                      onSubmit={(t) => {
+                        onAnswerItem(entry.item.id, t);
+                        markSaved();
+                      }}
                     />
                   </>
                 )}
@@ -254,7 +276,10 @@ export function ReviewPanel({
                 <AnswerBox
                   id={`answer-decision-${entry.missing.decisionId}`}
                   label="The client's answer"
-                  onSubmit={(t) => onAnswerDecision(entry.missing.decisionId, t)}
+                  onSubmit={(t) => {
+                    onAnswerDecision(entry.missing.decisionId, t);
+                    markSaved();
+                  }}
                 />
               </>
             )}

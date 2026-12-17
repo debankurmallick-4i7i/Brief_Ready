@@ -9,6 +9,7 @@ import {
   type StyleResult,
 } from '../lib/styleCatalog';
 import { CloseIcon } from './Icons';
+import { tileTiltHandlers } from '../lib/tileTilt';
 import { StyleMock } from './StyleMock';
 
 export type StylePlatform = 'website' | 'apk';
@@ -93,7 +94,7 @@ export function StyleCatalog({
 
   return (
     <section aria-labelledby="style-heading" className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="ui-header-divider flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="style-heading" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
             {onUseStyle ? 'Choose a style' : 'Example site gallery'}
@@ -131,7 +132,8 @@ export function StyleCatalog({
             <button
               type="button"
               onClick={() => setOpen({ style, score, matches })}
-              className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white p-2 text-left transition-colors hover:border-indigo-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-indigo-500"
+              {...tileTiltHandlers}
+              className="ui-tile interactive-tile group flex h-full w-full flex-col overflow-hidden rounded-lg bg-white p-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-[#1C1C21] dark:focus-visible:outline-indigo-400"
             >
               <span className="relative block overflow-hidden rounded-lg bg-slate-100">
                 <span className="block aspect-video w-full">
@@ -174,6 +176,14 @@ export function StyleCatalog({
             </button>
           </li>
         ))}
+        {loading &&
+          [0, 1].map((sk) => (
+            <li key={`sk-${sk}`} aria-hidden="true" className="ui-tile rounded-lg p-2">
+              <div className="aspect-video w-full animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-800" />
+              <div className="mt-2 h-4 w-28 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div className="mt-1 h-3 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
+            </li>
+          ))}
       </ul>
 
       {compact && hiddenCount > 0 && (

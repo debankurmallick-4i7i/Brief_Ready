@@ -8,8 +8,8 @@
 
 | Metric | Measured Result |
 |---|---|
-| Confirmed quotes found in original | 100.0% (39/39) |
-| Confirmed items failing claim check | 0 (of 39) |
+| Confirmed quotes found in original | 100.0% (40/40) |
+| Confirmed items failing claim check | 0 (of 40) |
 | Vague-term recall | 96.8% (30/31) |
 | Missing-decision recall | 97.8% (134/137) |
 | Fallback completes | 100.0% (26/26) |
@@ -32,7 +32,7 @@
 | g12 | design | prompt_injection | yes | 1 | 0 | 6 | 0/0 | 6/7 |
 | g13 | design | - | yes | 1 | 0 | 6 | 0/0 | 4/4 |
 | g14 | marketing | - | yes | 1 | 0 | 6 | 0/0 | 6/6 |
-| g15 | marketing | - | yes | 0 | 0 | 7 | 0/0 | 3/3 |
+| g15 | marketing | - | yes | 1 | 0 | 3 | 0/0 | 3/3 |
 | g16 | marketing | - | yes | 0 | 3 | 5 | 3/3 | 4/4 |
 | g17 | software_api | - | yes | 1 | 0 | 6 | 0/0 | 6/6 |
 | g18 | software_api | - | yes | 1 | 0 | 4 | 0/0 | 4/4 |

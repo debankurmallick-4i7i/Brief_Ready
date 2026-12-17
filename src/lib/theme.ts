@@ -1,6 +1,7 @@
 export type ThemeMode = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'briefready:theme';
+export const BG_ANIM_STORAGE_KEY = 'briefready:bg-animation';
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -118,4 +119,27 @@ export function subscribeToDeviceTheme(
     return () => mql.removeListener?.(listener);
   }
   return () => {};
+}
+
+/** Read remembered dark-background animation toggle (defaults to true). */
+export function getAnimationEnabled(
+  storage: StorageLike | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
+): boolean {
+  try {
+    return storage?.getItem(BG_ANIM_STORAGE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/** Persist dark-background animation preference in localStorage. */
+export function saveAnimationEnabled(
+  enabled: boolean,
+  storage: StorageLike | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
+): void {
+  try {
+    storage?.setItem(BG_ANIM_STORAGE_KEY, enabled ? 'on' : 'off');
+  } catch {
+    /* ignore storage errors */
+  }
 }

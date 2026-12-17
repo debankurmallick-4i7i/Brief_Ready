@@ -9,7 +9,7 @@ html.dark {
 }
 
 body {
-  background-color: #fafafa;
+  background-color: #f4f4f5;
   color: #18181b;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -27,7 +27,7 @@ html.dark body {
   place-content: center;
   justify-items: center;
   gap: 1rem;
-  background-color: #fafafa;
+  background-color: #f4f4f5;
 }
 html.dark .brand-intro {
   background-color: #09090b;
@@ -143,19 +143,125 @@ html.dark .flow-secondary:hover:not(:disabled) {
 
 @media (prefers-reduced-motion: no-preference) {
   .question-card {
-    transition: opacity 0.14s ease;
+    transition: opacity 0.14s ease, border-color 0.15s ease;
   }
   .question-card.is-leaving {
     opacity: 0;
+  }
+  .card-enter {
+    animation: card-enter 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.interactive-tile {
+  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.interactive-tile:active:not(:disabled) {
+  transform: scale(0.985);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .interactive-tile:hover:not(:disabled) {
+    transform: perspective(700px) translateY(-3px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+    box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.24);
+    border-color: #4f46e5;
+  }
+  html.dark .interactive-tile:hover:not(:disabled) {
+    box-shadow: 0 8px 20px -6px rgba(129, 140, 248, 0.24);
+    border-color: #818cf8;
+  }
+  .interactive-tile:active:not(:disabled) {
+    transform: perspective(700px) translateY(-1px) scale(0.985);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .flow-primary,
   .flow-secondary,
-  .question-card {
+  .question-card,
+  .interactive-tile,
+  .card-enter {
+    animation: none;
     transition: none;
+    transform: none;
   }
+}
+
+.ui-card {
+  background-color: #ffffff;
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.05);
+  transition: border-color 0.15s ease;
+}
+.ui-card:hover,
+.ui-card:focus-within {
+  border-color: #4f46e5;
+}
+html.dark .ui-card {
+  background-color: #151518;
+  border-color: #3a3a44;
+  box-shadow: none;
+}
+html.dark .ui-card:hover,
+html.dark .ui-card:focus-within {
+  border-color: #818cf8;
+}
+
+.ui-tile {
+  background-color: #fafafa;
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
+  transition: border-color 0.15s ease;
+}
+.ui-tile:hover,
+.ui-tile:focus-within {
+  border-color: #4f46e5;
+}
+html.dark .ui-tile {
+  background-color: #1c1c21;
+  border-color: #3a3a44;
+  box-shadow: none;
+}
+html.dark .ui-tile:hover,
+html.dark .ui-tile:focus-within {
+  border-color: #818cf8;
+}
+
+.ui-header-divider {
+  border-bottom: 1px solid #d4d4d8;
+  padding-bottom: 0.75rem;
+}
+html.dark .ui-header-divider {
+  border-bottom-color: #3a3a44;
+}
+
+.edge-confirmed {
+  border-left: 3px solid #10b981;
+}
+html.dark .edge-confirmed {
+  border-left-color: #34d399;
+}
+.edge-unclear {
+  border-left: 3px solid #f59e0b;
+}
+html.dark .edge-unclear {
+  border-left-color: #fbbf24;
+}
+.edge-missing {
+  border-left: 3px solid #71717a;
+}
+html.dark .edge-missing {
+  border-left-color: #a1a1aa;
 }
 
 /* Quote highlights */

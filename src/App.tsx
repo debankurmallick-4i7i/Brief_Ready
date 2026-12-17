@@ -8,8 +8,17 @@ import type { ImageAttachment } from './lib/images';
 import type { MergeFeedback } from './components/QuestionsPanel';
 import { RequestInput } from './components/RequestInput';
 import { AlertIcon, CheckCircleIcon, MoonIcon, SunIcon } from './components/Icons';
-import { applyThemeToDocument, resolveTheme, subscribeToDeviceTheme, toggleTheme, type ThemeMode } from './lib/theme';
+import {
+  applyThemeToDocument,
+  getAnimationEnabled,
+  resolveTheme,
+  saveAnimationEnabled,
+  subscribeToDeviceTheme,
+  toggleTheme,
+  type ThemeMode,
+} from './lib/theme';
 import { clearSession, loadSession, saveSession, SESSION_VERSION, shouldPersistSession, type SavedSession } from './lib/session';
+import { tileTiltHandlers } from './lib/tileTilt';
 import type { StylePlatform } from './components/StyleCatalog';
 import type { StylePick } from './lib/styleCatalog';
 
@@ -21,7 +30,9 @@ const loadReviewPanel = () => import('./components/ReviewPanel').then((m) => ({ 
 const loadOriginalPanel = () => import('./components/OriginalPanel').then((m) => ({ default: m.OriginalPanel }));
 const loadBriefEditor = () => import('./components/BriefEditor').then((m) => ({ default: m.BriefEditor }));
 const loadRealityCheckPanel = () => import('./components/RealityCheckPanel').then((m) => ({ default: m.RealityCheckPanel }));
+const loadTrustReportPanel = () => import('./components/TrustReportPanel').then((m) => ({ default: m.TrustReportPanel }));
 const loadClarifyClientPage = () => import('./components/ClarifyClientPage').then((m) => ({ default: m.ClarifyClientPage }));
+const loadBackground3D = () => import('./components/Background3D').then((m) => ({ default: m.Background3D }));
 const loadMicButton = () => import('./components/MicButton');
 const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.resultsHelpers);
 
@@ -33,14 +44,16 @@ const ReviewPanel = lazy(loadReviewPanel);
 const OriginalPanel = lazy(loadOriginalPanel);
 const BriefEditor = lazy(loadBriefEditor);
 const RealityCheckPanel = lazy(loadRealityCheckPanel);
+const TrustReportPanel = lazy(loadTrustReportPanel);
 const ClarifyClientPage = lazy(loadClarifyClientPage);
+const Background3D = lazy(loadBackground3D);
 
 function StageFallback() {
   return (
     <div
       role="status"
       aria-label="Loading section"
-      className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+      className="ui-card mx-auto w-full max-w-2xl space-y-3 rounded-lg p-6"
     >
       <div className="h-5 w-40 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
       <div className="h-4 w-full animate-pulse rounded bg-zinc-100 dark:bg-zinc-800/70" />
@@ -63,6 +76,7 @@ const tabOrder: ResultTab[] = ['questions', 'review', 'brief'];
 export default function App() {
   const [initialSession] = useState<SavedSession | null>(() => loadSession());
   const [theme, setTheme] = useState<ThemeMode>(() => resolveTheme());
+  const [bgAnimEnabled, setBgAnimEnabled] = useState<boolean>(() => getAnimationEnabled());
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
@@ -138,6 +152,7 @@ export default function App() {
     typeof window !== 'undefined' && /(?:^|[#?&])c=/.test(window.location.hash) ? 'checking' : 'other',
   );
   const [mergeBusy, setMergeBusy] = useState(false);
+  const [optionsLoading, setOptionsLoading] = useState(false);
   const mergeBusyRef = useRef(false);
   const [mergeFeedback, setMergeFeedback] = useState<MergeFeedback | null>(null);
 
@@ -292,6 +307,7 @@ export default function App() {
     const questions = visible.filter((q) => !Object.hasOwn(answerOptions, cacheKey(q)));
     if (questions.length === 0) return;
     let cancelled = false;
+    setOptionsLoading(true);
     requestQuestionOptions(originalText, questions)
       .then((res) => {
         if (cancelled) return;
@@ -305,9 +321,13 @@ export default function App() {
       })
       .catch(() => {
         /* the local option bank is used below */
+      })
+      .finally(() => {
+        if (!cancelled) setOptionsLoading(false);
       });
     return () => {
       cancelled = true;
+      setOptionsLoading(false);
     };
   }, [originalText, optionQuestions, outputLang, answerOptions, resultsHelpers]);
 
@@ -680,8 +700,13 @@ export default function App() {
     : [];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#fafafa] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#F4F4F5] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100">
+      {theme === 'dark' && (
+        <Suspense fallback={null}>
+          <Background3D enabled={bgAnimEnabled} />
+        </Suspense>
+      )}
+      {scene !== 'intro' && <header className="sticky top-0 z-30 border-b border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-6 w-6 rounded-md" aria-hidden="true" />
@@ -723,6 +748,22 @@ export default function App() {
                 )}
               </>
             )}
+            {theme === 'dark' && (
+              <button
+                type="button"
+                aria-pressed={bgAnimEnabled}
+                onClick={() =>
+                  setBgAnimEnabled((prev) => {
+                    const next = !prev;
+                    saveAnimationEnabled(next);
+                    return next;
+                  })
+                }
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#3A3A44] bg-[#1C1C21] px-2.5 text-xs font-medium text-zinc-200 hover:border-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+              >
+                {bgAnimEnabled ? 'Animation on' : 'Animation off'}
+              </button>
+            )}
             <button
               type="button"
               data-theme-toggle="true"
@@ -747,9 +788,86 @@ export default function App() {
         </div>
       </header>}
 
-      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        {scene !== 'intro' && scene !== 'clarify' && (() => {
+          const steps = [
+            { id: 'request', label: 'Request' },
+            { id: 'styles', label: 'Style' },
+            { id: 'about', label: 'About you' },
+            { id: 'questions', label: 'Questions' },
+            { id: 'review', label: 'Review' },
+            { id: 'brief', label: 'Brief' },
+          ] as const;
+          const activeStepIdx =
+            scene === 'request'
+              ? 0
+              : !state && intake === 'styles'
+                ? 1
+                : !state && intake === 'about'
+                  ? 2
+                  : state && activeTab === 'review'
+                    ? 4
+                    : state && activeTab === 'brief'
+                      ? 5
+                      : state
+                        ? 3
+                        : 0;
+          const handleStepClick = (idx: number) => {
+            if (state && idx >= 3) {
+              openTab(idx === 3 ? 'questions' : idx === 4 ? 'review' : 'brief');
+            } else if (!state && idx <= 2 && (idx === 0 || draftText.trim().length > 0)) {
+              if (idx === 0) revealIntake();
+              else if (idx === 1) setIntake('styles');
+              else openAbout();
+            }
+          };
+          return (
+            <nav aria-label="Brief steps" className="mb-4 w-full">
+              <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2">
+                {steps.map((stepItem, idx) => {
+                  const isCurrent = idx === activeStepIdx;
+                  const isDone = idx < activeStepIdx;
+                  const clickable = (state && idx >= 3) || (!state && idx <= 2 && (idx === 0 || draftText.trim().length > 0));
+                  return (
+                    <li key={stepItem.id} className="min-w-0">
+                      <button
+                        type="button"
+                        disabled={!clickable}
+                        onClick={() => handleStepClick(idx)}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        className={`flex w-full items-center justify-center gap-1.5 truncate rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
+                          isCurrent
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : isDone
+                              ? 'border-[#D4D4D8] bg-white text-zinc-800 hover:border-indigo-500 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-200 dark:hover:border-indigo-400'
+                              : 'border-[#D4D4D8] bg-zinc-50 text-zinc-500 disabled:cursor-default dark:border-[#3A3A44] dark:bg-[#1C1C21]/70 dark:text-zinc-400'
+                        }`}
+                      >
+                        {isDone ? (
+                          <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <span className="shrink-0 font-semibold">{idx + 1}.</span>
+                        )}
+                        <span className="truncate">{stepItem.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          );
+        })()}
         <Suspense fallback={<StageFallback />}>
-        <div key={`scene-${scene}`}>
+        <div
+          key={`scene-${scene}`}
+          className={
+            scene === 'about' || scene === 'clarify' || scene === 'loading'
+              ? 'card-enter flex min-h-[calc(100svh-12rem)] w-full flex-col items-center justify-center'
+              : scene === 'request'
+                ? 'card-enter flex w-full flex-col items-center'
+                : 'card-enter'
+          }
+        >
         {scene === 'clarify' && clarifyHash ? (
           <ClarifyClientPage
             hash={clarifyHash}
@@ -772,17 +890,17 @@ export default function App() {
           <RequestInput text={draftText} onTextChange={setDraftText} onContinue={() => setIntake('styles')} />
         ) : !state || !view ? (
           intake === 'styles' ? (
-            <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+            <section className="ui-card mx-auto w-full max-w-6xl space-y-4 rounded-lg p-4 sm:p-6">
               <fieldset hidden={Boolean(chosen) && !browsingStyles} disabled={busy || imageWorking}>
                 <StyleCatalog text={draftText} onUseStyle={useStyle} />
               </fieldset>
-              {chosen && <div className="flex flex-wrap items-center justify-between gap-3">
+              {chosen && <div className="ui-tile flex flex-wrap items-center justify-between gap-3 rounded-lg p-3">
                 <p role="status" className="text-sm font-medium text-indigo-700 dark:text-indigo-400">Selected: {chosen.style.name} · {chosen.platform === 'apk' ? 'Android app' : 'Website'}</p>
                 {!browsingStyles && <button type="button" className="flow-secondary" disabled={busy || imageWorking}
                   onClick={() => setBrowsingStyles(true)}>Change style</button>}
               </div>}
               {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D4D4D8] pt-4 dark:border-[#3A3A44]">
                 <button
                   type="button"
                   disabled={busy || imageWorking}
@@ -873,10 +991,11 @@ export default function App() {
                       aria-selected={selected}
                       aria-controls={`panel-${tab.id}`}
                       onClick={() => openTab(tab.id)}
-                      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
+                      {...tileTiltHandlers}
+                      className={`interactive-tile inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 lg:w-full lg:justify-between ${
                         selected
                           ? 'border border-indigo-600 bg-indigo-600 text-white'
-                          : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                          : 'border border-[#D4D4D8] bg-white text-zinc-700 hover:border-indigo-500 hover:bg-zinc-50 hover:text-zinc-900 dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-300 dark:hover:border-indigo-400 dark:hover:bg-[#1C1C21] dark:hover:text-zinc-100'
                       }`}
                     >
                       <span>{tab.label}</span>
@@ -908,7 +1027,7 @@ export default function App() {
                 </p>
               </div>
 
-              <div key={activeTab} data-direction={tabDirection} className="min-w-0">
+              <div key={activeTab} data-direction={tabDirection} className="card-enter min-w-0">
                 {activeTab === 'questions' && (
                   <div id="panel-questions" role="tabpanel" aria-labelledby="tab-questions">
                     <QuestionsPanel
@@ -922,6 +1041,7 @@ export default function App() {
                       focusQuestionId={focusQuestionId}
                       initialStep={questionStep}
                       onStepChange={setQuestionStep}
+                      loadingOptions={optionsLoading}
                       askId={askId}
                       projectType={state.projectType}
                       outputLang={outputLang}
@@ -964,13 +1084,14 @@ export default function App() {
                         onChangeHoursPerWeek={setHoursPerWeek}
                         onJumpToDecision={jumpToDecisionQuestion}
                       />
+                      <TrustReportPanel state={effectiveState!} />
                     </div>
                   </div>
                 )}
 
 
                 {activeTab === 'brief' && (
-                  <div id="panel-brief" role="tabpanel" aria-labelledby="tab-brief">
+                  <div id="panel-brief" role="tabpanel" aria-labelledby="tab-brief" className="space-y-4">
                     <BriefEditor
                       writtenBrief={writtenBrief}
                       writtenBriefText={writtenBriefText}
@@ -995,6 +1116,7 @@ export default function App() {
                       includeRealityCheck={includeRealityInBrief}
                       onToggleIncludeRealityCheck={setIncludeRealityInBrief}
                     />
+                    <TrustReportPanel state={effectiveState!} />
                   </div>
                 )}
               </div>
@@ -1005,9 +1127,9 @@ export default function App() {
         </Suspense>
       </main>
 
-      {scene !== 'intro' && <footer className="border-t border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400 sm:px-6 lg:px-8">
-          <span className="font-medium text-zinc-600 dark:text-zinc-300">BriefReady · Team Dry Run</span>
+      {scene !== 'intro' && <footer className="relative z-10 border-t border-[#D4D4D8] bg-white dark:border-[#3A3A44] dark:bg-[#151518]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 sm:px-6 lg:px-8">
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">BriefReady · Team Dry Run</span>
           <span>Data stays in this browser tab and is cleared when the tab closes.</span>
         </div>
       </footer>}

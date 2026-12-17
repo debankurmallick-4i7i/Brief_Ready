@@ -30,7 +30,7 @@ const BUDGET_OR_DEADLINE_ONLY_RE =
   /^(?:i|we)?\s*(?:also\s+)?need\s+it\b|^(?:আমার|আমাদের)?\s*(?:এটা|ওয়েবসাইটটি|অ্যাপটি)?\s*(?:দরকার|চাই|লাগবে)\s+(?:আগে|মধ্যে|নাগাদ)/iu;
 
 const CONCRETE_STATEMENT =
-  /^(?:our\s+|the\s+)?budget\s+is\b|^(?:the\s+)?deadline\s+is\b|^(?:i|we)\s+(?:will|'ll)\s+(?:provide|give|supply|send)\b|(?<![\p{L}\p{M}\p{N}])(?:বাজেট|ডেডলাইন|তারিখ|बजट|डेडलाइन|तारीख)[^\n.!?\u0964\u0965]{0,25}[\d০-৯०-९]/iu;
+  /(?<![\p{L}\p{M}\p{N}])(?:(?:my|our|the)\s+)?budget\s*(?:is|of|:|=)?\s*(?:₹|\$|€|£|(?:rs\.?|inr|usd)\s*)?[\d০-৯०-९]|^(?:the\s+)?deadline\s+is\b|^(?:i|we)\s+(?:will|'ll)\s+(?:provide|give|supply|send)\b|\b(?:within|in)\s+[\d০-৯०-९]+\s*(?:days?|weeks?|months?)\b|(?<![\p{L}\p{M}\p{N}])(?:বাজেট|ডেডলাইন|তারিখ|बजट|डेडलाइन|तारीख)[^\n.!?\u0964\u0965]{0,25}[\d০-৯०-९]/iu;
 
 /**
  * Rule-based Confirmed items for when the AI is off or failed.
@@ -60,12 +60,12 @@ export function fallbackItems(original: string): Item[] {
     }
 
     const isHedged = Boolean(FUZZY_DEADLINE.test(nfcBody) || findHedgeWord(nfcBody));
-    const isRequest =
+    const hasDeliveryStatement =
       REQUEST_START.test(nfcBody) ||
       HINGLISH_REQUEST.test(nfcBody) ||
       INDIC_REQUEST.test(nfcBody) ||
-      CAPABILITY_STATEMENT.test(nfcBody) ||
-      (!isHedged && CONCRETE_STATEMENT.test(nfcBody));
+      CAPABILITY_STATEMENT.test(nfcBody);
+    const isRequest = hasDeliveryStatement || (!isHedged && CONCRETE_STATEMENT.test(nfcBody));
     if (!isRequest) continue;
 
     const rawQuote = s.text.replace(/[.!?\u0964\u0965]+$/, '');
@@ -76,9 +76,9 @@ export function fallbackItems(original: string): Item[] {
     const normalizedQuote = quote.normalize('NFC');
     const category: Category = FEATURE_CUE_RE.test(normalizedQuote)
       ? 'feature'
-      : /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€/iu.test(normalizedQuote)
+      : !hasDeliveryStatement && /budget|বাজেট|बजट|টাকা|রুপি|রুপী|रुपये|₹|\$|€|\brs\.?/iu.test(normalizedQuote)
         ? 'budget'
-        : /deadline|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
+        : !hasDeliveryStatement && /deadline|within\s+\d+|in\s+\d+\s*(?:day|week|month)s?|ডেডলাইন|তারিখ|डेडलाइन|तारीख/iu.test(normalizedQuote)
           ? 'deadline'
           : 'deliverable';
     items.push({

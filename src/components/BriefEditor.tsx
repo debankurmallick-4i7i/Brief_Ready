@@ -1,5 +1,9 @@
-import { useRef, useState } from 'react';
-import { projectSummaryToMarkdown } from '../../shared/render';
+import { useEffect, useRef, useState } from 'react';
+import {
+  parseStructuredLines,
+  projectSummaryToPlainText,
+  stripMarkdownForPlainText,
+} from '../../shared/render';
 import type { BriefSection } from '../../shared/types';
 import {
   buildGmailCompose,
@@ -10,7 +14,7 @@ import {
 import type { ImageAttachment } from '../lib/images';
 import type { StylePick } from '../lib/styleCatalog';
 import { CopyButton, copyToClipboard } from './CopyButton';
-import { AlertIcon, CheckCircleIcon, PencilIcon, QuestionCircleIcon } from './Icons';
+import { AlertIcon, CheckCircleIcon, MinusCircleIcon, PencilIcon, QuestionCircleIcon } from './Icons';
 import { MicButton } from './MicButton';
 import { StyleMock } from './StyleMock';
 import type { StylePlatform } from './StyleCatalog';
@@ -65,10 +69,13 @@ export function BriefEditor({
   const [sectionDictated, setSectionDictated] = useState(false);
   const [shareError, setShareError] = useState('');
   const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
   const writtenRef = useRef<HTMLTextAreaElement>(null);
   const sectionRef = useRef<HTMLTextAreaElement>(null);
+  const savedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(savedTimer.current), []);
 
-  const summaryText = projectSummaryToMarkdown(sections);
+  const summaryText = projectSummaryToPlainText(sections);
 
   const summaryLines = sections.find((s) => s.id === 'summary')?.lines ?? [];
   const confirmedLines = (sections.find((s) => s.id === 'confirmed')?.lines ?? []).filter(
@@ -78,10 +85,11 @@ export function BriefEditor({
     (line) => line !== 'No open questions.',
   );
 
-  const shareBriefText =
+  const rawShareText =
     includeRealityCheck && realityCheckAppendix
-      ? `${writtenBriefText.trimEnd()}\n\n---\n${realityCheckAppendix}`
+      ? `${writtenBriefText.trimEnd()}\n\n${realityCheckAppendix}`
       : writtenBriefText;
+  const shareBriefText = stripMarkdownForPlainText(rawShareText);
 
   const mailtoHref = buildMailtoHref(shareBriefText, writtenBrief?.subject ?? 'Project brief');
 
@@ -124,12 +132,15 @@ export function BriefEditor({
     onEditSection(id, draft);
     setEditingId(null);
     setSectionDictated(false);
+    setSavedNotice(true);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSavedNotice(false), 2000);
   }
 
   return (
     <div className="space-y-4">
-      <section aria-label="Written brief" className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+      <section aria-label="Written brief" className="ui-card rounded-lg p-4 sm:p-6">
+        <div className="ui-header-divider flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 sm:text-lg">Written brief</h2>
@@ -142,6 +153,12 @@ export function BriefEditor({
               {writtenBriefEdited && (
                 <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
                   Edited
+                </span>
+              )}
+              {savedNotice && (
+                <span role="status" className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Saved</span>
                 </span>
               )}
             </div>
@@ -222,15 +239,24 @@ export function BriefEditor({
             Editable written brief
           </label>
           {writtenBriefBusy && !writtenBriefText ? (
-            <div role="status" className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+            <div role="status" className="ui-tile space-y-2 rounded-lg p-4 text-sm text-zinc-600 dark:text-zinc-400">
               <p className="font-medium text-zinc-700 dark:text-zinc-300">Writing your brief…</p>
               <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
               <div className="h-4 w-full animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
               <div className="h-4 w-5/6 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
             </div>
+          ) : !writtenBriefText && !writtenBriefBusy ? (
+            <div className="ui-tile space-y-2 rounded-lg p-4 text-sm text-zinc-700 dark:text-zinc-300">
+              <p>No written brief drafted yet. Click Regenerate above to generate one, or review your questions first.</p>
+            </div>
           ) : (
             <>
-              <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+              {writtenBriefBusy && (
+                <p role="status" className="mb-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                  Updating your brief…
+                </p>
+              )}
+              <div className="ui-tile overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
                 <textarea
                   ref={writtenRef}
                   id="written-brief-textarea"
@@ -279,8 +305,8 @@ export function BriefEditor({
         </div>
       </section>
 
-      <details className="group rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-zinc-800/70 sm:px-6">
+      <details className="ui-card group rounded-lg">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-zinc-900 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-[#1C1C21] sm:px-6">
           <span>Structured summary (verified requirements &amp; evidence)</span>
           <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
             {confirmedLines.length} confirmed · {openQuestions.length} open question{openQuestions.length === 1 ? '' : 's'}
@@ -289,8 +315,8 @@ export function BriefEditor({
           </span>
         </summary>
 
-        <section aria-label="Draft brief" className="border-t border-zinc-200 p-4 dark:border-zinc-800 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+        <section aria-label="Draft brief" className="border-t border-[#D4D4D8] p-4 dark:border-[#3A3A44] sm:p-6">
+          <div className="ui-header-divider flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Structured breakdown</h3>
               <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
@@ -321,13 +347,15 @@ export function BriefEditor({
             </div>
           </div>
 
-          <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Brief at a glance</h4>
+          <div className="ui-tile mt-4 rounded-lg p-4">
+            <h4 className="ui-header-divider text-sm font-semibold text-zinc-900 dark:text-zinc-100">Brief at a glance</h4>
             <div className="mt-2 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
               <div>
-                <ul className="space-y-1 text-sm text-zinc-800 dark:text-zinc-200">
-                  {summaryLines.map((line, i) => (
-                    <li key={i}>{line}</li>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-800 dark:text-zinc-200">
+                  {parseStructuredLines(summaryLines).map((block, i) => (
+                    <li key={i} className={block.kind === 'heading' ? 'list-none -ml-5 font-semibold text-zinc-900 dark:text-zinc-100' : undefined}>
+                      {block.text}
+                    </li>
                   ))}
                 </ul>
                 <p className="mt-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">
@@ -335,11 +363,15 @@ export function BriefEditor({
                   question{openQuestions.length === 1 ? '' : 's'}
                 </p>
                 {confirmedLines.length > 0 && (
-                  <ul className="mt-2 space-y-1 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
-                    {confirmedLines.slice(0, 6).map((line, i) => (
-                      <li key={i}>• {line}</li>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
+                    {parseStructuredLines(confirmedLines.slice(0, 6)).map((block, i) => (
+                      <li key={i}>{block.text}</li>
                     ))}
-                    {confirmedLines.length > 6 && <li>• and {confirmedLines.length - 6} more in the sections below</li>}
+                    {confirmedLines.length > 6 && (
+                      <li className="list-none -ml-5 text-zinc-500 dark:text-zinc-400">
+                        and {confirmedLines.length - 6} more in the sections below
+                      </li>
+                    )}
                   </ul>
                 )}
               </div>
@@ -374,17 +406,43 @@ export function BriefEditor({
             </div>
           </div>
 
-          <div className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+          <div className="mt-4 space-y-3">
             {sections.map((s) => {
               const isEdited = editedIds.has(s.id);
               const isStale = staleEditedIds.has(s.id);
               const isEditing = editingId === s.id;
               const textareaId = `sec-${s.id}`;
+              const edgeClass =
+                s.id === 'confirmed'
+                  ? 'edge-confirmed'
+                  : s.id === 'unclear'
+                    ? 'edge-unclear'
+                    : s.id === 'missing'
+                      ? 'edge-missing'
+                      : '';
 
               return (
-                <article key={s.id} className="py-4 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <article key={s.id} className={`ui-tile rounded-lg p-4 ${edgeClass}`}>
+                  <div className="ui-header-divider flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
+                      {s.id === 'confirmed' && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>Confirmed</span>
+                        </span>
+                      )}
+                      {s.id === 'unclear' && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+                          <QuestionCircleIcon className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>Unclear</span>
+                        </span>
+                      )}
+                      {s.id === 'missing' && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          <MinusCircleIcon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+                          <span>Missing</span>
+                        </span>
+                      )}
                       <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{s.title}</h4>
                       {isEdited && (
                         <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
@@ -445,7 +503,7 @@ export function BriefEditor({
                       <label htmlFor={textareaId} className="sr-only">
                         Edit {s.title}
                       </label>
-                      <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+                      <div className="ui-tile overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
                         <textarea
                           ref={sectionRef}
                           id={textareaId}
@@ -487,13 +545,77 @@ export function BriefEditor({
                         </button>
                       </div>
                     </div>
+                  ) : s.id === 'original' ? (
+                    <div className="mt-3 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                      <p className="whitespace-pre-wrap rounded-lg border border-[#D4D4D8] bg-white p-3 font-mono text-xs dark:border-[#3A3A44] dark:bg-[#151518] dark:text-zinc-200">
+                        {s.lines.join('\n')}
+                      </p>
+                    </div>
                   ) : (
-                    <div className="mt-2 space-y-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-                      {s.lines.map((line, i) => (
-                        <p key={i} className={s.id === 'original' ? 'whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200' : ''}>
-                          {line}
-                        </p>
-                      ))}
+                    <div className="mt-3 space-y-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                      {(() => {
+                        const blocks = parseStructuredLines(s.lines);
+                        const nodes: React.ReactNode[] = [];
+                        let idx = 0;
+                        while (idx < blocks.length) {
+                          const cur = blocks[idx];
+                          if (cur.kind === 'heading') {
+                            nodes.push(
+                              <h5 key={`h-${idx}`} className="pt-1 text-xs font-semibold uppercase tracking-wide text-zinc-800 dark:text-zinc-200">
+                                {cur.text}
+                              </h5>,
+                            );
+                            idx++;
+                          } else if (cur.kind === 'bullet') {
+                            const listItems: string[] = [];
+                            const startIdx = idx;
+                            while (idx < blocks.length && blocks[idx].kind === 'bullet') {
+                              listItems.push(blocks[idx].text);
+                              idx++;
+                            }
+                            nodes.push(
+                              <ul key={`ul-${startIdx}`} className="list-disc space-y-1 pl-5">
+                                {listItems.map((txt, li) => (
+                                  <li key={li}>{txt}</li>
+                                ))}
+                              </ul>,
+                            );
+                          } else if (cur.kind === 'numbered') {
+                            const listItems: string[] = [];
+                            const startIdx = idx;
+                            while (idx < blocks.length && blocks[idx].kind === 'numbered') {
+                              listItems.push(blocks[idx].text);
+                              idx++;
+                            }
+                            nodes.push(
+                              <ol key={`ol-${startIdx}`} className="list-decimal space-y-1 pl-5">
+                                {listItems.map((txt, li) => (
+                                  <li key={li}>{txt}</li>
+                                ))}
+                              </ol>,
+                            );
+                          } else {
+                            const textItems: string[] = [];
+                            const startIdx = idx;
+                            while (idx < blocks.length && blocks[idx].kind === 'text') {
+                              textItems.push(blocks[idx].text);
+                              idx++;
+                            }
+                            if (textItems.length > 1 || ['summary', 'confirmed', 'unclear', 'missing', 'style'].includes(s.id)) {
+                              nodes.push(
+                                <ul key={`tl-${startIdx}`} className="list-disc space-y-1 pl-5">
+                                  {textItems.map((txt, li) => (
+                                    <li key={li}>{txt}</li>
+                                  ))}
+                                </ul>,
+                              );
+                            } else {
+                              nodes.push(<p key={`p-${startIdx}`}>{textItems[0]}</p>);
+                            }
+                          }
+                        }
+                        return nodes;
+                      })()}
                       {s.id === 'references' && designReferenceImages.length > 0 && (
                         <ul className="mt-3 grid gap-2 sm:grid-cols-3">
                           {designReferenceImages.map((img) => (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { verifyItems } from '../shared/verify.js';
+import { analyze, buildView } from '../shared/pipeline.js';
+import { findContradictions, verifyItems } from '../shared/verify.js';
 import { findQuote } from '../shared/quote.js';
 
 const text = 'Build a modern website for my business as soon as possible. I need customers to be able to contact me.';
@@ -84,5 +85,56 @@ describe('verifier', () => {
     expect(items[3].demotedReason).toContain('शायद');
     expect(items[4].demotedReason).toContain('लगभग');
     expect(items[5].demotedReason).toContain('अगर हो सके');
+  });
+
+  it('demotes flipped negation claims in English, Bengali, and Hindi, while keeping unrelated negations Confirmed', () => {
+    // 1. Flipped claims -> MUST demote to Unclear
+    const flippedCases = [
+      { req: 'We do not need a login.', quote: 'do not need a login', claim: 'Login required' },
+      { req: 'Build a site without a blog.', quote: 'without a blog', claim: 'Include blog' },
+      { req: 'No payment needed.', quote: 'No payment needed', claim: 'Online payment support' },
+      { req: 'আমাদের লগইন লাগবে না।', quote: 'লগইন লাগবে না', claim: 'Login required' },
+      { req: 'অ্যাডমিন প্যানেল নেই, শুধু পেজ চাই।', quote: 'অ্যাডমিন প্যানেল নেই', claim: 'Admin panel' },
+      { req: 'পেমেন্ট না, শুধু ক্যাটালগ।', quote: 'পেমেন্ট না', claim: 'Payment integration' },
+      { req: 'हमें लॉगिन नहीं चाहिए।', quote: 'लॉगिन नहीं चाहिए', claim: 'Login required' },
+      { req: 'बिना पेमेंट की वेबसाइट बनानी है।', quote: 'बिना पेमेंट', claim: 'Payment integration' },
+    ];
+
+    for (const c of flippedCases) {
+      const [item] = verifyItems(c.req, [{ kind: 'confirmed', category: 'feature', quote: c.quote, claim: c.claim }]);
+      expect(item.label).toBe('unclear');
+      expect(item.demotedReason).toMatch(/negation|polarity/i);
+    }
+
+    // 2. Negation is about something else -> MUST NOT demote
+    const validCases = [
+      { req: 'We do not want a blog, but we need a login.', quote: 'We do not want a blog, but we need a login', claim: 'Need a login' },
+      { req: 'Build a shop without a chatbot and with payment.', quote: 'Build a shop without a chatbot and with payment', claim: 'Shop with payment' },
+      { req: 'ব্লগ লাগবে না, কিন্তু পেমেন্ট দরকার।', quote: 'ব্লগ লাগবে না, কিন্তু পেমেন্ট দরকার', claim: 'Payment needed' },
+      { req: 'ब्लॉग नहीं चाहिए, लेकिन लॉगिन ज़रूरी है।', quote: 'ब्लॉग नहीं चाहिए, लेकिन लॉगिन ज़रूरी है', claim: 'Login needed' },
+    ];
+
+    for (const v of validCases) {
+      const [item] = verifyItems(v.req, [{ kind: 'confirmed', category: 'feature', quote: v.quote, claim: v.claim }]);
+      expect(item.label).toBe('confirmed');
+    }
+  });
+
+  it('flags contradictions like "5 pages" vs "single page" and asks one clear question', async () => {
+    const req = 'I need a single page website for my bakery. Also build 5 pages for cakes and prices.';
+    const contradictions = findContradictions(req);
+    expect(contradictions).toHaveLength(1);
+    expect(contradictions[0].label).toBe('unclear');
+    expect(contradictions[0].decisionId).toBe('pages');
+    expect(contradictions[0].question).toMatch(/single page.*5 pages/i);
+
+    const view = buildView(await analyze(req));
+    const pageQuestions = view.questions.filter((q) => /single page.*5 pages/i.test(q.text));
+    expect(pageQuestions).toHaveLength(1);
+
+    // Feature affirmative vs negative contradiction in the same request
+    const featureConflict = findContradictions('Customers need login to order. Actually we do not need login.');
+    expect(featureConflict).toHaveLength(1);
+    expect(featureConflict[0].question).toMatch(/login/i);
   });
 });

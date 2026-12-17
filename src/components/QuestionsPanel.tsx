@@ -5,6 +5,7 @@ import { detectClientCurrency } from '../../shared/questionBank';
 import { questionNumberInRound } from '../../shared/prioritise';
 import type { OutputLang, ProjectType, Question } from '../../shared/types';
 import { buildWhatsAppShare } from '../../shared/writtenBrief';
+import { tileTiltHandlers } from '../lib/tileTilt';
 import { CopyButton } from './CopyButton';
 import { AlertIcon, CheckCircleIcon, QuestionCircleIcon, UndoIcon } from './Icons';
 import { MicButton } from './MicButton';
@@ -36,6 +37,7 @@ export interface QuestionsPanelProps {
   onMergeReplyLink?: (rawInput: string, allowExpired?: boolean) => Promise<void> | void;
   initialStep?: number;
   onStepChange?: (step: number) => void;
+  loadingOptions?: boolean;
 }
 
 /** The client questions, one at a time: read, pick an option or write, then go to the next. */
@@ -58,11 +60,13 @@ export function QuestionsPanel({
   onMergeReplyLink,
   initialStep = 0,
   onStepChange,
+  loadingOptions = false,
 }: QuestionsPanelProps) {
   const [step, setStep] = useState(initialStep);
   const [draft, setDraft] = useState('');
   const [dictated, setDictated] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [finished, setFinished] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [includeOriginalInLink, setIncludeOriginalInLink] = useState(false);
@@ -73,7 +77,11 @@ export function QuestionsPanel({
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const mergeFocusRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const savedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    window.clearTimeout(timer.current);
+    window.clearTimeout(savedTimer.current);
+  }, []);
 
   useEffect(() => {
     if (mergeFeedback?.kind === 'success') {
@@ -134,6 +142,9 @@ export function QuestionsPanel({
       setHint('That leaves the decision open. Write a specific answer, pick an option, or skip.');
       return;
     }
+    setSavedNotice(true);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSavedNotice(false), 2000);
     transition(() => {
       if (q.targetItemId) onAnswerItem(q.targetItemId, draft);
       else if (q.targetDecisionId) onAnswerDecision(q.targetDecisionId, draft);
@@ -168,8 +179,8 @@ export function QuestionsPanel({
   }
 
   return (
-    <section aria-label="Questions for the client" className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+    <section aria-label="Questions for the client" className="ui-card rounded-lg p-4 sm:p-6">
+      <div className="ui-header-divider flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 sm:text-lg">
             Questions to ask the client <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">({questionCount})</span>
@@ -179,6 +190,12 @@ export function QuestionsPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {savedNotice && (
+            <span role="status" className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Saved</span>
+            </span>
+          )}
           {canUndo && (
             <button
               type="button"
@@ -245,7 +262,7 @@ export function QuestionsPanel({
           </div>
 
           {current && (
-            <div key={current.id || current.text} inert={leaving} className={`question-card mt-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/60 sm:p-6 ${leaving ? 'is-leaving' : ''}`}>
+            <div key={current.id || current.text} inert={leaving} className={`question-card ui-tile mt-4 rounded-lg p-4 sm:p-6 ${leaving ? 'is-leaving' : ''}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">Q{number}</span>
                 {current.tier === 'ask_first' ? (
@@ -267,7 +284,16 @@ export function QuestionsPanel({
                     submitAnswer(current);
                   }}
                 >
-                  {options.length > 0 && (
+                  {loadingOptions && options.length === 0 ? (
+                    <div role="status" aria-label="Loading suggested answers" className="mb-3 space-y-2">
+                      <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Preparing suggested answers…</p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {[0, 1, 2, 3].map((k) => (
+                          <div key={k} className="h-10 animate-pulse rounded-lg border border-[#D4D4D8] bg-zinc-100 dark:border-[#3A3A44] dark:bg-zinc-800/60" />
+                        ))}
+                      </div>
+                    </div>
+                  ) : options.length > 0 && (
                     <div className="mb-3">
                       <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Suggested answers</p>
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -279,11 +305,12 @@ export function QuestionsPanel({
                               setDraft(option);
                               setHint(null);
                             }}
+                            {...tileTiltHandlers}
                             aria-pressed={draft === option}
-                            className={`rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
+                            className={`interactive-tile rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400 ${
                               draft === option
                                 ? 'border-indigo-600 bg-indigo-600 text-white'
-                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/60'
+                                : 'ui-tile bg-white text-zinc-700 dark:bg-[#1C1C21] dark:text-zinc-200'
                             }`}
                           >
                             {option}
@@ -296,7 +323,7 @@ export function QuestionsPanel({
                   <label htmlFor={`q-answer-${current.id}`} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     The client&apos;s answer
                   </label>
-                  <div className="mt-1.5 overflow-hidden rounded-lg border border-zinc-200 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400">
+                  <div className="ui-tile mt-1.5 overflow-hidden rounded-lg bg-white focus-within:ring-1 focus-within:ring-indigo-600 dark:bg-[#151518] dark:focus-within:ring-indigo-400">
                     <textarea
                       ref={answerRef}
                       id={`q-answer-${current.id}`}
@@ -388,7 +415,7 @@ export function QuestionsPanel({
       )}
 
       {onMergeReplyLink && (
-        <div className="mt-5 space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+        <div className="mt-5 space-y-3 border-t border-[#D4D4D8] pt-4 dark:border-[#3A3A44]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Stateless client clarification link</h3>
@@ -461,7 +488,7 @@ export function QuestionsPanel({
 
           {pasteOpen && (
             <form
-              className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60"
+              className="ui-tile space-y-2 rounded-lg p-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!mergeBusy && replyInput.trim()) void onMergeReplyLink(replyInput);
