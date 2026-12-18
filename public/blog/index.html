@@ -1,0 +1,2047 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BriefReady Blog — Turn Unclear Requests into Clear Projects</title>
+    <meta
+      name="description"
+      content="BriefReady turns vague client requests into structured, verified project briefs. Learn what it is, why it exists, how it works, and why clarity comes before commitment."
+    />
+    <meta name="author" content="Abhibrata Mukhopadhyay" />
+    <meta name="theme-color" content="#4f46e5" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('briefready:theme');
+          var dark =
+            stored === 'dark' ||
+            (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Crect x='12' y='14' width='40' height='9' rx='3' fill='%23fcd34d'/%3E%3Crect x='12' y='29' width='28' height='7' rx='3' fill='%23ffffff' opacity='.55'/%3E%3Cpath d='M16 47l9 9 23-22' fill='none' stroke='%23ffffff' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --indigo-950: #1e1b4b;
+        --indigo-900: #312e81;
+        --indigo-800: #3730a3;
+        --indigo-700: #4338ca;
+        --indigo-600: #4f46e5;
+        --indigo-200: #c7d2fe;
+        --indigo-100: #e0e7ff;
+        --indigo-50: #eef2ff;
+        --slate-900: #0f172a;
+        --slate-800: #1e293b;
+        --slate-700: #334155;
+        --slate-600: #475569;
+        --slate-500: #64748b;
+        --slate-400: #94a3b8;
+        --slate-300: #cbd5e1;
+        --slate-200: #e2e8f0;
+        --slate-100: #f1f5f9;
+        --slate-50: #f8fafc;
+        --amber-50: #fffbeb;
+        --amber-200: #fde68a;
+        --amber-800: #92400e;
+        --emerald-50: #ecfdf5;
+        --emerald-200: #a7f3d0;
+        --emerald-700: #047857;
+        --emerald-800: #065f46;
+        --radius: 14px;
+        --maxw: 1180px;
+        --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 92px;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--font);
+        color: var(--slate-800);
+        line-height: 1.72;
+        background:
+          radial-gradient(1200px 600px at 12% -8%, rgb(224 231 255 / 0.85), transparent 60%),
+          radial-gradient(1000px 520px at 92% 4%, rgb(254 243 199 / 0.6), transparent 62%),
+          linear-gradient(180deg, #f4f6fc 0%, #eef1f9 50%, #e6eaf7 100%);
+        background-attachment: fixed;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background-image: radial-gradient(rgb(100 116 139 / 0.16) 1px, transparent 1px);
+        background-size: 22px 22px;
+        opacity: 0.4;
+        mask-image: radial-gradient(120vw 90vh at 50% 0%, black, transparent 78%);
+      }
+
+      a {
+        color: var(--indigo-700);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--indigo-600);
+        outline-offset: 2px;
+        border-radius: 6px;
+      }
+
+      /* ── Reading progress ── */
+      #progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 3px;
+        width: 0;
+        background: linear-gradient(90deg, var(--indigo-600), #818cf8, #67e8f9);
+        z-index: 100;
+        transition: width 80ms linear;
+      }
+
+      /* ── Header (liquid glass, same as the app) ── */
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: rgb(255 255 255 / 0.66);
+        backdrop-filter: blur(16px) saturate(180%);
+        -webkit-backdrop-filter: blur(16px) saturate(180%);
+        border-bottom: 1px solid rgb(226 232 240 / 0.8);
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 0.75),
+          inset 0 -1px 0 rgb(99 102 241 / 0.08),
+          0 8px 24px -16px rgb(15 23 42 / 0.35);
+      }
+
+      .header-inner {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 0.7rem 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        text-decoration: none;
+        color: var(--slate-900);
+        font-weight: 700;
+        font-size: 1.08rem;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+
+      .brand img {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        box-shadow: 0 8px 18px -10px rgb(79 70 229 / 0.85);
+      }
+
+      .brand-tag {
+        display: none;
+        border-left: 1px solid var(--slate-200);
+        padding-left: 0.85rem;
+        font-size: 0.78rem;
+        font-weight: 500;
+        letter-spacing: 0;
+        color: var(--slate-500);
+      }
+
+      @media (min-width: 1024px) {
+        .brand-tag {
+          display: inline-block;
+        }
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+
+      .header-links {
+        display: flex;
+        align-items: center;
+        gap: 0.2rem;
+        font-size: 0.9rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .header-links a {
+        padding: 0.45rem 0.75rem;
+        border-radius: 9px;
+        color: var(--slate-600);
+        text-decoration: none;
+        transition: color 0.18s ease, background-color 0.18s ease;
+      }
+
+      .header-links a:hover {
+        color: var(--indigo-700);
+        background: rgb(238 242 255 / 0.9);
+      }
+
+      .header-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-left: 0.4rem;
+        padding: 0.5rem 0.95rem;
+        border-radius: 8px;
+        background: var(--indigo-600);
+        color: #fff;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        box-shadow: 0 12px 24px -14px rgb(79 70 229 / 0.9);
+        transition: background-color 0.18s ease, transform 0.18s ease;
+      }
+
+      .header-cta:hover {
+        background: var(--indigo-700);
+      }
+
+      .header-cta:active {
+        transform: translateY(1px) scale(0.98);
+      }
+
+      /* ── Theme toggle (sun / moon, same as the app) ── */
+      .theme-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        min-height: 38px;
+        min-width: 38px;
+        padding: 0 0.65rem;
+        margin-right: 0.25rem;
+        border-radius: 8px;
+        border: 1px solid var(--slate-200);
+        background: rgb(255 255 255 / 0.8);
+        color: var(--slate-700);
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      }
+
+      .theme-toggle:hover {
+        background: var(--slate-50);
+        border-color: var(--slate-300);
+      }
+
+      .theme-toggle svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+
+      .theme-toggle .icon-sun {
+        display: none;
+        color: #fbbf24;
+      }
+
+      .theme-toggle .icon-moon {
+        display: block;
+        color: var(--slate-700);
+      }
+
+      html.dark .theme-toggle {
+        background: #18181b;
+        border-color: #3f3f46;
+        color: #e4e4e7;
+      }
+
+      html.dark .theme-toggle:hover {
+        background: #27272a;
+      }
+
+      html.dark .theme-toggle .icon-sun {
+        display: block;
+      }
+
+      html.dark .theme-toggle .icon-moon {
+        display: none;
+      }
+
+      @media (max-width: 640px) {
+        .theme-toggle-label {
+          display: none;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .header-links a:not(.header-cta) {
+          display: none;
+        }
+        .brand-tag {
+          display: none;
+        }
+      }
+
+      /* ── Hero panel ── */
+      .hero-wrap {
+        position: relative;
+        z-index: 1;
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: clamp(1.25rem, 3vw, 2rem) 1.25rem 0.5rem;
+      }
+
+      .hero-panel {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        border-radius: 20px;
+        padding: clamp(1.6rem, 4.5vw, 3.4rem);
+        display: grid;
+        gap: 2rem;
+        align-items: center;
+        background:
+          radial-gradient(760px 380px at 88% -20%, rgb(253 230 138 / 0.55), transparent 62%),
+          linear-gradient(140deg, #eef2ff 0%, #f8fafc 46%, #e0e7ff 100%);
+        border: 1px solid rgb(255 255 255 / 0.9);
+        box-shadow: 0 24px 60px -40px rgb(30 27 75 / 0.5);
+      }
+
+      .hero-panel::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background: radial-gradient(520px 260px at 8% 110%, rgb(196 181 253 / 0.35), transparent 62%);
+      }
+
+      @media (min-width: 980px) {
+        .hero-panel {
+          grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+          gap: 3rem;
+        }
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        margin: 0 0 1.1rem;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--slate-600);
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      .eyebrow::before {
+        content: "";
+        width: 24px;
+        height: 1px;
+        background: var(--indigo-600);
+      }
+
+      .hero-copy h1 {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-size: clamp(2rem, 5vw, 3.3rem);
+        line-height: 1.12;
+        letter-spacing: -0.02em;
+        font-weight: 600;
+        color: var(--slate-900);
+      }
+
+      .hero-copy h1 span {
+        color: var(--indigo-700);
+      }
+
+      .hero-sub {
+        margin: 1.15rem 0 0;
+        max-width: 56ch;
+        font-size: clamp(0.98rem, 1.7vw, 1.08rem);
+        color: var(--slate-600);
+      }
+
+      .hero-meta {
+        margin-top: 1.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.3rem 0.7rem;
+        border-radius: 6px;
+        background: rgb(255 255 255 / 0.7);
+        border: 1px solid var(--slate-200);
+        font-size: 0.77rem;
+        font-weight: 500;
+        color: var(--slate-600);
+      }
+
+      /* Hero preview card */
+      .preview {
+        display: none;
+        padding: 1.15rem;
+        border-radius: 14px;
+        background: rgb(255 255 255 / 0.86);
+        border: 1px solid rgb(255 255 255 / 0.95);
+        box-shadow:
+          0 26px 55px -30px rgb(30 27 75 / 0.55),
+          inset 0 1px 0 #fff;
+        backdrop-filter: blur(8px);
+      }
+
+      @media (min-width: 980px) {
+        .preview {
+          display: block;
+        }
+      }
+
+      .preview-head {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin-bottom: 0.9rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--slate-500);
+      }
+
+      .preview-head::before {
+        content: "";
+        width: 16px;
+        height: 3px;
+        border-radius: 999px;
+        background: var(--indigo-600);
+      }
+
+      .preview-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.7rem;
+        padding: 0.7rem 0.8rem;
+        border-radius: 10px;
+        border: 1px solid var(--slate-200);
+        background: #fff;
+        font-size: 0.83rem;
+        color: var(--slate-700);
+        line-height: 1.45;
+      }
+
+      .preview-row + .preview-row {
+        margin-top: 0.55rem;
+      }
+
+      .preview-row strong {
+        display: block;
+        margin-bottom: 0.1rem;
+        font-size: 0.68rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--slate-500);
+        font-weight: 600;
+      }
+
+      .preview-badge {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        margin-top: 7px;
+        border-radius: 999px;
+      }
+
+      .preview-row.ok .preview-badge {
+        background: var(--emerald-700);
+      }
+      .preview-row.warn .preview-badge {
+        background: #b45309;
+      }
+      .preview-row.info .preview-badge {
+        background: var(--indigo-600);
+      }
+
+      /* ── Layout ── */
+      .layout {
+        position: relative;
+        z-index: 1;
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 1.25rem 1.25rem 4.5rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2rem;
+      }
+
+      @media (min-width: 1000px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr) 272px;
+          align-items: start;
+          gap: 2.75rem;
+        }
+      }
+
+      /* ── Mobile contents ── */
+      .mobile-contents {
+        margin-bottom: 1.5rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--slate-200);
+        background: rgb(255 255 255 / 0.88);
+        padding: 0.9rem 1.15rem;
+        box-shadow: 0 12px 30px -24px rgb(30 27 75 / 0.5);
+      }
+
+      .mobile-contents summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.74rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--slate-600);
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .mobile-contents summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .mobile-contents summary::after {
+        content: "+";
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        border-radius: 6px;
+        background: var(--slate-100);
+        color: var(--slate-600);
+        font-weight: 600;
+        font-size: 0.95rem;
+        transition: transform 0.2s ease;
+      }
+
+      .mobile-contents[open] summary::after {
+        transform: rotate(45deg);
+      }
+
+      .mobile-contents ol {
+        margin: 0.85rem 0 0;
+        padding-left: 1.2rem;
+        display: grid;
+        gap: 0.4rem;
+        font-size: 0.9rem;
+      }
+
+      @media (min-width: 1000px) {
+        .mobile-contents {
+          display: none;
+        }
+      }
+
+      /* ── TOC ── */
+      .toc {
+        display: none;
+      }
+
+      @media (min-width: 1000px) {
+        .toc {
+          display: block;
+          position: sticky;
+          top: 88px;
+          max-height: calc(100vh - 112px);
+          overflow: auto;
+          padding: 1.15rem 1rem 1.15rem 1.15rem;
+          border-radius: var(--radius);
+          border: 1px solid rgb(255 255 255 / 0.9);
+          background: rgb(255 255 255 / 0.78);
+          backdrop-filter: blur(12px) saturate(140%);
+          -webkit-backdrop-filter: blur(12px) saturate(140%);
+          box-shadow:
+            0 22px 50px -34px rgb(30 27 75 / 0.55),
+            inset 0 1px 0 #fff;
+        }
+      }
+
+      .toc h2 {
+        margin: 0 0 0.75rem;
+        padding-left: 0.55rem;
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--slate-500);
+      }
+
+      .toc ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.1rem;
+      }
+
+      .toc a {
+        display: block;
+        padding: 0.36rem 0.55rem;
+        border-radius: 6px;
+        font-size: 0.82rem;
+        line-height: 1.38;
+        color: var(--slate-600);
+        text-decoration: none;
+        border-left: 2px solid transparent;
+        transition: color 0.15s ease, background-color 0.15s ease;
+      }
+
+      .toc a:hover {
+        color: var(--indigo-700);
+        background: var(--indigo-50);
+      }
+
+      .toc a.active {
+        color: var(--indigo-800);
+        background: var(--indigo-50);
+        border-left-color: var(--indigo-600);
+        font-weight: 700;
+      }
+
+      /* ── Article ── */
+      .article {
+        min-width: 0;
+        border-radius: 18px;
+        border: 1px solid rgb(255 255 255 / 0.95);
+        background: rgb(255 255 255 / 0.9);
+        box-shadow:
+          0 22px 65px -34px rgb(64 76 128 / 0.55),
+          inset 0 1px 0 #fff;
+        padding: clamp(1.35rem, 4vw, 3rem);
+      }
+
+      .article section {
+        padding-top: 0.25rem;
+      }
+
+      .article section + section {
+        margin-top: 2.6rem;
+        padding-top: 2.4rem;
+        border-top: 1px solid var(--slate-200);
+      }
+
+      .section-num {
+        display: inline-grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        margin-right: 0.7rem;
+        border-radius: 7px;
+        background: var(--indigo-50);
+        border: 1px solid var(--indigo-200);
+        color: var(--indigo-700);
+        font-family: var(--font);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        vertical-align: middle;
+        flex: none;
+      }
+
+      .article h2 {
+        display: flex;
+        align-items: center;
+        margin: 0 0 1.05rem;
+        font-family: var(--font-serif);
+        font-size: clamp(1.3rem, 2.4vw, 1.6rem);
+        line-height: 1.3;
+        letter-spacing: -0.015em;
+        color: var(--slate-900);
+        font-weight: 600;
+      }
+
+      .article h3 {
+        margin: 1.85rem 0 0.5rem;
+        font-family: var(--font-serif);
+        font-size: 1.12rem;
+        line-height: 1.42;
+        letter-spacing: -0.008em;
+        color: var(--slate-900);
+        font-weight: 600;
+      }
+
+      .article p {
+        margin: 0 0 1rem;
+      }
+
+      .article ul,
+      .article ol {
+        margin: 0 0 1.05rem;
+        padding-left: 1.35rem;
+      }
+
+      .article li {
+        margin-bottom: 0.42rem;
+      }
+
+      .article li::marker {
+        color: var(--indigo-600);
+        font-weight: 600;
+      }
+
+      .article strong {
+        color: var(--slate-900);
+        font-weight: 700;
+      }
+
+      .lead {
+        font-size: 1.06rem;
+        line-height: 1.74;
+        color: var(--slate-700);
+      }
+
+      /* Callouts */
+      .callout {
+        position: relative;
+        margin: 1.35rem 0;
+        padding: 0.95rem 1.2rem 0.95rem 1.3rem;
+        border-radius: 10px;
+        border: 1px solid var(--indigo-200);
+        background: linear-gradient(140deg, var(--indigo-50), #f8fafc);
+        color: var(--indigo-950);
+        font-weight: 500;
+      }
+
+      .callout::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 12px;
+        bottom: 12px;
+        width: 3px;
+        border-radius: 999px;
+        background: var(--indigo-600);
+      }
+
+      .callout.warm {
+        border-color: var(--amber-200);
+        background: linear-gradient(140deg, var(--amber-50), #fffdf7);
+        color: var(--amber-800);
+      }
+
+      .callout.warm::before {
+        background: #d97706;
+      }
+
+      .callout.good {
+        border-color: var(--emerald-200);
+        background: linear-gradient(140deg, var(--emerald-50), #f8fffb);
+        color: var(--emerald-800);
+      }
+
+      .callout.good::before {
+        background: var(--emerald-700);
+      }
+
+      .quote {
+        margin: 1.25rem 0;
+        padding: 0.95rem 1.25rem;
+        border-left: 3px solid var(--indigo-600);
+        border-radius: 0 10px 10px 0;
+        background: var(--slate-50);
+        font-style: italic;
+        color: var(--slate-700);
+      }
+
+      /* Audience cards */
+      .card-grid {
+        margin: 1.25rem 0 0.6rem;
+        display: grid;
+        gap: 0.9rem;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      }
+
+      .card {
+        padding: 1.05rem 1.15rem;
+        border-radius: 12px;
+        border: 1px solid var(--slate-200);
+        background: #fff;
+        transition: border-color 0.18s ease;
+      }
+
+      .card:hover {
+        border-color: var(--indigo-200);
+      }
+
+      .card h3 {
+        margin: 0 0 0.35rem;
+        font-family: var(--font);
+        font-size: 0.92rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        color: var(--slate-900);
+      }
+
+      .card p {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--slate-600);
+        line-height: 1.62;
+      }
+
+      /* Steps */
+      .steps {
+        margin: 1.25rem 0 0.4rem;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+        display: grid;
+        gap: 0.8rem;
+      }
+
+      .steps li {
+        position: relative;
+        margin: 0;
+        padding: 1rem 1.15rem 1rem 3.5rem;
+        border-radius: 12px;
+        border: 1px solid var(--slate-200);
+        background: #fff;
+        counter-increment: step;
+      }
+
+      .steps li::before {
+        content: counter(step);
+        position: absolute;
+        left: 1rem;
+        top: 0.95rem;
+        width: 1.75rem;
+        height: 1.75rem;
+        display: grid;
+        place-items: center;
+        border-radius: 7px;
+        background: var(--indigo-50);
+        border: 1px solid var(--indigo-200);
+        color: var(--indigo-700);
+        font-size: 0.76rem;
+        font-weight: 600;
+      }
+
+      .steps li strong {
+        display: block;
+        color: var(--slate-900);
+        font-size: 0.94rem;
+        font-weight: 600;
+      }
+
+      .steps li span {
+        display: block;
+        margin-top: 0.15rem;
+        font-size: 0.91rem;
+        color: var(--slate-600);
+      }
+
+      /* Comparison table */
+      .table-wrap {
+        margin: 1.25rem 0 1rem;
+        overflow-x: auto;
+        border-radius: 12px;
+        border: 1px solid var(--slate-200);
+      }
+
+      table {
+        width: 100%;
+        min-width: 560px;
+        border-collapse: collapse;
+        font-size: 0.89rem;
+        background: #fff;
+      }
+
+      thead th {
+        text-align: left;
+        padding: 0.8rem 1rem;
+        background: var(--slate-50);
+        color: var(--slate-700);
+        font-weight: 600;
+        font-size: 0.82rem;
+        letter-spacing: 0;
+        border-bottom: 1px solid var(--slate-200);
+      }
+
+      tbody td {
+        padding: 0.72rem 1rem;
+        vertical-align: top;
+        border-bottom: 1px solid var(--slate-100);
+        color: var(--slate-600);
+      }
+
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      tbody td:last-child {
+        color: var(--slate-800);
+        background: rgb(238 242 255 / 0.3);
+        font-weight: 500;
+      }
+
+      tbody tr:nth-child(even) td:first-child {
+        background: var(--slate-50);
+      }
+
+      /* FAQ */
+      .faq {
+        display: grid;
+        gap: 0.65rem;
+        margin-top: 1.25rem;
+      }
+
+      .faq details {
+        border-radius: 12px;
+        border: 1px solid var(--slate-200);
+        background: #fff;
+        padding: 0.15rem 1.1rem;
+        transition: border-color 0.18s ease;
+      }
+
+      .faq details[open] {
+        border-color: var(--indigo-200);
+      }
+
+      .faq summary {
+        cursor: pointer;
+        padding: 0.85rem 0;
+        font-weight: 600;
+        font-size: 0.93rem;
+        color: var(--slate-900);
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .faq summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .faq summary::after {
+        content: "+";
+        flex: none;
+        width: 22px;
+        height: 22px;
+        display: grid;
+        place-items: center;
+        border-radius: 6px;
+        background: var(--slate-100);
+        color: var(--slate-600);
+        font-weight: 600;
+        transition: transform 0.2s ease;
+      }
+
+      .faq details[open] summary::after {
+        transform: rotate(45deg);
+      }
+
+      .faq details p {
+        margin: 0 0 0.9rem;
+        font-size: 0.93rem;
+        color: var(--slate-600);
+      }
+
+      /* CTA */
+      .cta {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        margin-top: 2.75rem;
+        padding: clamp(1.6rem, 4vw, 2.6rem);
+        border-radius: 18px;
+        border: 1px solid rgb(255 255 255 / 0.9);
+        background:
+          radial-gradient(760px 380px at 88% -20%, rgb(253 230 138 / 0.55), transparent 62%),
+          linear-gradient(140deg, #eef2ff 0%, #f8fafc 46%, #e0e7ff 100%);
+        box-shadow: 0 24px 60px -40px rgb(30 27 75 / 0.5);
+        text-align: center;
+      }
+
+      .cta::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: radial-gradient(520px 260px at 8% 110%, rgb(196 181 253 / 0.35), transparent 62%);
+      }
+
+      .cta h2 {
+        justify-content: center;
+        margin-bottom: 0.55rem;
+      }
+
+      .cta p {
+        margin: 0 auto 1.35rem;
+        max-width: 52ch;
+        color: var(--slate-600);
+      }
+
+      .cta-btn {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.8rem 1.5rem;
+        border-radius: 10px;
+        border: 0;
+        background: var(--indigo-600);
+        color: #fff;
+        font-family: inherit;
+        font-size: 0.95rem;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: 0 16px 30px -16px rgb(79 70 229 / 0.9);
+        transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+      }
+
+      .cta-btn::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(100deg, transparent 22%, rgb(255 255 255 / 0.4) 50%, transparent 78%);
+        transform: translateX(-130%);
+        transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+        pointer-events: none;
+      }
+
+      .cta-btn:hover::after {
+        transform: translateX(130%);
+      }
+
+      .cta-btn:hover {
+        background: var(--indigo-700);
+      }
+
+      .cta-btn:active {
+        transform: translateY(1px) scale(0.98);
+      }
+
+      .cta-note {
+        display: block;
+        margin-top: 0.8rem;
+        font-size: 0.77rem;
+        color: var(--slate-500);
+      }
+
+      /* Footer */
+      .site-footer {
+        position: relative;
+        z-index: 1;
+        border-top: 1px solid rgb(226 232 240 / 0.8);
+        background: rgb(255 255 255 / 0.5);
+      }
+
+      .footer-inner {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 1.5rem 1.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        font-size: 0.83rem;
+        color: var(--slate-500);
+      }
+
+      .footer-inner strong {
+        color: var(--slate-700);
+      }
+
+      .back-top {
+        color: var(--indigo-700);
+        font-weight: 600;
+        text-decoration: none;
+        padding: 0.3rem 0.6rem;
+        border-radius: 8px;
+        transition: background-color 0.18s ease;
+      }
+
+      .back-top:hover {
+        background: var(--indigo-50);
+      }
+
+      /* ── Dark theme ── */
+      html.dark {
+        color-scheme: dark;
+        --indigo-950: #eef2ff;
+        --indigo-900: #e0e7ff;
+        --indigo-800: #c7d2fe;
+        --indigo-700: #a5b4fc;
+        --indigo-600: #818cf8;
+        --indigo-200: #3730a3;
+        --indigo-100: #312e81;
+        --indigo-50: #1e1b4b;
+        --slate-900: #f8fafc;
+        --slate-800: #e2e8f0;
+        --slate-700: #cbd5e1;
+        --slate-600: #94a3b8;
+        --slate-500: #8b95a7;
+        --slate-400: #64748b;
+        --slate-300: #3f3f46;
+        --slate-200: #2e2e33;
+        --slate-100: #27272a;
+        --slate-50: #1c1c21;
+        --amber-50: #2a1c08;
+        --amber-200: #78350f;
+        --amber-800: #fcd34d;
+        --emerald-50: #052e22;
+        --emerald-200: #065f46;
+        --emerald-700: #34d399;
+        --emerald-800: #6ee7b7;
+      }
+
+      html.dark body {
+        background:
+          radial-gradient(1200px 600px at 12% -8%, rgb(49 46 129 / 0.45), transparent 60%),
+          radial-gradient(1000px 520px at 92% 4%, rgb(120 53 15 / 0.22), transparent 62%),
+          linear-gradient(180deg, #09090b 0%, #0b0b10 50%, #0a0a12 100%);
+      }
+
+      html.dark body::before {
+        background-image: radial-gradient(rgb(148 163 184 / 0.22) 1px, transparent 1px);
+        opacity: 0.35;
+      }
+
+      html.dark .site-header {
+        background: rgb(9 9 11 / 0.72);
+        border-bottom-color: rgb(39 39 42 / 0.9);
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 0.06),
+          inset 0 -1px 0 rgb(99 102 241 / 0.12),
+          0 8px 24px -16px rgb(0 0 0 / 0.8);
+      }
+
+      html.dark .header-links a:hover {
+        background: rgb(49 46 129 / 0.35);
+        color: var(--indigo-700);
+      }
+
+      html.dark .header-cta {
+        background: #6366f1;
+        box-shadow: 0 12px 24px -14px rgb(0 0 0 / 0.8);
+      }
+
+      html.dark .header-cta:hover {
+        background: #818cf8;
+      }
+
+      html.dark .hero-panel,
+      html.dark .cta {
+        border-color: rgb(255 255 255 / 0.08);
+        background:
+          radial-gradient(760px 380px at 88% -20%, rgb(180 83 9 / 0.22), transparent 62%),
+          linear-gradient(140deg, #14141f 0%, #101014 46%, #17172a 100%);
+        box-shadow: 0 24px 60px -40px rgb(0 0 0 / 0.9);
+      }
+
+      html.dark .hero-panel::before,
+      html.dark .cta::before {
+        background: radial-gradient(520px 260px at 8% 110%, rgb(99 102 241 / 0.18), transparent 62%);
+      }
+
+      html.dark .chip {
+        background: rgb(255 255 255 / 0.05);
+        border-color: var(--slate-200);
+      }
+
+      html.dark .preview {
+        background: rgb(24 24 27 / 0.85);
+        border-color: rgb(255 255 255 / 0.08);
+        box-shadow:
+          0 26px 55px -30px rgb(0 0 0 / 0.9),
+          inset 0 1px 0 rgb(255 255 255 / 0.06);
+      }
+
+      html.dark .preview-row {
+        background: #18181b;
+        border-color: var(--slate-200);
+      }
+
+      html.dark .preview-row.warn .preview-badge {
+        background: #f59e0b;
+      }
+
+      html.dark .mobile-contents {
+        background: rgb(24 24 27 / 0.88);
+        border-color: var(--slate-200);
+        box-shadow: 0 12px 30px -24px rgb(0 0 0 / 0.8);
+      }
+
+      html.dark .toc {
+        border-color: rgb(255 255 255 / 0.08);
+        background: rgb(24 24 27 / 0.8);
+        box-shadow:
+          0 22px 50px -34px rgb(0 0 0 / 0.9),
+          inset 0 1px 0 rgb(255 255 255 / 0.05);
+      }
+
+      html.dark .article {
+        border-color: rgb(255 255 255 / 0.08);
+        background: rgb(17 17 20 / 0.92);
+        box-shadow:
+          0 22px 65px -34px rgb(0 0 0 / 0.9),
+          inset 0 1px 0 rgb(255 255 255 / 0.05);
+      }
+
+      html.dark .callout {
+        border-color: rgb(99 102 241 / 0.35);
+        background: linear-gradient(140deg, rgb(49 46 129 / 0.35), rgb(24 24 27 / 0.6));
+      }
+
+      html.dark .callout.warm {
+        border-color: rgb(180 83 9 / 0.45);
+        background: linear-gradient(140deg, rgb(120 53 15 / 0.28), rgb(24 24 27 / 0.6));
+      }
+
+      html.dark .callout.good {
+        border-color: rgb(6 95 70 / 0.6);
+        background: linear-gradient(140deg, rgb(6 78 59 / 0.3), rgb(24 24 27 / 0.6));
+      }
+
+      html.dark .card,
+      html.dark .steps li,
+      html.dark .faq details {
+        background: #18181b;
+        border-color: var(--slate-200);
+      }
+
+      html.dark table {
+        background: #18181b;
+      }
+
+      html.dark tbody td:last-child {
+        background: rgb(99 102 241 / 0.08);
+      }
+
+      html.dark .cta-btn {
+        background: #6366f1;
+        box-shadow: 0 16px 30px -16px rgb(0 0 0 / 0.8);
+      }
+
+      html.dark .cta-btn:hover {
+        background: #818cf8;
+      }
+
+      html.dark .site-footer {
+        border-top-color: rgb(39 39 42 / 0.9);
+        background: rgb(9 9 11 / 0.5);
+      }
+
+      /* Gentle reveal on scroll (added by script only) */
+      .reveal {
+        opacity: 0;
+        transform: translateY(10px);
+        transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+      }
+
+      .reveal.in {
+        opacity: 1;
+        transform: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        #progress {
+          transition: none;
+        }
+        .reveal {
+          opacity: 1;
+          transform: none;
+          transition: none;
+        }
+        .cta-btn::after {
+          display: none;
+        }
+        .cta-btn,
+        .card,
+        .header-cta {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="progress" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="#top" aria-label="BriefReady blog home">
+          <img
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Crect x='12' y='14' width='40' height='9' rx='3' fill='%23fcd34d'/%3E%3Crect x='12' y='29' width='28' height='7' rx='3' fill='%23ffffff' opacity='.55'/%3E%3Cpath d='M16 47l9 9 23-22' fill='none' stroke='%23ffffff' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+            alt=""
+            aria-hidden="true"
+          />
+          <span>BriefReady</span>
+          <span class="brand-tag">Clear requirements, before the first line of code.</span>
+        </a>
+        <div class="header-actions">
+          <button
+            type="button"
+            class="theme-toggle"
+            id="theme-toggle"
+            aria-label="Switch to dark theme"
+            title="Switch to dark theme"
+          >
+            <svg
+              class="icon-sun"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+              />
+            </svg>
+            <svg
+              class="icon-moon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <span class="theme-toggle-label">Dark</span>
+          </button>
+          <nav class="header-links" aria-label="Page links">
+            <a href="#what-is-briefready">Article</a>
+            <a href="#faq">FAQ</a>
+            <a class="header-cta" href="/">Open the app <span aria-hidden="true">&rarr;</span></a>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <div class="hero-wrap">
+        <div class="hero-panel">
+          <div class="hero-copy">
+            <p class="eyebrow">Product guide</p>
+            <h1>Turn Unclear Requests into <span>Clear Projects</span></h1>
+            <p style="margin: 0.45rem 0 0; font-size: 0.875rem; color: var(--slate-500);">
+              By <a href="https://github.com/abhibrata2008" style="color: var(--indigo-700); text-decoration: none; font-weight: 500;">Abhibrata Mukhopadhyay</a> &middot; Team Dry Run
+            </p>
+            <p class="hero-sub">
+              Every successful project starts with a clear understanding of what needs to be done.
+              BriefReady helps freelancers, developers, designers, and teams find that clarity
+              before the first line of code.
+            </p>
+            <div class="hero-meta">
+              <span class="chip">13 sections</span>
+              <span class="chip">8 min read</span>
+              <span class="chip">Clarity before commitment</span>
+            </div>
+          </div>
+          <div class="preview" aria-hidden="true">
+            <div class="preview-head">Brief at a glance</div>
+            <div class="preview-row ok">
+              <span class="preview-badge"></span>
+              <div>
+                <strong>Confirmed</strong>
+                The client asked for a modern portfolio site.
+              </div>
+            </div>
+            <div class="preview-row warn">
+              <span class="preview-badge"></span>
+              <div>
+                <strong>Needs clarity</strong>
+                &ldquo;All the necessary features&rdquo; is not defined yet.
+              </div>
+            </div>
+            <div class="preview-row info">
+              <span class="preview-badge"></span>
+              <div>
+                <strong>Missing decision</strong>
+                Who will host the site and own the domain?
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="layout">
+        <article class="article">
+          <details class="mobile-contents">
+            <summary>Contents</summary>
+            <ol>
+              <li><a href="#what-is-briefready">What Is BriefReady?</a></li>
+              <li><a href="#why-briefready">Why Does BriefReady Exist?</a></li>
+              <li><a href="#use-cases">What Can You Use BriefReady For?</a></li>
+              <li><a href="#how-it-works">How Does BriefReady Work?</a></li>
+              <li><a href="#different">What Makes BriefReady Different?</a></li>
+              <li><a href="#vs-ai-tools">Why Use BriefReady Instead of ChatGPT, Claude, or Other AI Tools?</a></li>
+              <li><a href="#technology">Our Technology: AI Meets Deterministic Verification</a></li>
+              <li><a href="#evaluation">Does BriefReady Actually Work? Our Evaluation Approach</a></li>
+              <li><a href="#who-should-use">Who Should Use BriefReady?</a></li>
+              <li><a href="#not-replace">What BriefReady Does Not Replace</a></li>
+              <li><a href="#vision">Our Vision</a></li>
+              <li><a href="#faq">Frequently Asked Questions</a></li>
+              <li><a href="#final-word">The Final Word</a></li>
+            </ol>
+          </details>
+
+          <!-- 1 -->
+          <section id="what-is-briefready">
+            <h2><span class="section-num">1</span>What Is BriefReady?</h2>
+            <p class="lead">
+              Every successful project starts with a clear understanding of what needs to be done.
+              But in the real world, client requirements are rarely perfect.
+            </p>
+            <p>
+              A client might say, &ldquo;Build me a modern website with all the necessary
+              features,&rdquo; without explaining which features they actually need. Another might
+              request an application without specifying its target audience, platform, budget, or
+              expected functionality.
+            </p>
+            <p>That&rsquo;s where misunderstandings begin.</p>
+            <p>
+              BriefReady is an AI-powered project requirement analysis tool designed to help
+              freelancers, developers, agencies, and small teams understand client requests before
+              starting work.
+            </p>
+            <p>It transforms vague project descriptions into structured, actionable briefs by identifying:</p>
+            <ul>
+              <li>What the client has explicitly confirmed.</li>
+              <li>What remains unclear or ambiguous.</li>
+              <li>Which important decisions are missing.</li>
+              <li>Where assumptions might create problems.</li>
+              <li>What questions should be asked before work begins.</li>
+              <li>What needs to be included in the project checklist.</li>
+            </ul>
+            <div class="callout good">The goal is simple: Understand first. Agree clearly. Start confidently.</div>
+          </section>
+
+          <!-- 2 -->
+          <section id="why-briefready">
+            <h2><span class="section-num">2</span>Why Does BriefReady Exist?</h2>
+            <p>
+              A project doesn&rsquo;t always fail because of poor development, bad design, or a lack
+              of technical skills.
+            </p>
+            <p>
+              Sometimes, it fails because the client and the developer had completely different ideas
+              about what was supposed to be delivered.
+            </p>
+            <p>Consider this example:</p>
+            <div class="quote">
+              A client says: &ldquo;I need an e-commerce website with payment integration, user
+              accounts, an admin dashboard, and a modern design.&rdquo;
+            </div>
+            <p>Sounds clear, right?</p>
+            <p>But several important questions remain unanswered:</p>
+            <ul>
+              <li>Which payment gateway should be integrated?</li>
+              <li>Should users be able to track orders?</li>
+              <li>Does the admin dashboard need inventory management?</li>
+              <li>Is product management included?</li>
+              <li>Should the website support mobile devices?</li>
+              <li>Who will provide the content and product images?</li>
+            </ul>
+            <p>
+              If these questions aren&rsquo;t answered early, they can turn into unexpected work,
+              additional expenses, missed deadlines, and disagreements.
+            </p>
+            <p>BriefReady exists to catch these uncertainties before they become project problems.</p>
+          </section>
+
+          <!-- 3 -->
+          <section id="use-cases">
+            <h2><span class="section-num">3</span>What Can You Use BriefReady For?</h2>
+            <p>
+              BriefReady is useful whenever someone needs to convert an incomplete or complicated
+              request into a clearer plan.
+            </p>
+            <div class="card-grid">
+              <div class="card">
+                <h3>For Freelancers</h3>
+                <p>
+                  Understand what your client actually expects before accepting a project. Identify
+                  hidden assumptions and clarify deliverables before agreeing on a price or deadline.
+                </p>
+              </div>
+              <div class="card">
+                <h3>For Software Developers</h3>
+                <p>
+                  Break down software requirements, identify missing technical specifications, and
+                  understand what needs to be built before writing code.
+                </p>
+              </div>
+              <div class="card">
+                <h3>For Web Designers</h3>
+                <p>
+                  Clarify page requirements, design expectations, responsive behaviour, content
+                  responsibilities, and other project decisions.
+                </p>
+              </div>
+              <div class="card">
+                <h3>For Small Agencies</h3>
+                <p>
+                  Standardise the initial requirement-analysis process and help teams avoid
+                  misunderstandings between clients, project managers, designers, and developers.
+                </p>
+              </div>
+              <div class="card">
+                <h3>For Students and Project Teams</h3>
+                <p>
+                  Convert competition ideas, academic project descriptions, and team discussions into
+                  structured requirements and actionable tasks.
+                </p>
+              </div>
+              <div class="card">
+                <h3>For Product Managers</h3>
+                <p>
+                  Identify unanswered product decisions and prepare focused questions before moving
+                  into planning or development.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4 -->
+          <section id="how-it-works">
+            <h2><span class="section-num">4</span>How Does BriefReady Work?</h2>
+            <p>Turning an unclear request into a usable brief should not require hours of manual analysis.</p>
+            <p>BriefReady simplifies the process.</p>
+            <ol class="steps">
+              <li>
+                <strong>Step 1 &mdash; Paste Your Project Request</strong>
+                <span>Enter the client&rsquo;s original message, project description, or requirements.</span>
+              </li>
+              <li>
+                <strong>Step 2 &mdash; AI-Powered Analysis</strong>
+                <span>
+                  BriefReady analyses the request and identifies the information that is explicitly
+                  stated, the areas that need clarification, and the decisions that are still missing.
+                </span>
+              </li>
+              <li>
+                <strong>Step 3 &mdash; Evidence-Based Verification</strong>
+                <span>
+                  The system checks whether extracted requirements are supported by the original
+                  request. It is designed to reduce unsupported assumptions instead of presenting
+                  every AI-generated suggestion as a confirmed fact.
+                </span>
+              </li>
+              <li>
+                <strong>Step 4 &mdash; Review the Results</strong>
+                <span>
+                  Explore the structured output, including confirmed requirements, unclear statements,
+                  missing decisions, and potential contradictions.
+                </span>
+              </li>
+              <li>
+                <strong>Step 5 &mdash; Ask the Right Questions</strong>
+                <span>
+                  BriefReady generates relevant clarification questions so you can return to your
+                  client with specific questions rather than vague requests for more information.
+                </span>
+              </li>
+              <li>
+                <strong>Step 6 &mdash; Build a Clearer Project Plan</strong>
+                <span>
+                  Use the checklist and editable results to organise the next steps. Share the
+                  clarification workflow where appropriate and move forward with a better-defined
+                  understanding of the project.
+                </span>
+              </li>
+            </ol>
+          </section>
+
+          <!-- 5 -->
+          <section id="different">
+            <h2><span class="section-num">5</span>What Makes BriefReady Different?</h2>
+            <h3>The AI Proposes. Code Verifies.</h3>
+            <p>This is one of the central ideas behind BriefReady.</p>
+            <p>
+              Many AI tools generate answers based on patterns in language. They can be helpful, but
+              they may also interpret assumptions as facts or confidently fill in information that
+              was never provided.
+            </p>
+            <p>BriefReady takes a more structured approach.</p>
+            <p>
+              It combines AI-powered interpretation with deterministic verification logic to examine
+              the extracted information against the original client request.
+            </p>
+            <p>The purpose is to distinguish between:</p>
+            <ul>
+              <li>What the client actually said.</li>
+              <li>What the system interpreted.</li>
+              <li>What still needs confirmation.</li>
+            </ul>
+            <div class="callout warm">
+              A reasonable assumption is not the same as an agreed requirement.
+            </div>
+
+            <h3>Evidence Matters</h3>
+            <p>BriefReady is designed to connect extracted requirements with supporting text from the original request.</p>
+            <p>
+              Instead of simply telling you that a feature is required, it aims to show where that
+              information came from.
+            </p>
+            <p>This makes the results easier to review and challenge.</p>
+
+            <h3>Missing Decisions Matter Too</h3>
+            <p>A requirement can be technically understandable and still be incomplete.</p>
+            <p>
+              For example, &ldquo;Integrate payment functionality&rdquo; tells you what the client
+              wants at a high level, but not which payment provider, supported currencies, or payment
+              methods are expected.
+            </p>
+            <p>BriefReady focuses on these missing decisions, not just vague words.</p>
+
+            <h3>A Structured Workflow, Not Just a Chat</h3>
+            <p>
+              Rather than leaving you with a long conversational response, BriefReady organises its
+              findings into usable sections, questions, and checklists.
+            </p>
+            <p>It is designed to support an actual project workflow.</p>
+          </section>
+
+          <!-- 6 -->
+          <section id="vs-ai-tools">
+            <h2><span class="section-num">6</span>Why Use BriefReady Instead of ChatGPT, Claude, or Other AI Tools?</h2>
+            <p>Let&rsquo;s address an obvious question.</p>
+            <p>
+              Can&rsquo;t you just paste your client&rsquo;s message into ChatGPT or Claude and ask it
+              to analyse the requirements?
+            </p>
+            <p>Yes, absolutely.</p>
+            <p>
+              General-purpose AI assistants can analyse project descriptions, identify ambiguities,
+              and generate useful questions. They are powerful tools, and BriefReady does not claim
+              that they cannot perform similar individual tasks.
+            </p>
+            <p>
+              But there is a difference between asking an AI to analyse something and using a tool
+              built specifically around requirement clarification.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">General-purpose AI assistants</th>
+                    <th scope="col">BriefReady</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Designed for a wide range of tasks</td>
+                    <td>Focused on project requirement analysis</td>
+                  </tr>
+                  <tr>
+                    <td>Results depend heavily on your prompt</td>
+                    <td>Provides a dedicated analysis workflow</td>
+                  </tr>
+                  <tr>
+                    <td>You may need to organise the response yourself</td>
+                    <td>Structures findings into dedicated sections</td>
+                  </tr>
+                  <tr>
+                    <td>Assumptions may be mixed into generated answers</td>
+                    <td>Designed to distinguish confirmed information from uncertainty</td>
+                  </tr>
+                  <tr>
+                    <td>Evidence checking requires careful prompting and review</td>
+                    <td>Includes evidence-oriented verification logic</td>
+                  </tr>
+                  <tr>
+                    <td>You may need to create your own checklist and questions</td>
+                    <td>Generates clarification questions and actionable checklists</td>
+                  </tr>
+                  <tr>
+                    <td>Each analysis may require a new prompt and workflow</td>
+                    <td>Provides a repeatable process for analysing project requests</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>So, why choose BriefReady?</p>
+            <div class="callout">
+              Because you shouldn&rsquo;t have to become a prompt engineer just to understand a
+              client&rsquo;s project.
+            </div>
+            <p>
+              You need a repeatable process that helps you identify what is known, what is unknown,
+              and what must be discussed before development begins.
+            </p>
+            <p>
+              ChatGPT and Claude are general-purpose assistants. BriefReady is a purpose-built
+              requirement-clarification workflow.
+            </p>
+            <p>
+              Use whichever tool works best for you. BriefReady focuses on making this particular
+              task more structured, consistent, and convenient.
+            </p>
+          </section>
+
+          <!-- 7 -->
+          <section id="technology">
+            <h2><span class="section-num">7</span>Our Technology: AI Meets Deterministic Verification</h2>
+            <p>BriefReady is not built around the idea that an AI response should automatically be trusted.</p>
+            <p>Its architecture combines two complementary approaches.</p>
+            <h3>AI-Powered Interpretation</h3>
+            <p>
+              The AI analyses natural language, understands the context of a client&rsquo;s request,
+              and helps identify vague requirements, missing decisions, and potential ambiguities.
+            </p>
+            <h3>Deterministic Verification</h3>
+            <p>
+              A separate verification layer checks extracted information against the original input
+              using structured rules and validation logic.
+            </p>
+            <p>This helps detect unsupported claims and inconsistencies before presenting the final analysis.</p>
+            <h3>Rules-Based Fallback</h3>
+            <p>BriefReady also includes a non-AI fallback approach for situations where AI analysis is unavailable.</p>
+            <p>
+              This provides an alternative analysis path rather than making the entire workflow
+              dependent on a successful AI response.
+            </p>
+            <div class="callout">
+              Our philosophy: AI should help interpret requirements, but important project decisions
+              should remain verifiable by humans.
+            </div>
+          </section>
+
+          <!-- 8 -->
+          <section id="evaluation">
+            <h2><span class="section-num">8</span>Does BriefReady Actually Work? Our Evaluation Approach</h2>
+            <p>We believe that an AI-powered product should be evaluated, not simply advertised.</p>
+            <p>That&rsquo;s why BriefReady includes an internal evaluation process using a collection of test project requests.</p>
+            <p>We assess aspects such as:</p>
+            <ul>
+              <li>Whether extracted requirements are supported by the original text.</li>
+              <li>Whether vague terminology is recognised.</li>
+              <li>Whether important missing decisions are identified.</li>
+              <li>Whether unsupported information is incorrectly presented as confirmed.</li>
+              <li>Whether the analysis completes successfully.</li>
+            </ul>
+            <p>
+              In our latest internal evaluation, the AI-assisted analysis achieved results
+              approaching 98% on the evaluated measures, while the rules-based fallback performed
+              close to 100% on its measured criteria.
+            </p>
+            <div class="callout warm">
+              These figures represent results from our own test set and evaluation methodology, not
+              a guarantee of accuracy for every real-world project.
+            </div>
+            <p>
+              We continue to believe that transparent evaluation is more meaningful than simply
+              claiming that an AI tool is intelligent.
+            </p>
+          </section>
+
+          <!-- 9 -->
+          <section id="who-should-use">
+            <h2><span class="section-num">9</span>Who Should Use BriefReady?</h2>
+            <p>BriefReady is especially useful for people who regularly receive incomplete or loosely defined project requests.</p>
+            <p>You may benefit from it if:</p>
+            <ul>
+              <li>You are a freelancer who wants to avoid scope misunderstandings.</li>
+              <li>You are a developer who needs clearer technical requirements.</li>
+              <li>You are a designer who needs to understand client expectations.</li>
+              <li>You manage projects involving multiple people.</li>
+              <li>You are part of a student team building a complex project.</li>
+              <li>You want to prepare better questions before agreeing to a project.</li>
+            </ul>
+            <p>
+              If your work begins with understanding someone else&rsquo;s requirements, BriefReady
+              can help you make that first step more organised.
+            </p>
+          </section>
+
+          <!-- 10 -->
+          <section id="not-replace">
+            <h2><span class="section-num">10</span>What BriefReady Does Not Replace</h2>
+            <p>We believe in being transparent about what our product can and cannot do.</p>
+            <p>BriefReady does not replace:</p>
+            <ul>
+              <li>Direct communication with your client.</li>
+              <li>Professional judgement and technical expertise.</li>
+              <li>A legally reviewed contract or statement of work.</li>
+              <li>Final approval of project scope.</li>
+              <li>Human review of important requirements.</li>
+            </ul>
+            <div class="callout warm">
+              It helps you discover questions that need answers. It cannot make decisions on behalf
+              of your client.
+            </div>
+            <p>The final agreement should always be confirmed between the people involved.</p>
+          </section>
+
+          <!-- 11 -->
+          <section id="vision">
+            <h2><span class="section-num">11</span>Our Vision</h2>
+            <p>We believe that better projects begin with better conversations.</p>
+            <p>
+              Too many projects move directly from an idea to development without properly
+              understanding the expectations behind that idea.
+            </p>
+            <p>Our vision is to make requirement clarification a natural first step in every project.</p>
+            <p>
+              We want freelancers to feel more confident before accepting work, developers to spend
+              less time dealing with avoidable misunderstandings, and teams to begin projects with a
+              shared understanding.
+            </p>
+            <p>BriefReady is built around one simple belief:</p>
+            <div class="callout good">
+              Clarity before commitment. Confidence before execution.
+            </div>
+          </section>
+
+          <!-- 12 -->
+          <section id="faq">
+            <h2><span class="section-num">12</span>Frequently Asked Questions</h2>
+            <div class="faq">
+              <details open>
+                <summary>Is BriefReady only for software developers?</summary>
+                <p>
+                  No. It can be useful for freelancers, designers, agencies, project managers,
+                  students, and anyone who needs to analyse project requirements.
+                </p>
+              </details>
+              <details>
+                <summary>Do I need to know prompt engineering?</summary>
+                <p>
+                  No. BriefReady provides a dedicated workflow for analysing project requests
+                  without requiring users to write complex prompts.
+                </p>
+              </details>
+              <details>
+                <summary>Is BriefReady a replacement for ChatGPT or Claude?</summary>
+                <p>
+                  No. They are general-purpose AI assistants, while BriefReady focuses specifically
+                  on project requirement clarification.
+                </p>
+              </details>
+              <details>
+                <summary>Can BriefReady guarantee that every requirement is correct?</summary>
+                <p>
+                  No AI or rule-based system can guarantee perfect interpretation of every real-world
+                  request. BriefReady uses evidence-oriented verification and structured checks to
+                  help reduce unsupported assumptions, but human review remains important.
+                </p>
+              </details>
+              <details>
+                <summary>What happens if AI analysis is unavailable?</summary>
+                <p>
+                  BriefReady includes a rules-based fallback analysis path, allowing the workflow to
+                  continue with an alternative approach.
+                </p>
+              </details>
+              <details>
+                <summary>Does BriefReady decide the project scope?</summary>
+                <p>
+                  No. It identifies what appears to be confirmed and what needs clarification. The
+                  client and project team remain responsible for agreeing on the final scope.
+                </p>
+              </details>
+              <details>
+                <summary>Can I edit or copy the results?</summary>
+                <p>
+                  BriefReady is designed to let users review and work with the generated results,
+                  including editing and copying relevant information.
+                </p>
+              </details>
+            </div>
+          </section>
+
+          <!-- 13 -->
+          <section id="final-word">
+            <h2><span class="section-num">13</span>The Final Word</h2>
+            <p>A vague project request should never become an expensive misunderstanding.</p>
+            <p>
+              Before you write the first line of code, design the first screen, or commit to a
+              deadline, make sure you understand what is actually expected.
+            </p>
+            <p>Don&rsquo;t just assume. Don&rsquo;t blindly interpret. Don&rsquo;t leave important questions for later.</p>
+            <p><strong>Make your next project BriefReady.</strong></p>
+          </section>
+
+          <!-- CTA -->
+          <div class="cta" id="get-started">
+            <h2>Understand first. Agree clearly. Start confidently.</h2>
+            <p>
+              Paste a vague client request and get a structured brief with confirmed details,
+              unclear points, missing decisions, and the questions to ask next.
+            </p>
+            <a class="cta-btn" href="/">Get Started with BriefReady <span aria-hidden="true">&rarr;</span></a>
+            <span class="cta-note">Open source (MIT). Nothing you paste is stored on our server.</span>
+          </div>
+        </article>
+
+        <aside class="toc" aria-label="Table of contents">
+          <h2>Contents</h2>
+          <ol>
+            <li><a href="#what-is-briefready">What Is BriefReady?</a></li>
+            <li><a href="#why-briefready">Why Does BriefReady Exist?</a></li>
+            <li><a href="#use-cases">What Can You Use BriefReady For?</a></li>
+            <li><a href="#how-it-works">How Does BriefReady Work?</a></li>
+            <li><a href="#different">What Makes BriefReady Different?</a></li>
+            <li><a href="#vs-ai-tools">BriefReady vs ChatGPT &amp; Claude</a></li>
+            <li><a href="#technology">Our Technology</a></li>
+            <li><a href="#evaluation">Our Evaluation Approach</a></li>
+            <li><a href="#who-should-use">Who Should Use BriefReady?</a></li>
+            <li><a href="#not-replace">What BriefReady Does Not Replace</a></li>
+            <li><a href="#vision">Our Vision</a></li>
+            <li><a href="#faq">Frequently Asked Questions</a></li>
+            <li><a href="#final-word">The Final Word</a></li>
+          </ol>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span><strong>BriefReady</strong> &middot; Blog &middot; Clarity before commitment. Blog page designed and built by <a href="https://github.com/abhibrata2008" style="color: var(--indigo-700); text-decoration: none; font-weight: 500;">Abhibrata Mukhopadhyay</a>.</span>
+        <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+          <a class="back-top" href="/">Open the app</a>
+          <a class="back-top" href="#top">&uarr; Back to top</a>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var themeBtn = document.getElementById('theme-toggle');
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+
+        function syncTheme() {
+          var dark = root.classList.contains('dark');
+          if (themeBtn) {
+            var text = dark ? 'Switch to light theme' : 'Switch to dark theme';
+            themeBtn.setAttribute('aria-label', text);
+            themeBtn.setAttribute('title', text);
+            var label = themeBtn.querySelector('.theme-toggle-label');
+            if (label) label.textContent = dark ? 'Light' : 'Dark';
+          }
+          if (themeMeta) themeMeta.setAttribute('content', dark ? '#09090b' : '#4f46e5');
+        }
+
+        if (themeBtn) {
+          themeBtn.addEventListener('click', function () {
+            var dark = !root.classList.contains('dark');
+            root.classList.toggle('dark', dark);
+            try {
+              localStorage.setItem('briefready:theme', dark ? 'dark' : 'light');
+            } catch (e) {}
+            syncTheme();
+          });
+        }
+        syncTheme();
+
+        var progress = document.getElementById('progress');
+        var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+        var sections = links
+          .map(function (a) {
+            return document.querySelector(a.getAttribute('href'));
+          })
+          .filter(Boolean);
+        var sectionsAll = Array.prototype.slice.call(document.querySelectorAll('.article > section'));
+        var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function onScroll() {
+          var doc = document.documentElement;
+          var max = doc.scrollHeight - doc.clientHeight;
+          var pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+          progress.style.width = pct.toFixed(2) + '%';
+
+          var current = null;
+          for (var i = 0; i < sections.length; i++) {
+            var top = sections[i].getBoundingClientRect().top;
+            if (top <= 140) current = sections[i].id;
+          }
+          links.forEach(function (a) {
+            var id = a.getAttribute('href').slice(1);
+            a.classList.toggle('active', id === current);
+          });
+        }
+
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onScroll);
+        onScroll();
+
+        // Gentle reveal on scroll. Without this script, all content stays visible.
+        if (!reduceMotion && 'IntersectionObserver' in window) {
+          var io = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                  entry.target.classList.add('in');
+                  io.unobserve(entry.target);
+                }
+              });
+            },
+            { rootMargin: '0px 0px -6% 0px', threshold: 0.04 }
+          );
+          sectionsAll.forEach(function (el) {
+            if (el.getBoundingClientRect().top > window.innerHeight * 0.9) {
+              el.classList.add('reveal');
+              io.observe(el);
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
