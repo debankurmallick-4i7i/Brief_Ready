@@ -15,6 +15,7 @@ import { RealityCheckPanel } from '../src/components/RealityCheckPanel.js';
 import { TrustReportPanel } from '../src/components/TrustReportPanel.js';
 import { BriefEditor } from '../src/components/BriefEditor.js';
 import { ClarifyClientPage } from '../src/components/ClarifyClientPage.js';
+import { HowToUse } from '../src/components/HowToUse.js';
 import { encodeAskLink } from '../shared/clarifyLink.js';
 
 export interface ScreenAxeResult {
@@ -145,6 +146,10 @@ export async function runAxeAcrossScreens(): Promise<ScreenAxeResult[]> {
     {
       name: 'ClarifyClientPage',
       element: createElement(ClarifyClientPage, { hash: ask.hash, onExitToApp: () => {} }),
+    },
+    {
+      name: 'HowToUse',
+      element: createElement(HowToUse, { open: true, onClose: () => {} }),
     },
   ];
 

@@ -19,7 +19,7 @@ function contrastRatio(fg: string, bg: string): number {
 describe('Accessibility (axe-core) & WCAG AA contrast', () => {
   it('passes axe-core checks across every screen in both light and dark modes with 0 violations', async () => {
     const results = await runAxeAcrossScreens();
-    expect(results).toHaveLength(14); // 7 screens x 2 themes
+    expect(results).toHaveLength(16); // 8 screens x 2 themes
     for (const r of results) {
       expect(r.violations, `${r.theme} ${r.screen} had axe violations: ${JSON.stringify(r.violations)}`).toEqual([]);
     }
