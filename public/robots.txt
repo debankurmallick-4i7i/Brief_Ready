@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://briefready-henna-one.vercel.app/sitemap.xml

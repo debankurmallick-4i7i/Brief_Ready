@@ -28,11 +28,56 @@ Freelancers and small-agency developers lose days — or rebuild whole features 
 > **Core principle: AI understands the client's intent; deterministic verification protects the result.**
 > Every confirmed requirement must be grounded in an exact quote from the client's text and survive invariant guards (polarity/negation, certainty/modality, actor/responsibility, numbers/currency/dates, and scope). AI cannot promote guesses, estimates, deferred ideas, or flipped negations into *Confirmed*.
 
+## Blog
+
+The BriefReady blog lives at `/blog/` on the live site (source file: `public/blog/index.html`), linked directly from the **Blog** button in the app header.
+
+- Designed and built by [Abhibrata Mukhopadhyay](https://github.com/abhibrata2008)
+- Source repository: https://github.com/abhibrata2008/briefready-blog
+
 ## Try the demo
 
 1. Run `npm run dev` and open `http://localhost:5173` (works with **no API key** in rules-only mode, or with `GEMINI_API_KEY`).
 2. Click **"Load demo conversation"** on the start screen to load a hand-written multilingual thread (English + Banglish + Bengali).
 3. Step through **Style → About you → Questions → Review → Brief** — see the full 2–3 minute walkthrough in [`DEMO.md`](DEMO.md).
+
+## How to use
+
+### 1. Paste the client's request
+
+Copy the client's message, email, or notes into the box. You can also click Load demo conversation, pick an example, or use the Voice button. Then click Next.
+
+![The Request page with a demo client message in the box and a Next button below it.](public/guide/step-1-request.png)
+
+### 2. Pick a visual style (optional)
+
+Open a style to see a live preview. Click Use style to add it to your brief, or click Skip to go on without one. You can also add reference images and notes at the bottom of the page.
+
+![The Style page with a grid of visual style cards such as Soft glass, Dark tech and Minimal editorial.](public/guide/step-2-style.png)
+
+### 3. Tell us about you (optional)
+
+Add your name for the sign-off, how the developer should reach you, and the tone you want: Friendly or Formal. Click Continue to run the review, or click Skip to go on without these details.
+
+![The About you page with fields for name, email, contact method, phone number and writing tone.](public/guide/step-3-about.png)
+
+### 4. Answer the questions one at a time
+
+BriefReady asks the open questions one by one. Pick a suggested answer, or write the client's exact words in the box. Click Next for the next question. You can also create a client link, send it to your client, and paste the reply link back here.
+
+![The Questions tab with one question, an answer box and a Next button.](public/guide/step-4-questions.png)
+
+### 5. Review what is clear and what is not
+
+Every item is marked Confirmed, Unclear, or Missing. Click an item to see the client's own words on the left. Answer an item in place to move it to Confirmed, then open the Brief tab when you are done.
+
+![The Review tab with the client's words highlighted on the left and a Confirmed item on the right.](public/guide/step-5-review.png)
+
+### 6. Copy, send, or download the brief
+
+Edit the Written brief if you need to. Then copy it, send it with WhatsApp, Gmail, or your email app, download it as a .md file, or print it as PDF. Your chosen visual style is shown below the brief.
+
+![The Brief tab with an editable written brief and buttons to copy, share, download and print it.](public/guide/step-6-brief.png)
 
 ## Tech stack
 

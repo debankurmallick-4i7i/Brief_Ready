@@ -807,6 +807,13 @@ export default function App() {
                 <span className="hidden sm:inline">{bgAnimEnabled ? 'Animation on' : 'Animation off'}</span>
               </button>
             )}
+            <a
+              href="/blog/"
+              title="Read the BriefReady blog"
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400 sm:px-2.5"
+            >
+              Blog
+            </a>
             <button
               type="button"
               data-how-to-use="true"
