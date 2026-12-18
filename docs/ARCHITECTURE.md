@@ -19,14 +19,19 @@ Only the server files `shared/ai.ts`, `shared/openai.ts` and `shared/gemini.ts` 
 - `View` is always **derived** from the state by `buildView()`: confirmed, unclear, missing, ranked questions and the brief.
 - Answering a question calls `applyAnswer()`, which changes the state, and the view is recomputed. No second AI call.
 
-## The trust rule (stage 4, `shared/verify.ts`)
+## The trust rule (stage 4, `shared/verify.ts` and `shared/briefVerify.ts`)
 
-An item can be `confirmed` only if:
+Verification now runs in two layers before any item can stay `confirmed`:
 
-1. its quote is found in the original text (case, whitespace and curly quotes ignored), and
-2. its claim contains no number and no technical term (form, email, database, login, payment ...) that is absent from the quote.
+1. `shared/verify.ts`: the quote must exist verbatim in the original text (case, whitespace, Unicode normalisation, and curly quotes ignored), and the claim may not introduce numbers or technical terms absent from the quote.
+2. Invariant guards (`shared/briefVerify.ts` and invariant checks): enforce polarity/negation, modality/hedging, actor, numbers/currency/dates, and scope preservation so flipped, strengthened, or unverified claims are demoted to `unclear` with `demotedReason`.
 
-Otherwise it is demoted to `unclear` with `demotedReason`, and becomes a question. The UI shows the reason.
+Supporting modules around verification and scope:
+
+- `shared/ledger.ts`: resolves ordered replacements, extensions, and exclusions across statements.
+- `shared/trustReport.ts`: records kept and demoted items with reasons for each brief.
+- `shared/clarifyLink.ts`: encodes client clarification links in the URL `#` fragment with a non-cryptographic checksum that detects damage, not deliberate edits; anyone with the link can read it.
+- `shared/realityCheck.ts`: runs a rule-based budget and deadline check against confirmed scope only.
 
 ## Fallback
 
@@ -34,11 +39,9 @@ Otherwise it is demoted to `unclear` with `demotedReason`, and becomes a questio
 
 ## Known limits (be honest about these in the submission)
 
-- The technical-term list in `verify.ts` is a heuristic; it catches added nouns and numbers, not every paraphrase that changes meaning.
-- Rate limiting is in-memory, so it resets on a cold start. It protects the free quota but is not abuse-proof.
+- Rate limiting is in-memory, so it resets on a cold start; it protects quota rather than preventing abuse.
 - The project-type guess is keyword-based.
-- Fallback sentence-level Confirmed items bypass the claim/hedge-word verifier (1 of 21 fallback Confirmed items in the 20-request gold set contained hedge words).
-- The vague-term list is English-only, so non-English/mixed-language terms like `"jaldi"` are missed in fallback mode.
+- Offline frozen evaluation recall is 25% (100% precision, 0 unsafe confirmations) because rules-only mode conservatively prefers `Unclear` over a wrong `Confirmed`: 3 honest paraphrases are rejected offline, and one irrelevant/answered `pages` question leaks in `frz-t10`.
 
 ## Added in the semifinal build
 
