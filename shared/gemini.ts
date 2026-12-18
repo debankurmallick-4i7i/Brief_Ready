@@ -151,10 +151,19 @@ function extractGeminiText(data: GeminiResponse): string {
   return out;
 }
 
-async function requestGemini(body: unknown, opts: GeminiRequestOptions = {}): Promise<string> {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) throw new Error('GEMINI_API_KEY is not set.');
+function shouldTryBackupKey(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : '';
+  return (
+    msg === 'Gemini network request failed.' ||
+    /^Gemini returned HTTP (?:400|401|403|429|5\d\d)\.$/.test(msg)
+  );
+}
 
+async function requestGeminiWithKey(
+  key: string,
+  body: unknown,
+  opts: GeminiRequestOptions = {},
+): Promise<string> {
   const model = geminiModel();
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxRetries = opts.maxRetries ?? DEFAULT_MAX_RETRIES;
@@ -201,6 +210,22 @@ async function requestGemini(body: unknown, opts: GeminiRequestOptions = {}): Pr
   }
 
   throw new Error('Gemini request failed after retries.');
+}
+
+async function requestGemini(body: unknown, opts: GeminiRequestOptions = {}): Promise<string> {
+  const keys = [process.env.GEMINI_API_KEY?.trim(), process.env.GEMINI_API_KEY_2?.trim()].filter(
+    (k): k is string => Boolean(k),
+  );
+  if (keys.length === 0) throw new Error('GEMINI_API_KEY is not set.');
+
+  try {
+    return await requestGeminiWithKey(keys[0], body, opts);
+  } catch (err) {
+    if (keys[1] && shouldTryBackupKey(err)) {
+      return requestGeminiWithKey(keys[1], body, opts);
+    }
+    throw err;
+  }
 }
 
 /**
