@@ -7,7 +7,7 @@ import type { ResultsHelpers } from './lib/resultsHelpers';
 import type { ImageAttachment } from './lib/images';
 import type { MergeFeedback } from './components/QuestionsPanel';
 import { RequestInput } from './components/RequestInput';
-import { AlertIcon, CheckCircleIcon, MoonIcon, SunIcon } from './components/Icons';
+import { AlertIcon, CheckCircleIcon, MoonIcon, QuestionCircleIcon, SunIcon } from './components/Icons';
 import {
   applyThemeToDocument,
   getAnimationEnabled,
@@ -32,6 +32,7 @@ const loadRealityCheckPanel = () => import('./components/RealityCheckPanel').the
 const loadTrustReportPanel = () => import('./components/TrustReportPanel').then((m) => ({ default: m.TrustReportPanel }));
 const loadClarifyClientPage = () => import('./components/ClarifyClientPage').then((m) => ({ default: m.ClarifyClientPage }));
 const loadBackground3D = () => import('./components/Background3D').then((m) => ({ default: m.Background3D }));
+const loadHowToUse = () => import('./components/HowToUse').then((m) => ({ default: m.HowToUse }));
 const loadMicButton = () => import('./components/MicButton');
 const loadResultsHelpers = () => import('./lib/resultsHelpers').then((m) => m.resultsHelpers);
 
@@ -46,6 +47,7 @@ const RealityCheckPanel = lazy(loadRealityCheckPanel);
 const TrustReportPanel = lazy(loadTrustReportPanel);
 const ClarifyClientPage = lazy(loadClarifyClientPage);
 const Background3D = lazy(loadBackground3D);
+const HowToUse = lazy(loadHowToUse);
 
 function StageFallback() {
   return (
@@ -93,6 +95,7 @@ export default function App() {
   const [manualEdits, setManualEdits] = useState<Record<string, string[]>>(() => initialSession?.manualEdits ?? {});
   const [staleEditedIds, setStaleEditedIds] = useState<Set<string>>(() => new Set(initialSession?.staleEditedIds ?? []));
   const [confirmingNew, setConfirmingNew] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [chosen, setChosen] = useState<{ style: StylePick; platform: StylePlatform } | null>(() => initialSession?.chosen ?? null);
   const [styleNotes, setStyleNotes] = useState(() => initialSession?.styleNotes ?? '');
   const [browsingStyles, setBrowsingStyles] = useState(() => initialSession?.browsingStyles ?? true);
@@ -123,6 +126,7 @@ export default function App() {
       void loadBriefEditor();
       void loadRealityCheckPanel();
       void loadMicButton();
+      void loadHowToUse();
     }, 350);
     return () => {
       window.clearTimeout(timer);
@@ -805,6 +809,18 @@ export default function App() {
             )}
             <button
               type="button"
+              data-how-to-use="true"
+              onClick={() => setGuideOpen(true)}
+              aria-label="How to use BriefReady"
+              aria-haspopup="dialog"
+              title="How to use BriefReady"
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:focus-visible:outline-indigo-400 sm:px-2.5"
+            >
+              <QuestionCircleIcon className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <span className="hidden sm:inline">How to use</span>
+            </button>
+            <button
+              type="button"
               data-theme-toggle="true"
               onClick={() => setTheme((prev) => toggleTheme(prev))}
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -1221,6 +1237,12 @@ export default function App() {
           <span>Data stays in this browser tab and is cleared when the tab closes.</span>
         </div>
       </footer>}
+
+      {guideOpen && (
+        <Suspense fallback={null}>
+          <HowToUse open={guideOpen} onClose={() => setGuideOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
