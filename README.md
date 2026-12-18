@@ -10,12 +10,13 @@
 
 [![Live app](https://img.shields.io/badge/Live_app-open-4F46E5?style=for-the-badge&logo=vercel&logoColor=white)](https://briefready-henna-one.vercel.app)
 [![CI](https://img.shields.io/github/actions/workflow/status/debankurmallick-4i7i/Brief_Ready/ci.yml?branch=main&style=for-the-badge&label=CI&logo=githubactions&logoColor=white)](https://github.com/debankurmallick-4i7i/Brief_Ready/actions)
-![Tests](https://img.shields.io/badge/tests-208_passing-16A34A?style=for-the-badge&logo=vitest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-209_passing-16A34A?style=for-the-badge&logo=vitest&logoColor=white)
+![Accessibility](https://img.shields.io/badge/axe_audits-24%2F24_clean-16A34A?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-64748B?style=for-the-badge)
 
 **Built by Team Dry Run**
 
-[What it does](#what-it-does) · [30-second how it works](#how-it-works) · [Try the demo](#try-the-demo) · [Results](#measured-results) · [Run it](#run-it-locally) · [Known limits](#known-limits)
+[What it does](#what-it-does) · [What is unique](#what-makes-briefready-unique) · [30-second how it works](#how-it-works-30-second-overview) · [Try the demo](#try-the-demo) · [Results](#measured-results) · [Run it](#run-it-locally) · [Known limits](#known-limits) · [Team](#team)
 
 </div>
 
@@ -28,12 +29,25 @@ Freelancers and small-agency developers lose days — or rebuild whole features 
 > **Core principle: AI understands the client's intent; deterministic verification protects the result.**
 > Every confirmed requirement must be grounded in an exact quote from the client's text and survive invariant guards (polarity/negation, certainty/modality, actor/responsibility, numbers/currency/dates, and scope). AI cannot promote guesses, estimates, deferred ideas, or flipped negations into *Confirmed*.
 
+## What makes BriefReady unique
+
+Most brief generators let the model write the brief. BriefReady's engine does the opposite: the model may only *point at* the client's words, and code decides what is allowed to become a requirement. This verification-first design was created and built by **Team Dry Run**.
+
+| What | Why it matters | Where it lives |
+|---|---|---|
+| **Quote-or-nothing rule** | A *Confirmed* item must carry an exact quote from the client's message, matched across Unicode and Indic scripts | `shared/quote.ts`, `shared/verify.ts` |
+| **Invariant guards** | Code vetoes a flipped negation, a hedge turned into a promise, a swapped actor, a changed number or currency (`20k = ২০ হাজার = 20 hazar`) and a narrowed scope | `shared/verify.ts` |
+| **Statement ledger** | Reads the thread in order, so *"email"* followed by *"actually WhatsApp"* is resolved as a replacement, *"+iPhone"* as an extension and *"COD only"* as an exclusion | `shared/` (P1.1) |
+| **Banglish and Hinglish lexicon** | Handles *"lagbe na"* and *"hazar"* style wording, not just clean English, Bengali or Hindi | `shared/` (P0) |
+| **Frozen, hash-pinned test set** | 24 cases fixed by SHA-256 ([`f225f6463ce8`](tests/eval/frozen.sha256)) and never tuned against. Its 3 misses are published, because safety (0 unsafe confirmations) ranks above paraphrase recall | `tests/eval/`, `docs/eval-results.md` |
+| **Trust report** | Every brief shows how many quotes were verified and which claims were demoted | `src/components/TrustReportPanel.tsx` |
+
 ## Blog
 
 The BriefReady blog lives at `/blog/` on the live site (source file: `public/blog/index.html`), linked directly from the **Blog** button in the app header.
 
-- Designed and built by [Abhibrata Mukhopadhyay](https://github.com/abhibrata2008)
-- Source repository: https://github.com/abhibrata2008/briefready-blog
+- Designed and built by **Team Dry Run**
+- Source repository: [BriefReady Blog](https://github.com/abhibrata2008/briefready-blog)
 
 ## Try the demo
 
@@ -144,10 +158,49 @@ More detail is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | Planning | None | Budget and deadline reality check |
 | Export | Copy and share | Also Markdown and PDF |
 | Design | Single light look | Dark and light, 3D background |
-| Automated tests | 46 | 208 |
+| Automated tests | 46 | 209 (29 files) |
 | AI accuracy | Not measured | Measured, see below |
+| Evaluation | 20-request smoke set | 26-request smoke set plus 46 hand-written dev and frozen cases |
+| Accessibility | Not audited | 24 real-browser axe audits, 0 violations (25 violation groups found and fixed) |
 
 ## Measured results
+
+### Latest verification run
+
+Re-run from a clean install of `main` (commit `65c6f94`) after the blog, SEO and How to use changes were merged:
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | 0 errors |
+| `npm run build` | Passes, 167 modules, built in about 0.5 s |
+| `npm test` | **29 test files, 209 tests, 209 passed, 0 failed** |
+| Offline eval, `dev.json` | 22 cases, 0 false positives, 0 false negatives |
+| Offline eval, `frozen.json` | 24 cases, 0 false positives, 3 conservative misses |
+| Rules-only smoke set (26 requests) | 26/26 complete, 38/38 confirmed quotes found in the original, 0 failed the claim check |
+| Accessibility (real Chrome + axe, WCAG 2.x A and AA) | 24/24 audits clean in light and dark, 0 px horizontal overflow at 360 px |
+| Reality check set | 0 invented budgets, 0 invented dates |
+| Largest production chunks | `react-vendor` 218 kB (68 kB gzip), app `index` 60 kB (18 kB gzip) |
+
+**What the 209 tests cover**
+
+| Area | Tests | Files |
+|---|---:|---|
+| Verification, trust and highlighting | 44 | `verify`, `quote`, `p0-trust`, `p1-ledger`, `trust-report`, `logic-upgrades`, `highlight` |
+| Reality check and effort estimates | 34 | `reality-check`, `effort-table` |
+| Interface, voice, theme, session and accessibility | 37 | `ui-helpers`, `ui-polish`, `speech`, `theme`, `session`, `background3d`, `accessibility` |
+| Pipeline, fallback and evaluation | 31 | `pipeline`, `resilience`, `eval`, `ai-eval` |
+| Written brief, summary and export | 28 | `written-brief`, `summary-format`, `export` |
+| Languages and numbers | 19 | `lang-rules`, `lang-segment`, `i18n-output`, `rupees` |
+| Client link | 8 | `clarify-link` |
+| AI provider | 8 | `gemini` |
+
+**What the re-run found**
+
+- The committed rules-only numbers were out of date. The smoke set now confirms **38** items (previously recorded as 40). Two requests changed: `g03` and `g09`. It still shows 0 unverified quotes and 0 failed claim checks, and the result is the same when the clock is pinned to the earlier date, so it does not depend on today's date.
+- The reality-check estimates moved for two requests because they are built from the confirmed items. `g03` went from 26–57 h (*conflict*) to 12–29 h (*tight*), and `g09` now shows 0–0 h and *cannot tell*. A "0–0 h" label for an Android app is worth a look, because "no estimate" would read better. Budgets and dates are still never invented.
+- The 3 offline misses on `frozen.json` are all honest paraphrases that need Gemini to confirm: `frz-p10`, `frz-p11`, `frz-p12`. One irrelevant question ("pages") still leaks on `frz-t10`.
+- On `dev.json`, 2 expected confirmed patterns were missed (`dev-t03`: portfolio, 4 pages). Nothing unsafe was confirmed.
+- The Gemini column below was measured on 2026-12-17 and needs an API key, so it was not re-run.
 
 ### Offline Deterministic Evaluation (P1.2, CI-safe, no API key)
 
@@ -164,8 +217,8 @@ Evaluated via `npx tsx scripts/run-eval.ts` (full details and explicit misses in
 
 | Smoke-test metric (`tests/gold/requests.json`, 26 requests) | With Gemini | Rules only |
 |---|---|---|
-| Confirmed quotes found in the original | 100% (57/57) | 100% (40/40) |
-| Confirmed items failing the claim check | 0 of 57 | 0 of 40 |
+| Confirmed quotes found in the original | 100% (57/57) | 100% (38/38) |
+| Confirmed items failing the claim check | 0 of 57 | 0 of 38 |
 | Vague terms caught | 100% (31/31)* | 96.8% (30/31) |
 | Missing decisions caught | 94.2% (129/137) | 97.8% (134/137) |
 | Requests completed | 26/26 | 26/26 |
@@ -226,18 +279,18 @@ docs/      architecture and measured results
 - Effort estimates are rough guides, not binding quotes.
 - Voice input depends on browser Web Speech API support; rate limiting is in-memory per serverless instance.
 
-## Team
-
-**Dry Run**
-
-| Member | Role |
-|---|---|
-| **Debankur Mallick** (team lead) | evidence and interviews, gold set, prompt and schema, verifier, resolver, prioritiser |
-| **Abhibrata Mukhopadhyay** ([@abhibrata2008](https://github.com/abhibrata2008)) | front end, interface design, QA, AI provider integration |
-
 ## License
 
 [MIT](LICENSE)
+
+## Team
+
+**Team Dry Run**, built for the TryHackingMe Hackathon.
+
+| Member | Role | What they worked on |
+|---|---|---|
+| **Debankur Mallick** ([GitHub](https://github.com/debankurmallick-4i7i)) | Team lead<br/>Verification engine, testing and bug fixing | Verification engine and Trust report<br/>Bengali, Hindi, Banglish and Hinglish support<br/>209 automated tests, gold set and dev/frozen evaluation<br/>Accessibility audit, performance and bug fixes<br/>Reality check, client link, voice input, written brief and export |
+| **Abhibrata Mukhopadhyay** ([GitHub](https://github.com/abhibrata2008)) | Front end, interface design and blog | Blog page<br/>Start page and style catalog<br/>Answer-options endpoints and dev API plugin<br/>OpenAI provider integration<br/>In-app How to use guide and build fix |
 
 <div align="center">
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=100&section=footer" width="100%" alt="" />
