@@ -122,8 +122,14 @@ export function RealityCheckPanel({
         <div className="shrink-0 text-left">
           <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Confirmed scope effort</p>
           <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            {report.effort.totalMinHours}–{report.effort.totalMaxHours} hrs{' '}
-            <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">(est.)</span>
+            {report.effort.totalMaxHours === 0 ? (
+              'No confirmed scope yet'
+            ) : (
+              <>
+                {report.effort.totalMinHours}–{report.effort.totalMaxHours} hrs{' '}
+                <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">(est.)</span>
+              </>
+            )}
           </p>
         </div>
       </div>
